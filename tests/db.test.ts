@@ -47,6 +47,19 @@ describe('workspace database mutations', () => {
     await expect(loadDb()).rejects.toThrow('workspace state structure');
   });
 
+  it('recreates a missing data directory and propagates non-missing filesystem errors', async () => {
+    rmSync(dataDirectory, { recursive: true, force: true });
+    const recreated = await loadDb();
+    expect(recreated.leads).toEqual([]);
+
+    // A directory at the database-file path produces EISDIR, which must not
+    // be mistaken for a missing database or silently overwritten.
+    rmSync(dataFile, { force: true });
+    const { mkdirSync } = await import('node:fs');
+    mkdirSync(dataFile);
+    await expect(loadDb()).rejects.toThrow();
+  });
+
   it('validates wallet amounts and protects available balance', async () => {
     const invalid = await mutateWalletTransaction('deposit', Number.NaN, 'test');
     expect(invalid.error).toMatch(/positive USD amount/);
