@@ -13,6 +13,7 @@ import { loadDb, saveDb } from '../db.ts';
 
 const agentInstances = new Map<AgentId, BaseAgent>();
 let orchestrationRunning = false;
+let orchestrationTickInProgress = false;
 let orchestrationInterval: ReturnType<typeof setInterval> | undefined;
 let healthCheckInterval: ReturnType<typeof setInterval> | undefined;
 let memoryCleanupInterval: ReturnType<typeof setInterval> | undefined;
@@ -31,37 +32,55 @@ export function getAllAgentInstances(): BaseAgent[] {
 
 export async function startOrchestration(): Promise<void> {
   if (orchestrationRunning) return;
-  
-  // Start all five agents
-  const agents = Array.from(agentInstances.values());
-  for (const agent of agents) {
-    await agent.start();
+
+  // Mark startup before awaiting agent hooks so concurrent callers cannot
+  // start duplicate agents or schedule duplicate loops.
+  orchestrationRunning = true;
+  try {
+    const agents = Array.from(agentInstances.values());
+    for (const agent of agents) {
+      await agent.start();
+    }
+
+    orchestrationInterval = setInterval(() => {
+      if (orchestrationTickInProgress) return;
+      orchestrationTickInProgress = true;
+      void orchestrationTick()
+        .catch((err) => console.error('[Orchestration] Tick failed:', err))
+        .finally(() => { orchestrationTickInProgress = false; });
+    }, 30000);
+
+    healthCheckInterval = setInterval(() => {
+      void healthCheck().catch((err) => console.error('[Orchestration] Health check failed:', err));
+    }, 60000);
+
+    memoryCleanupInterval = setInterval(() => {
+      void cleanupExpiredMemory().catch((err) => console.error('[Orchestration] Memory cleanup failed:', err));
+    }, 86400000);
+
+    console.log('[Orchestration] Started - all agents running');
+  } catch (err) {
+    orchestrationRunning = false;
+    if (orchestrationInterval) clearInterval(orchestrationInterval);
+    if (healthCheckInterval) clearInterval(healthCheckInterval);
+    if (memoryCleanupInterval) clearInterval(memoryCleanupInterval);
+    orchestrationInterval = undefined;
+    healthCheckInterval = undefined;
+    memoryCleanupInterval = undefined;
+    throw err;
   }
-
-  // Start orchestration loop
-  orchestrationInterval = setInterval(async () => {
-    await orchestrationTick();
-  }, 30000);
-
-  // Health check loop
-  healthCheckInterval = setInterval(async () => {
-    await healthCheck();
-  }, 60000);
-
-  // Memory cleanup loop (daily)
-  memoryCleanupInterval = setInterval(async () => {
-    await cleanupExpiredMemory();
-  }, 86400000);
-
-  console.log('[Orchestration] Started - all agents running');
 }
 
 export async function stopOrchestration(): Promise<void> {
   if (!orchestrationRunning) return;
+  orchestrationRunning = false;
 
   if (orchestrationInterval) clearInterval(orchestrationInterval);
   if (healthCheckInterval) clearInterval(healthCheckInterval);
   if (memoryCleanupInterval) clearInterval(memoryCleanupInterval);
+  orchestrationInterval = undefined;
+  healthCheckInterval = undefined;
+  memoryCleanupInterval = undefined;
 
   const agents = Array.from(agentInstances.values());
   for (const agent of agents) {
