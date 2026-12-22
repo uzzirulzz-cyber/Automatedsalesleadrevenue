@@ -58,6 +58,9 @@ describe('workspace database mutations', () => {
     const { mkdirSync } = await import('node:fs');
     mkdirSync(dataFile);
     await expect(loadDb()).rejects.toThrow();
+
+    // Clean up so subsequent tests can write to the file path.
+    rmSync(dataFile, { recursive: true, force: true });
   });
 
   it('validates wallet amounts and protects available balance', async () => {
@@ -195,5 +198,23 @@ describe('workspace database mutations', () => {
 
     expect(state.audits).toHaveLength(60);
     expect(state.audits[0].action).toBe('event-64');
+  });
+
+  it('rejects workspace state missing wallet assets', async () => {
+    writeFileSync(
+      dataFile,
+      JSON.stringify({ wallet: {}, points: {}, waCounters: {}, settings: {}, revenueSeries: {} }),
+      'utf8',
+    );
+    await expect(loadDb()).rejects.toThrow('workspace state structure');
+  });
+
+  it('rejects workspace state missing revenue series', async () => {
+    writeFileSync(
+      dataFile,
+      JSON.stringify({ wallet: { assets: {} }, points: {}, waCounters: {}, settings: {} }),
+      'utf8',
+    );
+    await expect(loadDb()).rejects.toThrow('workspace state structure');
   });
 });
