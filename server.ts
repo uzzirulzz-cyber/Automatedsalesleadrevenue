@@ -276,13 +276,32 @@ async function createApp(cfEnv: any = null): Promise<Express> {
     };
   }
 
-  // Health & DB state
+  const reqLogHealthError = (error: unknown) => console.error('[Health] Storage probe failed:', error instanceof Error ? error.message : 'unknown error');
+
+  // Health & DB state. Never report readiness without a successful storage probe.
   app.get('/api/health', async (_req, res) => {
-    res.json({
-      ok: true,
-      timestamp: new Date().toISOString(),
-      dbReady: true,
-    });
+    try {
+      if (salesEnv?.DB?.prepare) {
+        await salesEnv.DB.prepare('SELECT 1 AS ready').first();
+      } else {
+        // Local/Mongo/Neon mode: force the configured persistence adapter to load.
+        await loadDb();
+      }
+      return res.status(200).json({
+        ok: true,
+        timestamp: new Date().toISOString(),
+        dbReady: true,
+        storage: salesEnv?.DB?.prepare ? 'cloudflare-d1' : 'configured-workspace-adapter',
+      });
+    } catch (error) {
+      reqLogHealthError(error);
+      return res.status(503).json({
+        ok: false,
+        timestamp: new Date().toISOString(),
+        dbReady: false,
+        error: 'Database health check failed.',
+      });
+    }
   });
 
   app.get('/api/state', async (_req, res) => {
