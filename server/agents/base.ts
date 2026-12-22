@@ -126,7 +126,7 @@ export abstract class BaseAgent {
     systemPrompt: string,
     userPrompt: string,
     schema?: Record<string, unknown>
-  ): Promise<Record<string, unknown> | null> {
+  ): Promise<Record<string, any> | null> {
     const result = await this.callNvidia(
       [
         { role: 'system', content: systemPrompt },
@@ -136,7 +136,7 @@ export abstract class BaseAgent {
     );
     if (result.error || !result.text) return null;
     try {
-      return JSON.parse(result.text);
+      return JSON.parse(result.text) as Record<string, any>;
     } catch {
       return null;
     }
