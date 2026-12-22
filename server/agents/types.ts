@@ -3,7 +3,7 @@
  * Defines the five autonomous AI sales agents, their capabilities, and the global state machine.
  */
 
-import type { Lead as CoreLead } from '../src/types.ts';
+import type { Lead as CoreLead } from '../../src/types.ts';
 
 export type Lead = CoreLead;
 
