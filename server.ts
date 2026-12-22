@@ -281,7 +281,11 @@ async function createApp(cfEnv: any = null): Promise<Express> {
   app.get('/api/health', async (_req, res) => {
     try {
       if (salesEnv?.DB?.prepare) {
-        await salesEnv.DB.prepare('SELECT 1 AS ready').first();
+        const workspace = await salesEnv.DB
+          .prepare("SELECT id FROM ecosystem_state WHERE id = ?")
+          .bind('workspace')
+          .first<{ id: string }>();
+        if (!workspace) throw new Error('Workspace state row is unavailable.');
       } else {
         // Local/Mongo/Neon mode: force the configured persistence adapter to load.
         await loadDb();
