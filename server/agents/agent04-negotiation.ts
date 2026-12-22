@@ -172,7 +172,7 @@ Return just the response text (under 200 words).`;
       'You are an expert at handling sales objections. Provide concise, persuasive responses that move deals forward.',
       prompt
     );
-    return result?.response ?? `I understand your concern about ${objection}. Many of our ${lead.industry} clients initially felt the same way, but found that...`;
+    return String(result?.response ?? `I understand your concern about ${objection}. Many of our ${lead.industry} clients initially felt the same way, but found that...`);
   }
 
   private async reviseQuotation(payload: Record<string, unknown>): Promise<void> {
