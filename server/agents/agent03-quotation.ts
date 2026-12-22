@@ -46,10 +46,10 @@ export class QuotationAgent extends BaseAgent {
     const analysis = await this.analyzeRequirements(lead);
     
     // Fetch current pricing from catalog
-    const pricing = await this.fetchPricing(analysis.products);
+    const pricing = await this.fetchPricing((analysis.products as Array<{ sku: string; quantity: number }>) ?? []);
     
     // Calculate totals, taxes, discounts
-    const quotation = await this.buildQuotation(lead, analysis, pricing);
+    const quotation = await this.buildQuotation(leadId, lead, analysis, pricing);
     
     // Store quotation
     await this.storeQuotation(leadId, quotation);
@@ -58,14 +58,14 @@ export class QuotationAgent extends BaseAgent {
     const { mutateUpdateLead } = await import('../db.ts');
     await mutateUpdateLead(leadId, {
       stage: 'Quotation_Generated',
-      notes: `${lead.notes} | Quotation generated: ${quotation.quotationNumber} - $${quotation.total.toLocaleString()}`,
+      notes: `${lead.notes} | Quotation generated: ${quotation.quotationNumber} - $${Number(quotation.total || 0).toLocaleString()}`,
     });
 
     // Schedule submission
     await this.enqueue('submit-quotation', { leadId, quotationId: quotation.id }, 7);
   }
 
-  private async analyzeRequirements(lead: Lead): Promise<Record<string, unknown>> {
+  private async analyzeRequirements(lead: Lead): Promise<Record<string, any>> {
     const prompt = `Analyze requirements for ${lead.company} (${lead.industry}) and recommend PlayBeat products/services.
 Lead context: ${lead.notes}
 Stage: ${lead.stage}
@@ -110,8 +110,8 @@ Return JSON:
     return pricing;
   }
 
-  private async buildQuotation(lead: Lead, analysis: Record<string, unknown>, pricing: Record<string, { price: number; floor: number }>): Promise<Record<string, unknown>> {
-    const products = (analysis.products as Array<{ sku: string; quantity: number }>) ?? [];
+  private async buildQuotation(leadId: number, lead: Lead, analysis: Record<string, any>, pricing: Record<string, { price: number; floor: number }>): Promise<Record<string, unknown>> {
+    const products = (analysis.products as Array<{ sku: string; quantity: number; rationale?: string }>) ?? [];
     let subtotal = 0;
     const items = products.map(p => {
       const price = pricing[p.sku]?.price ?? 0;
