@@ -77,7 +77,7 @@ export class FulfillmentAgent extends BaseAgent {
     
     const project = {
       id: projectId,
-      leadId,
+      leadId: lead.id,
       customerName: lead.name,
       customerCompany: lead.company,
       customerEmail: lead.email,
