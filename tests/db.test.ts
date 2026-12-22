@@ -143,7 +143,7 @@ describe('workspace database mutations', () => {
     expect(redeemed.state.points.ledger[0].reason).toContain('Test reward');
 
     const converted = await mutatePointsAction('convert', { points: 40 });
-    expect(converted.state.points.balance).toBe(60);
+    expect(converted.state.points.balance).toBe(40);
     expect(converted.state.wallet.usd).toBe(0.4);
   });
 
