@@ -36,10 +36,12 @@ export async function startOrchestration(): Promise<void> {
   // Mark startup before awaiting agent hooks so concurrent callers cannot
   // start duplicate agents or schedule duplicate loops.
   orchestrationRunning = true;
+  const startedAgents: BaseAgent[] = [];
   try {
     const agents = Array.from(agentInstances.values());
     for (const agent of agents) {
       await agent.start();
+      startedAgents.push(agent);
     }
 
     orchestrationInterval = setInterval(() => {
@@ -67,6 +69,7 @@ export async function startOrchestration(): Promise<void> {
     orchestrationInterval = undefined;
     healthCheckInterval = undefined;
     memoryCleanupInterval = undefined;
+    await Promise.allSettled(startedAgents.map((agent) => agent.stop()));
     throw err;
   }
 }
