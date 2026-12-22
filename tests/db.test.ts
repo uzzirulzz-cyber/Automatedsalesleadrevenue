@@ -57,9 +57,18 @@ describe('workspace database mutations', () => {
     const rejected = await mutateWalletTransaction('withdraw', 126, 'Bank');
     expect(rejected.error).toMatch(/Insufficient/);
     expect((await loadDb()).wallet.usd).toBe(125);
+
+    const transfer = await mutateWalletTransaction('transfer', 25, 'Reserve');
+    expect(transfer.state.wallet.usd).toBe(100);
   });
 
   it('executes buys and sells while enforcing holdings and cash balance', async () => {
+    const invalid = await mutateTrade('buy', 'BTC', 0, 100);
+    expect(invalid.error).toMatch(/Invalid trade/);
+
+    const insufficient = await mutateTrade('buy', 'BTC', 1, 1000);
+    expect(insufficient.error).toMatch(/Insufficient USD balance/);
+
     await mutateWalletTransaction('deposit', 1000, 'Treasury');
     const buy = await mutateTrade('buy', 'BTC', 0.1, 1000);
     expect(buy.state.wallet.assets.BTC).toBe(0.1);
@@ -128,6 +137,10 @@ describe('workspace database mutations', () => {
 
     const rejected = await mutatePointsAction('redeem', { points: 101 });
     expect(rejected.error).toMatch(/Insufficient points/);
+
+    const redeemed = await mutatePointsAction('redeem', { points: 20, rewardName: 'Test reward' });
+    expect(redeemed.state.points.balance).toBe(80);
+    expect(redeemed.state.points.ledger[0].reason).toContain('Test reward');
 
     const converted = await mutatePointsAction('convert', { points: 40 });
     expect(converted.state.points.balance).toBe(60);
