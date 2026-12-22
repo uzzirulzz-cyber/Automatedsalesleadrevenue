@@ -40,7 +40,6 @@ import {
   generateExecutiveInsights,
   scoreAndEnrichLead,
 } from './server/ai.ts';
-import { createAllAgents, startOrchestration, stopOrchestration } from './server/agents/index.ts';
 import {
   createCloudflareDnsRecord,
   createR2Bucket,
@@ -1465,10 +1464,11 @@ async function createApp(cfEnv: any = null): Promise<Express> {
 export async function startLocalServer(): Promise<Express> {
   const app = await getExpressApp(null);
   
-  // Initialize and start the five autonomous AI sales agents
-  createAllAgents();
-  await startOrchestration();
-  console.log('[Server] Autonomous AI Sales Force orchestration started');
+  // Autonomous agents are intentionally not started by the HTTP server.
+  // Current agent implementations still contain simulated discovery, payment and
+  // acceptance paths. Keep them dormant until real provider-backed, audited flows
+  // and durable scheduling are implemented and independently tested.
+  console.log('[Server] Autonomous agents remain disabled pending production-safe integrations.');
   
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`PLAYBEAT GLOBAL ECOSYSTEM server running on http://0.0.0.0:${PORT}`);
@@ -1477,7 +1477,6 @@ export async function startLocalServer(): Promise<Express> {
   // Graceful shutdown
   const shutdown = async () => {
     console.log('[Server] Shutting down...');
-    await stopOrchestration();
     process.exit(0);
   };
   process.on('SIGINT', shutdown);
