@@ -29,6 +29,7 @@ export abstract class BaseAgent {
   protected taskLoopInterval?: ReturnType<typeof setInterval>;
   protected tasksCompleted = 0;
   protected tasksFailed = 0;
+  private taskInProgress = false;
   protected lastError?: string;
 
   constructor(agentId: AgentId) {
@@ -85,12 +86,15 @@ export abstract class BaseAgent {
 
   protected startTaskLoop(): void {
     this.taskLoopInterval = setInterval(async () => {
-      if (!this.running) return;
+      if (!this.running || this.taskInProgress) return;
+      this.taskInProgress = true;
       try {
         await this.processNextTask();
       } catch (err) {
         this.lastError = err instanceof Error ? err.message : String(err);
         console.error(`[${this.agentId}] Task loop error:`, this.lastError);
+      } finally {
+        this.taskInProgress = false;
       }
     }, 5000);
   }
