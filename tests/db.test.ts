@@ -147,6 +147,33 @@ describe('workspace database mutations', () => {
     expect(converted.state.wallet.usd).toBe(0.4);
   });
 
+  it('handles missing campaign and lead records without corrupting workspace state', async () => {
+    const deleted = await mutateDeleteLead(-1);
+    expect(deleted.leads).toHaveLength(0);
+
+    const unchangedCampaigns = await mutateToggleCampaign(-1);
+    expect(unchangedCampaigns.campaigns).toHaveLength(0);
+  });
+
+  it('rejects blank WhatsApp messages without changing counters', async () => {
+    const state = await loadDb();
+    state.chats.push({
+      id: 2,
+      from: '+15551234567',
+      company: 'Test',
+      phone: '+15551234567',
+      country: 'US',
+      avatarIndex: 0,
+      unread: 1,
+      msgs: [],
+    });
+    await saveDb(state);
+
+    const rejected = await mutateWhatsAppMessage(2, '   ');
+    expect(rejected.error).toBe('Message cannot be empty.');
+    expect((await loadDb()).waCounters.sent).toBe(0);
+  });
+
   it('caps the audit trail to the most recent sixty entries', async () => {
     const state = await loadDb();
     for (let index = 0; index < 65; index += 1) {
