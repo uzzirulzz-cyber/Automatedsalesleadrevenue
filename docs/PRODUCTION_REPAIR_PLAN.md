@@ -51,3 +51,17 @@
 - Never mark payments paid without verified provider evidence.
 - Never expose tokens, PINs, customer contact details, or payment secrets in logs or issue comments.
 - Do not merge or deploy until CI and staging acceptance criteria pass.
+
+
+## Implemented on the repair branch
+
+- Added lifecycle guards for agent startup, partial-start rollback, overlapping orchestration ticks, and overlapping per-agent task execution.
+- Changed `/api/health` to verify the actual `ecosystem_state` workspace row in D1 rather than returning unconditional success.
+- Confirmed the 20 historical outreach rows are in the correct `playbeat-sales-agent` database; no outreach rows were changed.
+- Disabled automatic startup of the unfinished autonomous agents. Their current implementation includes simulated prospecting/discovery, simulated negotiation, random payment verification, and simulated customer acceptance. They remain disabled until replaced with real provider-backed, auditable flows.
+- Corrected the agent type import and initial TypeScript defects found by CI.
+- Removed the previously committed PIN and bearer token values from `wrangler.toml`; see `docs/SECRETS_ROTATION.md`.
+
+## Current deployment gate
+
+Do not deploy until Cloudflare Worker secrets have been rotated and all trusted API callers updated. Do not enable autonomous agents until real payment verification, customer approval, outreach consent/approval, and durable scheduling have passed staging end-to-end tests. The repair branch must pass the repository's existing coverage, typecheck, build, and dependency-audit workflow before merge.
