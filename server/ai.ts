@@ -25,12 +25,30 @@ interface NvidiaCallOptions {
   maxTokens?: number;
   reasoningBudget?: number;
   jsonMode?: boolean;
+  promptTarget?: string;
+  resolvePrompt?: (target: string) => Promise<string | null>;
 }
 
 export async function callNvidia(
   messages: NvidiaMessage[],
   options: NvidiaCallOptions = {},
 ): Promise<{ text?: string; error?: string; statusCode?: number }> {
+  let resolvedMessages: NvidiaMessage[] = messages;
+
+  if (options.promptTarget && options.resolvePrompt) {
+    try {
+      const systemPrompt = await options.resolvePrompt(options.promptTarget);
+      if (systemPrompt) {
+        resolvedMessages = [
+          { role: 'system', content: systemPrompt },
+          ...messages.filter((m) => m.role !== 'system'),
+        ];
+      }
+    } catch {
+      // Fall through to original messages if prompt resolution fails.
+    }
+  }
+
   if (!NVIDIA_API_KEY) {
     return { error: 'NVIDIA_API_KEY is not configured in Settings > Secrets.', statusCode: 503 };
   }
@@ -48,7 +66,7 @@ export async function callNvidia(
       },
       body: JSON.stringify({
         model: NVIDIA_MODEL,
-        messages,
+        messages: resolvedMessages,
         max_tokens: maxTokens,
         reasoning_budget: reasoningBudget,
         stream: false,
@@ -118,7 +136,10 @@ function toNumber(value: unknown, fallback = 0): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
-export async function generateExecutiveInsights(state: EcosystemState): Promise<{
+export async function generateExecutiveInsights(
+  state: EcosystemState,
+  opts: { promptTarget?: string; resolvePrompt?: (target: string) => Promise<string | null> } = {},
+): Promise<{
   report?: AiInsightReport;
   error?: string;
   statusCode?: number;
@@ -146,7 +167,13 @@ export async function generateExecutiveInsights(state: EcosystemState): Promise<
       },
       { role: 'user', content: telemetry },
     ],
-    { jsonMode: true, maxTokens: 8192, reasoningBudget: 4096 },
+    {
+      jsonMode: true,
+      maxTokens: 8192,
+      reasoningBudget: 4096,
+      promptTarget: opts.promptTarget,
+      resolvePrompt: opts.resolvePrompt,
+    },
   );
 
   if (result.error || !result.text) {
@@ -183,7 +210,10 @@ export async function generateExecutiveInsights(state: EcosystemState): Promise<
   };
 }
 
-export async function scoreAndEnrichLead(lead: Lead): Promise<{
+export async function scoreAndEnrichLead(
+  lead: Lead,
+  opts: { promptTarget?: string; resolvePrompt?: (target: string) => Promise<string | null> } = {},
+): Promise<{
   score?: number;
   rationale?: string;
   nextAction?: string;
@@ -210,7 +240,13 @@ WhatsApp Verified: ${lead.whatsappVerified}
 Notes: ${lead.notes}`,
       },
     ],
-    { jsonMode: true, maxTokens: 4096, reasoningBudget: 2048 },
+    {
+      jsonMode: true,
+      maxTokens: 4096,
+      reasoningBudget: 2048,
+      promptTarget: opts.promptTarget,
+      resolvePrompt: opts.resolvePrompt,
+    },
   );
 
   if (result.error || !result.text) {
@@ -233,6 +269,7 @@ export async function draftWhatsAppReply(
   contactName: string,
   company: string,
   recentMessages: Array<{ direction: string; text: string }>,
+  opts: { promptTarget?: string; resolvePrompt?: (target: string) => Promise<string | null> } = {},
 ): Promise<{ reply?: string; error?: string; statusCode?: number }> {
   const transcript = recentMessages
     .slice(-6)
@@ -251,7 +288,12 @@ export async function draftWhatsAppReply(
         content: `Draft a crisp, professional WhatsApp Business reply to ${contactName} (${company}) based on this conversation:\n${transcript}`,
       },
     ],
-    { maxTokens: 2048, reasoningBudget: 1024 },
+    {
+      maxTokens: 2048,
+      reasoningBudget: 1024,
+      promptTarget: opts.promptTarget,
+      resolvePrompt: opts.resolvePrompt,
+    },
   );
 
   if (result.error || !result.text) {

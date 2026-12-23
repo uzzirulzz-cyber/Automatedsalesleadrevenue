@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import path from 'path';
 import { initSalesAgentTables, registerSalesAgentRoutes } from './salesagent.ts';
+import { initPromptTables, PromptStore, PromptService, registerPromptRoutes } from './prompts.ts';
 import { createRouteContext } from './routes/context.ts';
 import { registerCoreRoutes } from './routes/core.ts';
 import { registerFinanceRoutes } from './routes/finance.ts';
@@ -102,6 +103,12 @@ async function createApp(cfEnv: any = null): Promise<Express> {
   if (salesEnv?.DB) {
     await initSalesAgentTables(salesEnv);
     await registerSalesAgentRoutes(app, salesEnv);
+
+    // AI prompt versioning / evaluation / rollout / rollback.
+    const promptStore = new PromptStore(salesEnv.DB);
+    const promptService = new PromptService(promptStore);
+    await initPromptTables(salesEnv.DB);
+    registerPromptRoutes(app, promptService);
   }
 
   // Never serve sensitive raw OAuth/credential JSON attachments from /public/assets/aistudio
