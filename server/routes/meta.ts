@@ -2,6 +2,8 @@ import type { Express } from 'express';
 import { appendAudit, loadDb, saveDb } from '../db.ts';
 import { getMetaOverview, sendMetaConversionsEvent, sendWhatsAppCloudMessage } from '../meta.ts';
 import { processInboundWebhook } from '../communications.ts';
+import { validate } from '../validation.ts';
+import { metaCapiEventBody, metaWhatsappSendBody } from '../schemas/meta.ts';
 import type { RouteContext } from './context.ts';
 
 /**
@@ -39,76 +41,103 @@ export function registerMetaRoutes(app: Express, ctx: RouteContext): void {
     }
   });
 
-  app.post('/api/meta/capi/event', async (req, res) => {
-    try {
-      const eco = await ctx.fetchEcosystemCached(false);
-      const body = req.body ?? {};
-      const result = await sendMetaConversionsEvent(
-        {
-          datasetId: typeof body.datasetId === 'string' ? body.datasetId : undefined,
-          eventName: String(body.eventName || 'Lead'),
-          value: body.value !== undefined ? Number(body.value) : undefined,
-          currency: typeof body.currency === 'string' ? body.currency : 'USD',
-          email: typeof body.email === 'string' ? body.email : undefined,
-          phone: typeof body.phone === 'string' ? body.phone : undefined,
-          externalId: typeof body.externalId === 'string' ? body.externalId : undefined,
-          eventSourceUrl: typeof body.eventSourceUrl === 'string' ? body.eventSourceUrl : undefined,
-          actionSource: typeof body.actionSource === 'string' ? body.actionSource : 'website',
-          testEventCode: typeof body.testEventCode === 'string' ? body.testEventCode : undefined,
-          eventTime: typeof body.eventTime === 'number' ? body.eventTime : undefined,
-          customData:
-            typeof body.customData === 'object' && body.customData !== null ? body.customData : undefined,
-          leadId:
-            typeof body.leadId === 'string' || typeof body.leadId === 'number' ? body.leadId : undefined,
-        },
-        eco.whatsapp,
-      );
-      const dbState = await loadDb();
-      appendAudit(
-        dbState,
-        'Meta Conversions API',
-        result.ok
-          ? `Dispatched ${result.eventName} (${result.eventId}) to Dataset ${result.datasetId} (received: ${result.eventsReceived})`
-          : `CAPI dispatch blocked for ${result.datasetId}: ${result.error?.message || 'Unknown error'}`,
-        result.ok ? 'info' : 'warning',
-      );
-      await saveDb(dbState);
-      return res.status(result.ok ? 200 : 502).json(result);
-    } catch (err: any) {
-      return res.status(400).json({ error: err?.message || 'Conversions API dispatch failed.' });
-    }
-  });
+  app.post(
+    '/api/meta/capi/event',
+    validate('body', metaCapiEventBody),
+    async (req, res) => {
+      try {
+        const eco = await ctx.fetchEcosystemCached(false);
+        const body = req.validated!.body as {
+          datasetId: string;
+          eventName?: string;
+          value?: number;
+          currency?: string;
+          email?: string;
+          phone?: string;
+          externalId?: string;
+          eventSourceUrl?: string;
+          actionSource?: string;
+          testEventCode?: string;
+          eventTime?: number;
+          customData?: Record<string, unknown>;
+          leadId?: string | number;
+        };
+        const result = await sendMetaConversionsEvent(
+          {
+            datasetId: body.datasetId,
+            eventName: String(body.eventName || 'Lead'),
+            value: body.value !== undefined ? Number(body.value) : undefined,
+            currency: typeof body.currency === 'string' ? body.currency : 'USD',
+            email: body.email,
+            phone: body.phone,
+            externalId: body.externalId,
+            eventSourceUrl: body.eventSourceUrl,
+            actionSource: body.actionSource ?? 'website',
+            testEventCode: body.testEventCode,
+            eventTime: body.eventTime,
+            customData: body.customData,
+            leadId: body.leadId,
+          },
+          eco.whatsapp,
+        );
+        const dbState = await loadDb();
+        appendAudit(
+          dbState,
+          'Meta Conversions API',
+          result.ok
+            ? `Dispatched ${result.eventName} (${result.eventId}) to Dataset ${result.datasetId} (received: ${result.eventsReceived})`
+            : `CAPI dispatch blocked for ${result.datasetId}: ${result.error?.message || 'Unknown error'}`,
+          result.ok ? 'info' : 'warning',
+        );
+        await saveDb(dbState);
+        return res.status(result.ok ? 200 : 502).json(result);
+      } catch (err: any) {
+        return res.status(400).json({ error: err?.message || 'Conversions API dispatch failed.' });
+      }
+    },
+  );
 
-  app.post('/api/meta/whatsapp/send', async (req, res) => {
-    try {
-      const eco = await ctx.fetchEcosystemCached(false);
-      const body = req.body ?? {};
-      const result = await sendWhatsAppCloudMessage(
-        {
-          phoneNumberId: typeof body.phoneNumberId === 'string' ? body.phoneNumberId : undefined,
-          to: String(body.to || ''),
-          mode: body.mode === 'template' ? 'template' : 'text',
-          body: typeof body.body === 'string' ? body.body : undefined,
-          templateName: typeof body.templateName === 'string' ? body.templateName : undefined,
-          languageCode: typeof body.languageCode === 'string' ? body.languageCode : undefined,
-        },
-        eco.whatsapp,
-      );
-      const dbState = await loadDb();
-      appendAudit(
-        dbState,
-        'WhatsApp Cloud API',
-        result.ok
-          ? `Sent WhatsApp ${body.mode === 'template' ? 'template' : 'message'} to +${result.to} (${result.messageId || 'accepted'})`
-          : `WhatsApp Cloud send failed for +${result.to}: ${result.error?.message || 'Unknown error'}`,
-        result.ok ? 'info' : 'warning',
-      );
-      await saveDb(dbState);
-      return res.status(result.ok ? 200 : 502).json(result);
-    } catch (err: any) {
-      return res.status(400).json({ error: err?.message || 'WhatsApp Cloud API send failed.' });
-    }
-  });
+  app.post(
+    '/api/meta/whatsapp/send',
+    validate('body', metaWhatsappSendBody),
+    async (req, res) => {
+      try {
+        const eco = await ctx.fetchEcosystemCached(false);
+        const body = req.validated!.body as {
+          phoneNumberId: string;
+          to: string;
+          mode?: 'template' | 'text';
+          body?: string;
+          templateName?: string;
+          languageCode?: string;
+        };
+        const result = await sendWhatsAppCloudMessage(
+          {
+            phoneNumberId: body.phoneNumberId,
+            to: body.to,
+            mode: body.mode === 'template' ? 'template' : 'text',
+            body: body.body,
+            templateName: body.templateName,
+            languageCode: body.languageCode,
+          },
+          eco.whatsapp,
+        );
+        const dbState = await loadDb();
+        appendAudit(
+          dbState,
+          'WhatsApp Cloud API',
+          result.ok
+            ? `Sent WhatsApp ${body.mode === 'template' ? 'template' : 'message'} to +${result.to} (${result.messageId || 'accepted'})`
+            : `WhatsApp Cloud send failed for +${result.to}: ${result.error?.message || 'Unknown error'}`,
+          result.ok ? 'info' : 'warning',
+        );
+        await saveDb(dbState);
+        return res.status(result.ok ? 200 : 502).json(result);
+      } catch (err: any) {
+        return res.status(400).json({ error: err?.message || 'WhatsApp Cloud API send failed.' });
+      }
+    },
+  );
 
   // Meta webhook endpoint for WhatsApp Cloud API inbound events.
   // Configure this URL in the Meta dashboard:
