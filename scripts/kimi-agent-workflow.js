@@ -30,7 +30,10 @@
  */
 
 const API_BASE = (process.env.PB_API_BASE || 'https://org.playbeat.digital').replace(/\/+$/, '');
-const ADMIN_TOKEN = process.env.PB_ADMIN_TOKEN || 'admin-token-secret-change-in-production';
+const ADMIN_TOKEN = process.env.PB_ADMIN_TOKEN;
+if (!ADMIN_TOKEN) {
+  throw new Error('PB_ADMIN_TOKEN is required; configure it in the approved secret store.');
+}
 const AUTO_APPROVE = process.env.PB_AUTO_APPROVE === '1';
 const AUTO_QUOTE = process.env.PB_AUTO_QUOTE === '1';
 const DAILY_REVENUE_TARGET = Number(process.env.PB_DAILY_REVENUE_TARGET || 5000);
