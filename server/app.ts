@@ -128,7 +128,18 @@ async function createApp(cfEnv: any = null): Promise<Express> {
   // for translating external service responses before they reach this layer.
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
     const error = err instanceof Error ? err : new Error('Unexpected server error');
-    req.log.error({ err: error, path: req.path }, 'Unhandled request error');
+    // pino-http is intentionally disabled inside Cloudflare Workers; never
+    // dereference req.log unconditionally or the error handler itself will throw
+    // and Cloudflare will surface an opaque 1101 instead of the original failure.
+    if (typeof (req as any).log?.error === 'function') {
+      (req as any).log.error({ err: error, path: req.path }, 'Unhandled request error');
+    } else {
+      console.error('[HTTP] Unhandled request error:', {
+        message: error.message,
+        stack: error.stack,
+        path: req.path,
+      });
+    }
     res.status(500).json({
       error: {
         code: 'internal_error',
