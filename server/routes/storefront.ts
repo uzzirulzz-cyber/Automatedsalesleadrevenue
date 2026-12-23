@@ -1,6 +1,8 @@
 import type { Express } from 'express';
 import { appendAudit, loadDb, saveDb } from '../db.ts';
 import { getVerifiedStorefrontOverview, queryVerifiedStorefrontProducts } from '../storefront.ts';
+import { validate } from '../validation.ts';
+import { storefrontCatalogQuery } from '../schemas/storefront.ts';
 import type { RouteContext } from './context.ts';
 
 /**
@@ -34,23 +36,29 @@ export function registerStorefrontRoutes(app: Express, _ctx: RouteContext): void
     }
   });
 
-  app.get('/api/storefront/catalog', async (req, res) => {
-    try {
-      const q = typeof req.query['q'] === 'string' ? req.query['q'] : '';
-      const category = typeof req.query['category'] === 'string' ? req.query['category'] : 'all';
-      const maxPriceRaw = Number(req.query['maxPriceUsd']);
-      const limit = Number(req.query['limit']) || 24;
-      const offset = Number(req.query['offset']) || 0;
-      const result = await queryVerifiedStorefrontProducts({
-        q,
-        category,
-        ...(Number.isFinite(maxPriceRaw) && maxPriceRaw > 0 ? { maxPriceUsd: maxPriceRaw } : {}),
-        limit,
-        offset,
-      });
-      return res.json(result);
-    } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'Catalog query failed.' });
-    }
-  });
+  app.get(
+    '/api/storefront/catalog',
+    validate('query', storefrontCatalogQuery),
+    async (req, res) => {
+      try {
+        const { q, category, maxPriceUsd, limit, offset } = req.validated!.query as {
+          q: string;
+          category: string;
+          maxPriceUsd?: number;
+          limit: number;
+          offset: number;
+        };
+        const result = await queryVerifiedStorefrontProducts({
+          q,
+          category,
+          ...(maxPriceUsd !== undefined ? { maxPriceUsd } : {}),
+          limit,
+          offset,
+        });
+        return res.json(result);
+      } catch (err: any) {
+        return res.status(500).json({ error: err?.message || 'Catalog query failed.' });
+      }
+    },
+  );
 }
