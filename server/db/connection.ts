@@ -26,39 +26,19 @@ function ensureDbDir() {
 }
 
 async function getWorkerDb(): Promise<D1DatabaseLike | null> {
-  if (process.env.CLOUDFLARE_WORKER !== 'true') return null;
-  const { env } = await import('cloudflare:workers');
-  return env.DB;
+  try {
+    const { env } = await import('cloudflare:workers');
+    return env?.DB ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export async function loadDb(): Promise<EcosystemState> {
-  // MongoDB Atlas is the central source of truth.
-  if (isMongoConfigured()) {
-    const mongoState = await withTimeout(
-      loadMongoState(),
-      10_000,
-      'MongoDB connection timed out (10s). Check MONGODB_URI and connectivity.',
-    );
-    if (mongoState) return mongoState;
-    const initial = createDefaultState();
-    await saveMongoState(initial);
-    return initial;
-  }
-
-  // Neon Postgres is the central source of truth.
-  if (isNeonConfigured()) {
-    const neonState = await withTimeout(
-      loadNeonState(),
-      10_000,
-      'Neon connection timed out (10s). Check DATABASE_URL and connectivity.',
-    );
-    if (neonState) return neonState;
-    const initial = createDefaultState();
-    await saveNeonState(initial);
-    return initial;
-  }
-
-  const workerDb = await withTimeout(getWorkerDb(), 10_000, 'Cloudflare Worker DB lookup timed out (10s).');
+  // D1 is the configured store in Cloudflare Worker mode — consistent with
+  // the health check, which queries D1 directly via ctx.salesEnv.DB.
+  // Check D1 first so the health check and state loading always agree.
+  const workerDb = await getWorkerDb();
   if (workerDb) {
     const row = await withTimeout(
       workerDb
@@ -73,6 +53,32 @@ export async function loadDb(): Promise<EcosystemState> {
     }
     const initial = createDefaultState();
     await saveDb(initial);
+    return initial;
+  }
+
+  // MongoDB Atlas is the central source of truth (non-Worker environments).
+  if (isMongoConfigured()) {
+    const mongoState = await withTimeout(
+      loadMongoState(),
+      10_000,
+      'MongoDB connection timed out (10s). Check MONGODB_URI and connectivity.',
+    );
+    if (mongoState) return mongoState;
+    const initial = createDefaultState();
+    await saveMongoState(initial);
+    return initial;
+  }
+
+  // Neon Postgres is the central source of truth (non-Worker environments).
+  if (isNeonConfigured()) {
+    const neonState = await withTimeout(
+      loadNeonState(),
+      10_000,
+      'Neon connection timed out (10s). Check DATABASE_URL and connectivity.',
+    );
+    if (neonState) return neonState;
+    const initial = createDefaultState();
+    await saveNeonState(initial);
     return initial;
   }
 
@@ -100,27 +106,33 @@ function withTimeout<T>(promise: Promise<T>, ms: number, timeoutMessage: string)
 }
 
 export async function saveDb(state: EcosystemState): Promise<EcosystemState> {
-  // MongoDB Atlas is the central source of truth.
+  // D1 is the configured store in Cloudflare Worker mode — consistent with
+  // the health check, which queries D1 directly via ctx.salesEnv.DB.
+  const workerDb = await getWorkerDb();
+  if (workerDb) {
+    await withTimeout(
+      workerDb
+        .prepare(
+          `INSERT INTO ecosystem_state (id, state, updated_at) VALUES (?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
+        )
+        .bind('workspace', JSON.stringify(state), new Date().toISOString())
+        .run(),
+      10_000,
+      'Cloudflare D1 write timed out (10s).',
+    );
+    return state;
+  }
+
+  // MongoDB Atlas is the central source of truth (non-Worker environments).
   if (isMongoConfigured()) {
     await saveMongoState(state);
     return state;
   }
 
-  // Neon Postgres is the central source of truth.
+  // Neon Postgres is the central source of truth (non-Worker environments).
   if (isNeonConfigured()) {
     await saveNeonState(state);
-    return state;
-  }
-
-  const workerDb = await getWorkerDb();
-  if (workerDb) {
-    await workerDb
-      .prepare(
-        `INSERT INTO ecosystem_state (id, state, updated_at) VALUES (?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
-      )
-      .bind('workspace', JSON.stringify(state), new Date().toISOString())
-      .run();
     return state;
   }
 
