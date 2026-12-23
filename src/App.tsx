@@ -159,33 +159,50 @@ export default function App() {
   // Load persisted backend state + Cloudflare D1/KV + Coinbase spot prices
   useEffect(() => {
     let mounted = true;
+    let initTimer: ReturnType<typeof setTimeout> | undefined;
+    const initTimeout = new Promise<void>((_resolve, reject) => {
+      initTimer = setTimeout(
+        () => reject(new Error('Initialization timed out. Check your connection and secrets.')),
+        20_000,
+      );
+    });
     (async () => {
       try {
-        const [data, health, auth, eco, liveMarkets] = await Promise.all([
-          api.getState(),
-          api.getHealth(),
-          api.getGoogleAuthStatus().catch(() => null),
-          api.getCloudflareEcosystem().catch(() => null),
-          api.getLiveMarkets().catch(() => null),
+        await Promise.race([
+          (async () => {
+            const [data, health, auth, eco, liveMarkets] = await Promise.all([
+              api.getState(),
+              api.getHealth(),
+              api.getGoogleAuthStatus().catch(() => null),
+              api.getCloudflareEcosystem().catch(() => null),
+              api.getLiveMarkets().catch(() => null),
+            ]);
+            if (mounted) {
+              setState(data);
+              setSystemOnline(health.ok);
+              if (auth) setGoogleAuth(auth);
+              if (eco) setCfEcosystem(eco);
+              if (liveMarkets?.quotes) applyLiveQuotes(liveMarkets.quotes);
+            }
+          })(),
+          initTimeout,
         ]);
-        if (mounted) {
-          setState(data);
-          setSystemOnline(health.ok);
-          if (auth) setGoogleAuth(auth);
-          if (eco) setCfEcosystem(eco);
-          if (liveMarkets?.quotes) applyLiveQuotes(liveMarkets.quotes);
-        }
       } catch (err: any) {
         if (mounted) {
           setSystemOnline(false);
           notify('error', err?.message || 'Unable to connect to PlayBeat backend.');
+          setLoading(false);
         }
       } finally {
-        if (mounted) setLoading(false);
+        if (mounted) {
+          clearTimeout(initTimer);
+          setLoading(false);
+        }
       }
     })();
     return () => {
       mounted = false;
+      clearTimeout(initTimer);
     };
   }, [notify, applyLiveQuotes]);
 

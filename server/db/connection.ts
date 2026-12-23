@@ -34,7 +34,11 @@ async function getWorkerDb(): Promise<D1DatabaseLike | null> {
 export async function loadDb(): Promise<EcosystemState> {
   // MongoDB Atlas is the central source of truth.
   if (isMongoConfigured()) {
-    const mongoState = await loadMongoState();
+    const mongoState = await withTimeout(
+      loadMongoState(),
+      10_000,
+      'MongoDB connection timed out (10s). Check MONGODB_URI and connectivity.',
+    );
     if (mongoState) return mongoState;
     const initial = createDefaultState();
     await saveMongoState(initial);
@@ -43,19 +47,27 @@ export async function loadDb(): Promise<EcosystemState> {
 
   // Neon Postgres is the central source of truth.
   if (isNeonConfigured()) {
-    const neonState = await loadNeonState();
+    const neonState = await withTimeout(
+      loadNeonState(),
+      10_000,
+      'Neon connection timed out (10s). Check DATABASE_URL and connectivity.',
+    );
     if (neonState) return neonState;
     const initial = createDefaultState();
     await saveNeonState(initial);
     return initial;
   }
 
-  const workerDb = await getWorkerDb();
+  const workerDb = await withTimeout(getWorkerDb(), 10_000, 'Cloudflare Worker DB lookup timed out (10s).');
   if (workerDb) {
-    const row = await workerDb
-      .prepare('SELECT state FROM ecosystem_state WHERE id = ?')
-      .bind('workspace')
-      .first<{ state: string }>();
+    const row = await withTimeout(
+      workerDb
+        .prepare('SELECT state FROM ecosystem_state WHERE id = ?')
+        .bind('workspace')
+        .first<{ state: string }>(),
+      10_000,
+      'Cloudflare D1 query timed out (10s).',
+    );
     if (row?.state) {
       return parseStoredState(row.state, 'Cloudflare D1 workspace state');
     }
@@ -77,6 +89,14 @@ export async function loadDb(): Promise<EcosystemState> {
     throw error;
   }
   return parseStoredState(raw, `Workspace state file ${DB_FILE}`);
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, timeoutMessage: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(timeoutMessage)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 export async function saveDb(state: EcosystemState): Promise<EcosystemState> {

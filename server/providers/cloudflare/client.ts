@@ -43,25 +43,41 @@ export async function cfRequest<T>(
     throw new Error('CLOUDFLARE_API_TOKEN is not configured in Settings > Secrets.');
   }
 
-  const res = await fetch(`${CF_API_BASE}${path}`, {
-    method: options.method || 'GET',
-    headers: {
-      Authorization: `Bearer ${apiToken}`,
-      'Content-Type': 'application/json',
-    },
-    ...(options.body ? { body: JSON.stringify(options.body) } : {}),
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10_000);
 
-  const json = (await res.json().catch(() => ({}))) as {
-    success?: boolean;
-    result?: T;
-    errors?: Array<{ message: string }>;
-  };
+  try {
+    const res = await fetch(`${CF_API_BASE}${path}`, {
+      method: options.method || 'GET',
+      headers: {
+        Authorization: `Bearer ${apiToken}`,
+        'Content-Type': 'application/json',
+      },
+      ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+      signal: controller.signal,
+    });
 
-  if (!res.ok || json.success === false) {
-    const errMsg = json.errors?.[0]?.message || `Cloudflare API error (${res.status})`;
-    throw new Error(errMsg);
+    const json = (await res.json().catch(() => ({}))) as {
+      success?: boolean;
+      result?: T;
+      errors?: Array<{ message: string }>;
+    };
+
+    if (!res.ok || json.success === false) {
+      const errMsg = json.errors?.[0]?.message || `Cloudflare API error (${res.status})`;
+      throw new Error(errMsg);
+    }
+
+    return { success: true, result: json.result };
+  } catch (err: any) {
+    if (err?.name === 'AbortError' || err?.message === 'The operation was aborted.') {
+      throw new Error(
+        'Cloudflare API request timed out (10s). Check CLOUDFLARE_API_TOKEN and connectivity.',
+        { cause: err },
+      );
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  return { success: true, result: json.result };
 }
