@@ -1,5 +1,5 @@
 name = "playbeat-global-ecosystem"
-account_id = "20c83732a1af52f80655768cd4dfc251"
+account_id = "334b708ffc14a0b4d48ebfa47634b423"
 main = "worker.ts"
 compatibility_date = "2026-12-15"
 compatibility_flags = ["nodejs_compat"]
@@ -53,4 +53,4 @@ NVIDIA_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
 [[d1_databases]]
 binding = "DB"
 database_name = "playbeat-global-ecosystem"
-database_id = "d871a02c-f8cc-40ed-a374-a2c200e14f82"
+database_id = "d9d386c6-d1aa-4a28-8de7-f49a86f4221d"
