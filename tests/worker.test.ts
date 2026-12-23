@@ -541,3 +541,84 @@ describe('worker: machine-to-machine admin token', () => {
     expect(await response.text()).toBe('express-stub GET /api/sales/lead');
   });
 });
+
+describe('worker: sequential and concurrent requests (no cross-request I/O reuse)', () => {
+  async function authenticatedEnv(env: any = makeEnv()) {
+    const loginResponse = await login({ pin: PIN }, env);
+    const value = sessionValueFrom(loginResponse.headers.get('Set-Cookie') ?? '');
+    return { env, cookie: `${ACCESS_COOKIE}=${value}` };
+  }
+
+  it('sequential authenticated API requests all succeed', async () => {
+    const { env, cookie } = await authenticatedEnv();
+
+    const paths = ['/api/health', '/api/sales/lead', '/dashboard'];
+    for (const path of paths) {
+      const response = await get(path, { headers: { Cookie: cookie } }, env);
+      expect(response.status).not.toBe(500);
+      expect(await response.text()).not.toContain('Cannot perform I/O');
+    }
+  });
+
+  it('concurrent authenticated API requests all succeed without cross-request errors', async () => {
+    const { env, cookie } = await authenticatedEnv();
+
+    const responses = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        get('/api/health', { headers: { Cookie: cookie } }, env),
+      ),
+    );
+
+    await Promise.all(
+      responses.map(async (response) => {
+        expect(response.status).not.toBe(500);
+        expect(await response.text()).not.toContain('Cannot perform I/O');
+      }),
+    );
+  });
+
+  it('concurrent requests on different paths all succeed', async () => {
+    const { env, cookie } = await authenticatedEnv();
+
+    const paths = [
+      '/api/health',
+      '/api/sales/lead',
+      '/dashboard',
+      '/reports',
+      '/auth/callback',
+    ];
+    const responses = await Promise.all(
+      paths.flatMap((path) =>
+        Array.from({ length: 5 }, () =>
+          get(path, { headers: { Cookie: cookie } }, env),
+        ),
+      ),
+    );
+
+    await Promise.all(
+      responses.map(async (response) => {
+        expect(response.status).not.toBe(500);
+        expect(await response.text()).not.toContain('Cannot perform I/O');
+      }),
+    );
+  });
+
+  it('concurrent logins with same PIN each get their own valid session', async () => {
+    const logins = await Promise.all(
+      Array.from({ length: 10 }, () => login({ pin: PIN })),
+    );
+
+    await Promise.all(
+      logins.map(async (response) => {
+        expect(response.status).toBe(303);
+        expect(response.headers.get('Location')).toBe('/');
+        const setCookie = response.headers.get('Set-Cookie') ?? '';
+        expect(setCookie).toMatch(
+          new RegExp(
+            `^${ACCESS_COOKIE}=\\d+\\.[0-9a-f]{64}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_SECONDS}$`,
+          ),
+        );
+      }),
+    );
+  });
+});
