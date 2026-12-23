@@ -15,6 +15,8 @@ import {
   saveSessionEntry,
 } from '../oauthHelpers.ts';
 import { getGcpConfig, getGcpOverview } from '../gcp.ts';
+import { validate } from '../validation.ts';
+import { authUrlQuery } from '../schemas/auth.ts';
 import type { RouteContext } from './context.ts';
 
 const BASE_COOKIE_OPTIONS = {
@@ -36,52 +38,58 @@ const STATE_COOKIE_OPTIONS = {
  * GCP overview. Handlers extracted verbatim from the former createApp().
  */
 export function registerAuthRoutes(app: Express, _ctx: RouteContext): void {
-  app.get('/api/auth/url', async (req, res) => {
-    const clientId = (process.env['GOOGLE_CLIENT_ID'] || '').trim();
-    if (!clientId) {
-      return res.status(500).json({
-        error: 'GOOGLE_CLIENT_ID is not configured in Settings > Secrets.',
+  app.get(
+    '/api/auth/url',
+    validate('query', authUrlQuery),
+    async (req, res) => {
+      const clientId = (process.env['GOOGLE_CLIENT_ID'] || '').trim();
+      if (!clientId) {
+        return res.status(500).json({
+          error: 'GOOGLE_CLIENT_ID is not configured in Settings > Secrets.',
+        });
+      }
+
+      const { scopeMode, callbackPath } = req.validated!.query as {
+        scopeMode: 'identity' | 'gcp' | 'adsense';
+        callbackPath: '/auth/callback' | '/api/callback' | '/api/callbacl';
+      };
+      const requestedCallback =
+        ['/auth/callback', '/api/callback', '/api/callbacl'].includes(callbackPath)
+          ? callbackPath
+          : '/auth/callback';
+
+      const redirectUri = getRedirectUri(requestedCallback);
+      const { state, nonce } = createOAuthState(redirectUri);
+      res.cookie(STATE_COOKIE_NAME, nonce, {
+        ...STATE_COOKIE_OPTIONS,
+        maxAge: 10 * 60 * 1000,
       });
-    }
 
-    const scopeMode = typeof req.query['scopeMode'] === 'string' ? req.query['scopeMode'] : 'identity';
-    const requestedCallback =
-      typeof req.query['callbackPath'] === 'string' &&
-      ['/auth/callback', '/api/callback', '/api/callbacl'].includes(req.query['callbackPath'])
-        ? req.query['callbackPath']
-        : '/auth/callback';
+      const scope =
+        scopeMode === 'gcp'
+          ? 'openid email profile https://www.googleapis.com/auth/cloud-platform.read-only'
+          : scopeMode === 'adsense'
+            ? 'openid email profile https://www.googleapis.com/auth/adsense'
+            : 'openid email profile';
 
-    const redirectUri = getRedirectUri(requestedCallback);
-    const { state, nonce } = createOAuthState(redirectUri);
-    res.cookie(STATE_COOKIE_NAME, nonce, {
-      ...STATE_COOKIE_OPTIONS,
-      maxAge: 10 * 60 * 1000,
-    });
+      const params = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        response_type: 'code',
+        scope,
+        access_type: 'offline',
+        include_granted_scopes: 'true',
+        prompt: 'consent',
+        state,
+      });
 
-    const scope =
-      scopeMode === 'gcp'
-        ? 'openid email profile https://www.googleapis.com/auth/cloud-platform.read-only'
-        : scopeMode === 'adsense'
-          ? 'openid email profile https://www.googleapis.com/auth/adsense'
-          : 'openid email profile';
-
-    const params = new URLSearchParams({
-      client_id: clientId,
-      redirect_uri: redirectUri,
-      response_type: 'code',
-      scope,
-      access_type: 'offline',
-      include_granted_scopes: 'true',
-      prompt: 'consent',
-      state,
-    });
-
-    return res.json({
-      url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
-      redirectUri,
-      scope,
-    });
-  });
+      return res.json({
+        url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
+        redirectUri,
+        scope,
+      });
+    },
+  );
 
   app.get(['/auth/callback', '/auth/callback/', '/api/callback', '/api/callbacl'], async (req, res) => {
     const error = typeof req.query['error'] === 'string' ? req.query['error'] : undefined;
