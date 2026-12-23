@@ -27,6 +27,13 @@ import type {
   StorefrontCatalogResponse,
   StorefrontOverview,
   TradeAssetSymbol,
+  AdsenseAccount,
+  AdsenseSite,
+  AdsenseReport,
+  Ga4Property,
+  Ga4Report,
+  GoogleAdsenseGa4DomainMapping,
+  GoogleAdsenseGa4SyncResult,
 } from '../types';
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
@@ -446,4 +453,72 @@ export const api = {
     request<{ events: CrmIntegrationEvent[] }>(
       `/api/domains/${encodeURIComponent(sourceId)}/events`,
     ),
+
+  // Google AdSense + GA4
+  getAdsenseAccounts: () =>
+    request<{ accounts: AdsenseAccount[] }>('/api/adsense/accounts'),
+
+  getAdsenseSites: (accountId: string) =>
+    request<{ sites: AdsenseSite[] }>(`/api/adsense/accounts/${encodeURIComponent(accountId)}/sites`),
+
+  createAdsenseSite: (payload: {
+    accountId: string;
+    domain: string;
+  }) =>
+    request<{ site: AdsenseSite }>(`/api/adsense/accounts/${encodeURIComponent(payload.accountId)}/sites`, {
+      method: 'POST',
+      body: JSON.stringify({ domain: payload.domain }),
+    }),
+
+  getAdsenseReport: (params: {
+    accountId: string;
+    startDate: string;
+    endDate: string;
+    siteId?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    qs.set('startDate', params.startDate);
+    qs.set('endDate', params.endDate);
+    if (params.siteId) qs.set('siteId', params.siteId);
+    return request<{ report: AdsenseReport }>(
+      `/api/adsense/accounts/${encodeURIComponent(params.accountId)}/reports?${qs.toString()}`,
+    );
+  },
+
+  getGa4Properties: () =>
+    request<{ properties: Ga4Property[] }>('/api/ga4/properties'),
+
+  runGa4Report: (params: {
+    propertyId: string;
+    startDate: string;
+    endDate: string;
+  }) =>
+    request<{ report: Ga4Report }>(`/api/ga4/properties/${encodeURIComponent(params.propertyId)}/report`, {
+      method: 'POST',
+      body: JSON.stringify({ startDate: params.startDate, endDate: params.endDate }),
+    }),
+
+  getAdsenseGa4Mappings: () =>
+    request<{ mappings: GoogleAdsenseGa4DomainMapping[] }>('/api/adsense-ga4/mappings'),
+
+  saveAdsenseGa4Mapping: (payload: {
+    domain: string;
+    sourceId: string;
+    adsenseAccountId?: string;
+    adsenseAccountName?: string;
+    adsenseSiteId?: string;
+    adsenseSiteName?: string;
+    ga4PropertyId?: string;
+    ga4PropertyName?: string;
+    active?: boolean;
+  }) =>
+    request<{ mapping: GoogleAdsenseGa4DomainMapping }>('/api/adsense-ga4/mappings', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  syncAdsenseGa4: () =>
+    request<{ results: GoogleAdsenseGa4SyncResult[] }>('/api/adsense-ga4/sync', {
+      method: 'POST',
+    }),
 };

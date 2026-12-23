@@ -19,6 +19,7 @@ import { registerPolarRoutes } from './routes/polar.ts';
 import { registerStorefrontRoutes } from './routes/storefront.ts';
 import { registerQatomRoutes } from './routes/qatom.ts';
 import { registerDomainRoutes } from './routes/domains.ts';
+import { registerAdsenseRoutes } from './routes/adsense.ts';
 
 export const PORT = Number(process.env.PORT) || 3000;
 export const isProd = process.env.NODE_ENV === 'production';
@@ -125,6 +126,7 @@ async function createApp(cfEnv: any = null): Promise<Express> {
   registerStorefrontRoutes(app, ctx);
   registerQatomRoutes(app, ctx);
   registerDomainRoutes(app, ctx);
+  registerAdsenseRoutes(app, ctx);
 
   // Central JSON error boundary. Provider-specific handlers remain responsible
   // for translating external service responses before they reach this layer.

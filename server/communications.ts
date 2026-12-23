@@ -257,10 +257,18 @@ export async function sendMessage(
   env: Record<string, string | undefined>,
 ): Promise<SendMessageResult> {
   const state = await loadDb();
+
   const provider = state.communications.providers.find((p) => p.id === input.providerId);
   if (!provider) {
     return { state, error: 'Communication provider not found.' };
   }
+
+  // A provider is sendable when all its required credentials are present in env.
+  // Stored provider rows are initialized as awaiting_configuration and are never
+  // persisted back to the DB, so we check env directly rather than trusting the
+  // stored status. This avoids the probe fetch calls that resolveProviders makes.
+  const missing = provider.requires.filter((key) => !envTruthy(env[key]));
+  const isOperational = missing.length === 0;
 
   const idempotencyKey =
     input.idempotencyKey ?? `pb-msg-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
@@ -288,10 +296,10 @@ export async function sendMessage(
     error: 'Provider not operational.',
   };
 
-  if (provider.status !== 'operational' && provider.status !== 'authenticated') {
+  if (!isOperational) {
     sendResult = {
       ok: false,
-      error: `Provider "${provider.name}" is not operational (${provider.status}). Configure required credentials: ${provider.requires.join(', ')}.`,
+      error: `Provider "${provider.name}" is not operational (awaiting_configuration). Configure required credentials: ${missing.join(', ')}.`,
     };
   } else {
     switch (provider.channel) {

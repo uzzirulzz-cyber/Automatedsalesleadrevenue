@@ -411,6 +411,15 @@ describe('frontend api client (src/lib/api.ts)', () => {
       sendMetaCapiEvent: [{ eventName: 'Purchase', value: 10 }],
       sendMetaWhatsAppMessage: [{ to: '+15550001', body: 'hello' }],
       sendCommunicationMessage: [{ channel: 'whatsapp', providerId: 'twilio', to: '+15550001', body: 'hi' }],
+      getAdsenseAccounts: [],
+      getAdsenseSites: ['acct-1'],
+      getAdsenseReport: [{ accountId: 'acct-1', startDate: '2026-01-01', endDate: '2026-01-31' }],
+      getGa4Properties: [],
+      runGa4Report: [{ propertyId: '123456', startDate: '2026-01-01', endDate: '2026-01-31' }],
+      getAdsenseGa4Mappings: [],
+      saveAdsenseGa4Mapping: [{ domain: 'example.com', sourceId: 'example-com' }],
+      createAdsenseSite: [{ accountId: 'acct-1', domain: 'example.com' }],
+      syncAdsenseGa4: [],
     };
 
     const keys = Object.keys(api);
@@ -439,6 +448,9 @@ describe('frontend api client (src/lib/api.ts)', () => {
     expect(find('/api/cloudflare/dns/zone-1/rec-1')?.method).toBe('DELETE');
     expect(find('/api/cloudflare/overview?domain=example.com')).toBeTruthy();
     expect(find('/api/auth/url?scopeMode=gcp')).toBeTruthy();
+    const siteCall = calls.find((c) => c.url === '/api/adsense/accounts/acct-1/sites' && c.method === 'POST');
+    expect(siteCall).toBeTruthy();
+    expect(siteCall?.bodyText).toBe(JSON.stringify({ domain: 'example.com' }));
     expect(find('/api/communications/history/lead/42')).toBeTruthy();
     expect(
       find('/api/storefront/catalog?q=widget&category=hardware&maxPriceUsd=99.5&limit=10&offset=0'),

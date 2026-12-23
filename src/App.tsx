@@ -19,6 +19,7 @@ import {
   SecurityAccessView,
   SettingsView,
 } from './components/views/AutomationAnalyticsSecurityViews';
+import { AdsenseGa4View } from './components/views/AdsenseGa4View';
 import { DomainIntegrationsView } from './components/views/DomainIntegrationsView';
 import { BusinessIntelligenceView, TradeExchangeView } from './components/views/ExchangeAndBiViews';
 import { LeadPulseView, WhatsAppHubView } from './components/views/LeadAndWhatsAppViews';
@@ -692,6 +693,14 @@ export default function App() {
               aiLoading={aiLoading}
               onRunAiBrief={handleRunAiBrief}
               onNavigate={setActivePage}
+            />
+          )}
+
+          {activePage === 'adsenseAnalytics' && (
+            <AdsenseGa4View
+              state={state}
+              onNotify={notify}
+              onRefresh={refreshAllState}
             />
           )}
 

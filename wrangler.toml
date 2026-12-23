@@ -1,5 +1,5 @@
 name = "playbeat-global-ecosystem"
-account_id = "334b708ffc14a0b4d48ebfa47634b423"
+account_id = "20c83732a1af52f80655768cd4dfc251"
 main = "worker.ts"
 compatibility_date = "2026-12-15"
 compatibility_flags = ["nodejs_compat"]
