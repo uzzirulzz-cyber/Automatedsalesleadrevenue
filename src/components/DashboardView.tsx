@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect } from 'react';
 import {
   TrendingUp,
   Users,
@@ -115,6 +115,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const cfConnected = Boolean(cfEcosystem?.configured);
   const tronRail = cfEcosystem?.wallets.rails.find((r) => r.type === 'tron_trc20');
 
+  // Cursor glow on cards: sets --x/--y for the aurora radial highlight.
+  // Re-attaches on every render so cards added after initial load are covered.
+  const onCardPointerMove = useCallback(
+    (event: Event) => {
+      const card = event.currentTarget as HTMLElement;
+      const rect = card.getBoundingClientRect();
+      const pointer = event as PointerEvent;
+      card.style.setProperty('--x', `${pointer.clientX - rect.left}px`);
+      card.style.setProperty('--y', `${pointer.clientY - rect.top}px`);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    document.querySelectorAll('.card:not([data-glow])').forEach((card) => {
+      card.setAttribute('data-glow', 'true');
+      card.addEventListener('pointermove', onCardPointerMove);
+    });
+  });
+
   return (
     <div className="dashboard-shell space-y-4">
       <div>
@@ -130,7 +150,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('wallet')}
-          className="pb-card pb-card-hover w-full cursor-pointer rounded-2xl p-4 text-left"
+          className="pb-card pb-card-hover card kpi w-full cursor-pointer rounded-2xl p-4 text-left"
         >
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/20 text-sky-400 ring-1 ring-sky-400/30">
@@ -154,7 +174,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('leadpulse')}
-          className="pb-card pb-card-hover w-full cursor-pointer rounded-2xl p-4 text-left"
+          className="pb-card pb-card-hover card kpi w-full cursor-pointer rounded-2xl p-4 text-left"
         >
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/20 text-cyan-400 ring-1 ring-cyan-400/30">
@@ -178,7 +198,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </button>
 
         {/* Points Balance (Gold Card) */}
-        <div className="pb-card-gold pb-card-hover rounded-2xl p-4">
+        <div className="pb-card-gold pb-card-hover card kpi gold rounded-2xl p-4">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300 ring-1 ring-amber-400/40 shadow-[0_0_16px_rgba(251,191,36,0.25)]">
               <Star className="h-5 w-5 fill-amber-400 text-amber-300" />
@@ -212,7 +232,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('automation')}
-          className="pb-card pb-card-hover w-full cursor-pointer rounded-2xl p-4 text-left"
+          className="pb-card pb-card-hover card kpi w-full cursor-pointer rounded-2xl p-4 text-left"
         >
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-300 ring-1 ring-indigo-400/30">
@@ -240,7 +260,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigate('analytics')}
-          className="pb-card-violet pb-card-hover w-full cursor-pointer rounded-2xl p-4 text-left sm:col-span-2 lg:col-span-1"
+          className="pb-card-violet pb-card-hover card kpi w-full cursor-pointer rounded-2xl p-4 text-left sm:col-span-2 lg:col-span-1"
         >
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/20 text-blue-300 ring-1 ring-blue-400/30">
@@ -270,7 +290,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Main Row 1: Exchange | Business Operations | LeadPulse21 */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* Digital Asset Exchange */}
-        <section className="pb-card rounded-2xl p-4 xl:col-span-4 flex flex-col justify-between">
+        <section className="pb-card card rounded-2xl p-4 xl:col-span-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -411,7 +431,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
 
         {/* Business Operations & Cloudflare Edge */}
-        <section className="pb-card rounded-2xl p-4 xl:col-span-4 flex flex-col justify-between">
+        <section className="pb-card card rounded-2xl p-4 xl:col-span-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -512,7 +532,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
 
         {/* LeadPulse21 – Global Lead Intelligence */}
-        <section className="pb-card rounded-2xl p-4 xl:col-span-4 flex flex-col justify-between">
+        <section className="pb-card card rounded-2xl p-4 xl:col-span-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -534,7 +554,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             {/* 3 Lead KPIs */}
             <div className="mt-3 grid grid-cols-3 gap-2">
-              <div className="pb-subtile rounded-xl p-2.5">
+              <div className="pb-subtile card st rounded-xl p-2.5">
                 <div className="flex items-center gap-1 text-[11px] text-sky-400 font-semibold">
                   <Search className="h-3.5 w-3.5" />
                   <span>D1 CRM</span>
@@ -544,7 +564,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
                 <div className="text-[10.5px] text-slate-400">Real Leads</div>
               </div>
-              <div className="pb-subtile rounded-xl p-2.5">
+              <div className="pb-subtile card st rounded-xl p-2.5">
                 <div className="flex items-center gap-1 text-[11px] text-emerald-400 font-semibold">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   <span>Verified</span>
@@ -554,7 +574,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
                 <div className="text-[10.5px] text-slate-400">Enriched</div>
               </div>
-              <div className="pb-subtile rounded-xl p-2.5">
+              <div className="pb-subtile card st rounded-xl p-2.5">
                 <div className="flex items-center gap-1 text-[11px] text-violet-400 font-semibold">
                   <Star className="h-3.5 w-3.5" />
                   <span>Active</span>
@@ -607,7 +627,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Main Row 2: WhatsApp Hub | Wallet & Payments | AI Analytics */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* WhatsApp Communication Hub */}
-        <section className="pb-card rounded-2xl p-4 xl:col-span-4 flex flex-col justify-between">
+        <section className="pb-card card rounded-2xl p-4 xl:col-span-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -728,7 +748,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
 
         {/* Wallet & Payments */}
-        <section className="pb-card rounded-2xl p-4 xl:col-span-4 flex flex-col justify-between">
+        <section className="pb-card card rounded-2xl p-4 xl:col-span-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -838,7 +858,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
 
         {/* AI Analytics & Insights */}
-        <section className="pb-card rounded-2xl p-4 xl:col-span-4 flex flex-col justify-between">
+        <section className="pb-card card rounded-2xl p-4 xl:col-span-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">

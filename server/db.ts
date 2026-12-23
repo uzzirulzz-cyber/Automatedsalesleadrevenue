@@ -2,6 +2,9 @@ import fs from 'fs';
 import path from 'path';
 import type {
   AssetSymbol,
+  CommunicationChannel,
+  CommunicationProvider,
+  CommunicationState,
   EcosystemState,
   Lead,
   LeadStage,
@@ -27,6 +30,15 @@ function isEcosystemState(value: unknown): value is EcosystemState {
     return false;
   }
   if (!isRecord(value.revenueSeries)) return false;
+  if (!isRecord(value.communications)) return false;
+  if (
+    !isRecord(value.communications) ||
+    !Array.isArray(value.communications.providers) ||
+    !Array.isArray(value.communications.conversations) ||
+    !Array.isArray(value.communications.messages)
+  ) {
+    return false;
+  }
 
   const arrays = [
     value.leads,
@@ -42,6 +54,9 @@ function isEcosystemState(value: unknown): value is EcosystemState {
     value.revenueSeries.daily,
     value.revenueSeries.weekly,
     value.revenueSeries.monthly,
+    value.communications.providers,
+    value.communications.conversations,
+    value.communications.messages,
   ];
   return (
     Number.isFinite(value.wallet.usd) &&
@@ -81,6 +96,85 @@ export const INITIAL_MARKET_PRICES: Record<AssetSymbol, number> = {
   BNB: 0,
   USDT: 1.0,
 };
+
+const DEFAULT_COMMUNICATION_PROVIDERS: CommunicationProvider[] = [
+  {
+    id: 'email-resend',
+    name: 'Email (Resend)',
+    channel: 'email',
+    provider: 'Resend',
+    status: 'awaiting_configuration',
+    configured: false,
+    authenticated: false,
+    approved: false,
+    operational: false,
+    senderIdentity: 'business@playbeat.digital',
+    webhookUrl: undefined,
+    lastSuccessfulSync: undefined,
+    lastError: undefined,
+    lastErrorAt: undefined,
+    requires: ['RESEND_API_KEY'],
+  },
+  {
+    id: 'whatsapp-meta',
+    name: 'WhatsApp (Meta Cloud API)',
+    channel: 'whatsapp',
+    provider: 'Meta WhatsApp Cloud API',
+    status: 'awaiting_configuration',
+    configured: false,
+    authenticated: false,
+    approved: false,
+    operational: false,
+    senderIdentity: undefined,
+    webhookUrl: undefined,
+    lastSuccessfulSync: undefined,
+    lastError: undefined,
+    lastErrorAt: undefined,
+    requires: ['META_ACCESS_TOKEN'],
+  },
+  {
+    id: 'sms-twilio',
+    name: 'SMS (Twilio)',
+    channel: 'sms',
+    provider: 'Twilio',
+    status: 'awaiting_configuration',
+    configured: false,
+    authenticated: false,
+    approved: false,
+    operational: false,
+    senderIdentity: undefined,
+    webhookUrl: undefined,
+    lastSuccessfulSync: undefined,
+    lastError: undefined,
+    lastErrorAt: undefined,
+    requires: ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_MESSAGING_SERVICE_SID'],
+  },
+  {
+    id: 'voice-twilio',
+    name: 'Voice (Twilio)',
+    channel: 'voice',
+    provider: 'Twilio',
+    status: 'awaiting_configuration',
+    configured: false,
+    authenticated: false,
+    approved: false,
+    operational: false,
+    senderIdentity: undefined,
+    webhookUrl: undefined,
+    lastSuccessfulSync: undefined,
+    lastError: undefined,
+    lastErrorAt: undefined,
+    requires: ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_PHONE_NUMBER'],
+  },
+];
+
+function createDefaultCommunicationState(): CommunicationState {
+  return {
+    providers: [...DEFAULT_COMMUNICATION_PROVIDERS],
+    conversations: [],
+    messages: [],
+  };
+}
 
 function createDefaultState(): EcosystemState {
   return {
@@ -141,6 +235,7 @@ function createDefaultState(): EcosystemState {
     sessions: [],
     devices: [],
     notifications: [],
+    communications: createDefaultCommunicationState(),
     settings: {
       organization: 'PLAYBEAT DIGITAL (PRIVATE) LIMITED',
       domain: 'playbeat.digital',

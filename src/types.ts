@@ -12,6 +12,7 @@ export type NavPage =
   | 'analytics'
   | 'security'
   | 'settings'
+  | 'communications'
   | 'help';
 
 export type AssetSymbol = 'BTC' | 'ETH' | 'SOL' | 'XRP' | 'BNB' | 'USDT';
@@ -150,6 +151,80 @@ export interface SessionRecord {
   current: boolean;
 }
 
+export type CommunicationChannel = 'email' | 'whatsapp' | 'sms' | 'voice';
+
+export type CommunicationProviderStatus =
+  | 'connected'
+  | 'authenticated'
+  | 'approved'
+  | 'operational'
+  | 'failed'
+  | 'awaiting_configuration';
+
+export interface CommunicationAttachment {
+  id: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+  url?: string;
+}
+
+export interface CommunicationMessage {
+  id: string;
+  conversationId: string;
+  channel: CommunicationChannel;
+  direction: 'in' | 'out';
+  from: string;
+  to: string;
+  subject?: string;
+  body: string;
+  status: 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
+  providerMessageId?: string;
+  timestamp: string;
+  attachments?: CommunicationAttachment[];
+  leadId?: number;
+  customerId?: string;
+}
+
+export interface CommunicationConversation {
+  id: string;
+  channel: CommunicationChannel;
+  participantName: string;
+  participantPhone?: string;
+  participantEmail?: string;
+  subject?: string;
+  lastMessageAt: string;
+  unreadCount: number;
+  status: 'open' | 'pending' | 'closed' | 'assigned';
+  assignedTo?: string;
+  leadId?: number;
+  customerId?: string;
+}
+
+export interface CommunicationProvider {
+  id: string;
+  name: string;
+  channel: CommunicationChannel;
+  provider: string;
+  status: CommunicationProviderStatus;
+  configured: boolean;
+  authenticated: boolean;
+  approved: boolean;
+  operational: boolean;
+  senderIdentity?: string;
+  webhookUrl?: string;
+  lastSuccessfulSync?: string;
+  lastError?: string;
+  lastErrorAt?: string;
+  requires: string[];
+}
+
+export interface CommunicationState {
+  providers: CommunicationProvider[];
+  conversations: CommunicationConversation[];
+  messages: CommunicationMessage[];
+}
+
 export interface AutomationRule {
   key: string;
   name: string;
@@ -221,6 +296,7 @@ export interface EcosystemState {
     weekly: RevenuePoint[];
     monthly: RevenuePoint[];
   };
+  communications: CommunicationState;
 }
 
 export interface AiInsightReport {

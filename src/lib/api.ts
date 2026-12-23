@@ -1,10 +1,15 @@
 import type {
   AiInsightReport,
+  CommunicationChannel,
+  CommunicationConversation,
+  CommunicationMessage,
+  CommunicationProvider,
   CloudflareDnsRecord,
   CloudflareEcosystemData,
   CloudflareOverview,
   CloudflareR2Object,
   CloudflareZoneSummary,
+  CommunicationState,
   EcosystemState,
   GcpOverview,
   GoogleAuthStatus,
@@ -346,5 +351,66 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  // Unified Communications
+  getCommunicationProviders: () =>
+    request<{ providers: CommunicationProvider[] }>('/api/communications/providers'),
+
+  testCommunicationProvider: (id: string) =>
+    request<{ provider: CommunicationProvider }>(
+      `/api/communications/providers/${encodeURIComponent(id)}/test`,
+      { method: 'POST' }
+    ),
+
+  getCommunicationConversations: () =>
+    request<{ conversations: CommunicationConversation[] }>('/api/communications/conversations'),
+
+  getCommunicationConversation: (conversationId: string) =>
+    request<{ conversation: CommunicationConversation; messages: CommunicationMessage[] }>(
+      `/api/communications/conversations/${encodeURIComponent(conversationId)}`
+    ),
+
+  sendConversationMessage: (payload: {
+    conversationId: string;
+    channel: CommunicationChannel;
+    providerId: string;
+    to: string;
+    from?: string;
+    body: string;
+  }) =>
+    request<{ conversation: CommunicationConversation; message: CommunicationMessage }>(
+      `/api/communications/conversations/${encodeURIComponent(payload.conversationId)}/messages`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  getCommunicationMessages: (params?: { channel?: CommunicationChannel; direction?: 'in' | 'out' }) => {
+    const qs = new URLSearchParams();
+    if (params?.channel) qs.set('channel', params.channel);
+    if (params?.direction) qs.set('direction', params.direction);
+    return request<{ messages: CommunicationMessage[] }>(
+      `/api/communications/messages${qs.toString() ? `?${qs.toString()}` : ''}`
+    );
+  },
+
+  sendCommunicationMessage: (payload: {
+    channel: CommunicationChannel;
+    providerId: string;
+    to: string;
+    from?: string;
+    subject?: string;
+    body: string;
+    leadId?: number;
+    customerId?: string;
+    idempotencyKey?: string;
+  }) =>
+    request<{ message: CommunicationMessage; state: CommunicationState }>('/api/communications/send', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getCommunicationHistory: (entityType: 'lead' | 'customer', entityId: number | string) =>
+    request<CommunicationState>(
+      `/api/communications/history/${encodeURIComponent(entityType)}/${encodeURIComponent(String(entityId))}`
+    ),
 };
 

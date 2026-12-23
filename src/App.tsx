@@ -26,6 +26,10 @@ import {
   PointsRewardsView,
   WalletPaymentsView,
 } from './components/views/WalletRewardsCrmViews';
+import {
+  CommunicationSettingsView,
+  UnifiedInboxView,
+} from './components/views/CommunicationsViews';
 import { StorefrontCommerceView } from './components/views/StorefrontCommerceView';
 import { INITIAL_MARKETS } from './data/markets';
 import { api } from './lib/api';
@@ -622,6 +626,13 @@ export default function App() {
               onNotify={notify}
               onRefreshState={refreshAllState}
             />
+          )}
+
+          {activePage === 'communications' && (
+            <>
+              <UnifiedInboxView onNotify={notify} />
+              <CommunicationSettingsView onNotify={notify} />
+            </>
           )}
 
           {activePage === 'wallet' && (

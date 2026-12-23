@@ -16,6 +16,7 @@ import {
   Store,
   LockKeyhole,
   X,
+  Inbox,
 } from 'lucide-react';
 import type { NavPage } from '../types';
 
@@ -29,6 +30,7 @@ export const NAV_ITEMS: Array<{
   { id: 'bi', label: 'Business Intelligence', icon: BarChart3 },
   { id: 'leadpulse', label: 'LeadPulse21 AI', icon: Cpu },
   { id: 'whatsapp', label: 'WhatsApp Hub', icon: MessageCircle },
+  { id: 'communications', label: 'Unified Inbox', icon: Inbox },
   { id: 'wallet', label: 'Wallet & Payments', icon: Wallet },
   { id: 'points', label: 'Points & Rewards', icon: Award },
   { id: 'crm', label: 'CRM & Customers', icon: Users },
