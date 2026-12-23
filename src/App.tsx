@@ -51,6 +51,45 @@ interface ToastMessage {
   text: string;
 }
 
+/** Minimal valid EcosystemState used when backend initialization fails.
+ *  Prevents the app from being stuck on the loading spinner when
+ *  /api/state is unreachable. The user can use "Reset & Re-Sync"
+ *  from Settings to reload live data from Cloudflare D1/KV. */
+const EMPTY_STATE: EcosystemState = {
+  wallet: { usd: 0, assets: { BTC: 0, ETH: 0, USDT: 0, SOL: 0, XRP: 0, BNB: 0 } },
+  points: { balance: 0, pending: 0, redeemed: 0, ledger: [] },
+  leads: [],
+  txs: [],
+  campaigns: [],
+  chats: [],
+  activeChat: 0,
+  waCounters: { sent: 0, delivered: 0, replies: 0 },
+  automationRules: [],
+  audits: [],
+  sessions: [],
+  devices: [],
+  notifications: [],
+  settings: {
+    organization: 'PLAYBEAT DIGITAL',
+    domain: 'playbeat.digital',
+    plan: 'Enterprise Global',
+    baseCurrency: 'USD',
+    twoFactorRequired: true,
+    amlAutoScreening: true,
+    baseLeadCount: 0,
+    baseVerifiedCount: 0,
+    baseQualifiedCount: 0,
+    baseActiveCampaigns: 0,
+    baseRevenue30d: 0,
+  },
+  revenueSeries: { daily: [], weekly: [], monthly: [] },
+  communications: {
+    providers: [],
+    conversations: [],
+    messages: [],
+  },
+};
+
 export default function App() {
   const [state, setState] = useState<EcosystemState | null>(null);
   const [cfEcosystem, setCfEcosystem] = useState<CloudflareEcosystemData | null>(null);
@@ -192,6 +231,9 @@ export default function App() {
           setSystemOnline(false);
           notify('error', err?.message || 'Unable to connect to PlayBeat backend.');
           setLoading(false);
+          // Set a valid default state so the app renders instead of being stuck
+          // on the spinner when /api/state is unreachable.
+          setState(EMPTY_STATE);
         }
       } finally {
         if (mounted) {
