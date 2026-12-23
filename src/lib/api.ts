@@ -9,7 +9,11 @@ import type {
   CloudflareOverview,
   CloudflareR2Object,
   CloudflareZoneSummary,
+  CrmDomainIntegration,
+  CrmIntegrationEvent,
   CommunicationState,
+  DomainEventType,
+  DomainHealthSummary,
   EcosystemState,
   GcpOverview,
   GoogleAuthStatus,
@@ -412,5 +416,34 @@ export const api = {
   getCommunicationHistory: (entityType: 'lead' | 'customer', entityId: number | string) =>
     request<CommunicationState>(
       `/api/communications/history/${encodeURIComponent(entityType)}/${encodeURIComponent(String(entityId))}`,
+    ),
+
+  // Multi-domain CRM integration registry & event ingestion
+  getDomains: () => request<{ domains: CrmDomainIntegration[] }>('/api/domains'),
+  getDomainHealth: () => request<{ domains: DomainHealthSummary[] }>('/api/domains/health'),
+  createDomain: (payload: {
+    source_id: string;
+    name: string;
+    business_identity?: string;
+    active?: boolean;
+    permitted_event_types?: DomainEventType[];
+    secret?: string;
+  }) =>
+    request<{ domain: CrmDomainIntegration }>('/api/domains', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateDomain: (id: string, patch: Partial<CrmDomainIntegration>) =>
+    request<{ domain: CrmDomainIntegration }>(`/api/domains/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  deleteDomain: (id: string) =>
+    request<{ ok: boolean }>(`/api/domains/${id}`, {
+      method: 'DELETE',
+    }),
+  getDomainEvents: (sourceId: string) =>
+    request<{ events: CrmIntegrationEvent[] }>(
+      `/api/domains/${encodeURIComponent(sourceId)}/events`,
     ),
 };

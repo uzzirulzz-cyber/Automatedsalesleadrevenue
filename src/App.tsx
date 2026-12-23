@@ -19,6 +19,7 @@ import {
   SecurityAccessView,
   SettingsView,
 } from './components/views/AutomationAnalyticsSecurityViews';
+import { DomainIntegrationsView } from './components/views/DomainIntegrationsView';
 import { BusinessIntelligenceView, TradeExchangeView } from './components/views/ExchangeAndBiViews';
 import { LeadPulseView, WhatsAppHubView } from './components/views/LeadAndWhatsAppViews';
 import {
@@ -691,6 +692,14 @@ export default function App() {
               aiLoading={aiLoading}
               onRunAiBrief={handleRunAiBrief}
               onNavigate={setActivePage}
+            />
+          )}
+
+          {activePage === 'domainIntegrations' && (
+            <DomainIntegrationsView
+              state={state}
+              onNotify={notify}
+              onRefresh={refreshAllState}
             />
           )}
 

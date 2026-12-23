@@ -601,6 +601,23 @@ export default {
       }
     }
 
+    // Domain-authenticated CRM event ingestion: a valid bearer domain secret
+    // bypasses the browser-session gate for POST /api/domains/:sourceId/events.
+    // The Express route re-validates the secret and rejects unknown/disabled
+    // domains, so this bypass never grants unauthenticated access.
+    if (
+      url.pathname.startsWith('/api/domains/') &&
+      url.pathname.endsWith('/events') &&
+      request.method === 'POST'
+    ) {
+      const authorization = request.headers.get('Authorization') || '';
+      const bearer = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+      const providedSource = request.headers.get('x-domain-source');
+      if (bearer && providedSource) {
+        return handler.fetch(request, env, ctx);
+      }
+    }
+
     if (!(await hasValidSession(request, env.PLAYBEAT_PIN))) {
       if (url.pathname.startsWith('/api/') || request.method !== 'GET') {
         return Response.json({ error: 'Authentication required.' }, { status: 401 });
