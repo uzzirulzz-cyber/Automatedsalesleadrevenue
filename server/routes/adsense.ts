@@ -11,6 +11,15 @@ import {
   syncDomainAdsenseGa4,
 } from '../adsense.ts';
 import { getSessionEntry } from '../oauthHelpers.ts';
+import { validate } from '../validation.ts';
+import {
+  adsenseAccountIdParam,
+  adsenseGa4MappingBody,
+  adsenseReportQuery,
+  adsenseSiteBody,
+  ga4PropertyIdParam,
+  ga4ReportBody,
+} from '../schemas/adsense.ts';
 import type { RouteContext } from './context.ts';
 
 function requireSession(sid: string | undefined): { accessToken: string } {
@@ -53,62 +62,63 @@ export function registerAdsenseRoutes(app: Express, _ctx: RouteContext): void {
   });
 
   // List AdSense sites for an account
-  app.get('/api/adsense/accounts/:accountId/sites', async (req, res) => {
-    try {
-      const sid = req.cookies?.['oauth_session'] as string | undefined;
-      const session = requireSession(sid);
-      const { accountId } = req.params;
-      if (!accountId || typeof accountId !== 'string') {
-        return res.status(400).json({ error: 'accountId is required.' });
+  app.get(
+    '/api/adsense/accounts/:accountId/sites',
+    validate('params', adsenseAccountIdParam),
+    async (req, res) => {
+      try {
+        const sid = req.cookies?.['oauth_session'] as string | undefined;
+        const session = requireSession(sid);
+        const { accountId } = req.validated!.params as { accountId: string };
+        const sites = await listAdsenseSites(session, accountId);
+        return res.json({ sites });
+      } catch (err: any) {
+        return res.status(500).json({ error: err?.message || 'Failed to list AdSense sites.' });
       }
-      const sites = await listAdsenseSites(session, accountId);
-      return res.json({ sites });
-    } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'Failed to list AdSense sites.' });
-    }
-  });
+    },
+  );
 
   // Add a site to an AdSense account
-  app.post('/api/adsense/accounts/:accountId/sites', async (req, res) => {
-    try {
-      const sid = req.cookies?.['oauth_session'] as string | undefined;
-      const session = requireSession(sid);
-      const { accountId } = req.params;
-      const { domain } = req.body ?? {};
-      if (!accountId || typeof accountId !== 'string') {
-        return res.status(400).json({ error: 'accountId is required.' });
+  app.post(
+    '/api/adsense/accounts/:accountId/sites',
+    validate('params', adsenseAccountIdParam),
+    validate('body', adsenseSiteBody),
+    async (req, res) => {
+      try {
+        const sid = req.cookies?.['oauth_session'] as string | undefined;
+        const session = requireSession(sid);
+        const { accountId } = req.validated!.params as { accountId: string };
+        const { domain } = req.validated!.body as { domain: string };
+        const site = await createAdsenseSite(session, accountId, domain.trim());
+        return res.json({ site });
+      } catch (err: any) {
+        return res.status(500).json({ error: err?.message || 'Failed to add AdSense site.' });
       }
-      if (!domain || typeof domain !== 'string') {
-        return res.status(400).json({ error: 'domain is required.' });
-      }
-      const site = await createAdsenseSite(session, accountId, domain.trim());
-      return res.json({ site });
-    } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'Failed to add AdSense site.' });
-    }
-  });
+    },
+  );
 
   // Generate AdSense report
-  app.get('/api/adsense/accounts/:accountId/reports', async (req, res) => {
-    try {
-      const sid = req.cookies?.['oauth_session'] as string | undefined;
-      const session = requireSession(sid);
-      const { accountId } = req.params;
-      const startDate = typeof req.query.startDate === 'string' ? req.query.startDate : undefined;
-      const endDate = typeof req.query.endDate === 'string' ? req.query.endDate : undefined;
-      const siteId = typeof req.query.siteId === 'string' ? req.query.siteId : undefined;
-      if (!accountId || typeof accountId !== 'string') {
-        return res.status(400).json({ error: 'accountId is required.' });
+  app.get(
+    '/api/adsense/accounts/:accountId/reports',
+    validate('params', adsenseAccountIdParam),
+    validate('query', adsenseReportQuery),
+    async (req, res) => {
+      try {
+        const sid = req.cookies?.['oauth_session'] as string | undefined;
+        const session = requireSession(sid);
+        const { accountId } = req.validated!.params as { accountId: string };
+        const { startDate, endDate, siteId } = req.validated!.query as {
+          startDate: string;
+          endDate: string;
+          siteId?: string;
+        };
+        const report = await generateAdsenseReport(session, accountId, startDate, endDate, siteId);
+        return res.json({ report });
+      } catch (err: any) {
+        return res.status(500).json({ error: err?.message || 'AdSense report generation failed.' });
       }
-      if (!startDate || !endDate) {
-        return res.status(400).json({ error: 'startDate and endDate are required.' });
-      }
-      const report = await generateAdsenseReport(session, accountId, startDate, endDate, siteId);
-      return res.json({ report });
-    } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'AdSense report generation failed.' });
-    }
-  });
+    },
+  );
 
   // List GA4 properties (placeholder - user supplies property ID)
   app.get('/api/ga4/properties', async (req, res) => {
@@ -123,24 +133,23 @@ export function registerAdsenseRoutes(app: Express, _ctx: RouteContext): void {
   });
 
   // Run GA4 report
-  app.post('/api/ga4/properties/:propertyId/report', async (req, res) => {
-    try {
-      const sid = req.cookies?.['oauth_session'] as string | undefined;
-      const session = requireSession(sid);
-      const { propertyId } = req.params;
-      const { startDate, endDate } = req.body ?? {};
-      if (!propertyId || typeof propertyId !== 'string') {
-        return res.status(400).json({ error: 'propertyId is required.' });
+  app.post(
+    '/api/ga4/properties/:propertyId/report',
+    validate('params', ga4PropertyIdParam),
+    validate('body', ga4ReportBody),
+    async (req, res) => {
+      try {
+        const sid = req.cookies?.['oauth_session'] as string | undefined;
+        const session = requireSession(sid);
+        const { propertyId } = req.validated!.params as { propertyId: string };
+        const { startDate, endDate } = req.validated!.body as { startDate: string; endDate: string };
+        const report = await runGa4Report(session, propertyId, startDate, endDate);
+        return res.json({ report });
+      } catch (err: any) {
+        return res.status(500).json({ error: err?.message || 'GA4 report failed.' });
       }
-      if (!startDate || !endDate) {
-        return res.status(400).json({ error: 'startDate and endDate are required.' });
-      }
-      const report = await runGa4Report(session, propertyId, startDate, endDate);
-      return res.json({ report });
-    } catch (err: any) {
-      return res.status(500).json({ error: err?.message || 'GA4 report failed.' });
-    }
-  });
+    },
+  );
 
   // List domain mappings
   app.get('/api/adsense-ga4/mappings', async (_req, res) => {
@@ -154,24 +163,34 @@ export function registerAdsenseRoutes(app: Express, _ctx: RouteContext): void {
   });
 
   // Create or update a domain mapping
-  app.post('/api/adsense-ga4/mappings', async (req, res) => {
-    try {
-      const sid = req.cookies?.['oauth_session'] as string | undefined;
-      requireSession(sid); // ensure authenticated
-      const {
-        domain,
-        sourceId,
-        adsenseAccountId,
-        adsenseAccountName,
-        adsenseSiteId,
-        adsenseSiteName,
-        ga4PropertyId,
-        ga4PropertyName,
-        active,
-      } = req.body ?? {};
-      if (!domain || !sourceId) {
-        return res.status(400).json({ error: 'domain and sourceId are required.' });
-      }
+  app.post(
+    '/api/adsense-ga4/mappings',
+    validate('body', adsenseGa4MappingBody),
+    async (req, res) => {
+      try {
+        const sid = req.cookies?.['oauth_session'] as string | undefined;
+        requireSession(sid); // ensure authenticated
+        const {
+          domain,
+          sourceId,
+          adsenseAccountId,
+          adsenseAccountName,
+          adsenseSiteId,
+          adsenseSiteName,
+          ga4PropertyId,
+          ga4PropertyName,
+          active,
+        } = req.validated!.body as {
+          domain: string;
+          sourceId: string;
+          adsenseAccountId?: string;
+          adsenseAccountName?: string;
+          adsenseSiteId?: string;
+          adsenseSiteName?: string;
+          ga4PropertyId?: string;
+          ga4PropertyName?: string;
+          active?: boolean;
+        };
       const dbState = await loadDb();
       const mappings = loadMappings(dbState);
       const now = new Date().toISOString();
