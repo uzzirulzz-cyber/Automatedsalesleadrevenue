@@ -27,7 +27,7 @@ export async function setMemory(
   options: {
     ttlDays?: number;
     tags?: string[];
-  } = {}
+  } = {},
 ): Promise<string> {
   const now = new Date().toISOString();
   const expiresAt = options.ttlDays
@@ -47,11 +47,7 @@ export async function setMemory(
 
   const coll = await getMemoryCollection();
   if (coll) {
-    await coll.updateOne(
-      { agentId, key },
-      { $set: record },
-      { upsert: true }
-    );
+    await coll.updateOne({ agentId, key }, { $set: record }, { upsert: true });
   } else {
     const memKey = `${agentId}:${key}`;
     MEMORY_STORE.set(memKey, record);
@@ -101,7 +97,7 @@ export async function searchMemory(
     keyPrefix?: string;
     limit?: number;
     offset?: number;
-  } = {}
+  } = {},
 ): Promise<AgentMemoryRecord[]> {
   const { tags, keyPrefix, limit = 100, offset = 0 } = options;
   const coll = await getMemoryCollection();
@@ -111,18 +107,20 @@ export async function searchMemory(
     if (keyPrefix) query.key = { $regex: `^${keyPrefix}` };
     return coll.find(query).sort({ updatedAt: -1 }).skip(offset).limit(limit).toArray();
   }
-  let records = Array.from(MEMORY_STORE.values()).filter(r => r.agentId === agentId);
+  let records = Array.from(MEMORY_STORE.values()).filter((r) => r.agentId === agentId);
   if (tags && tags.length > 0) {
-    records = records.filter(r => r.tags?.some(t => tags.includes(t)));
+    records = records.filter((r) => r.tags?.some((t) => tags.includes(t)));
   }
   if (keyPrefix) {
-    records = records.filter(r => r.key.startsWith(keyPrefix));
+    records = records.filter((r) => r.key.startsWith(keyPrefix));
   }
   records.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   return records.slice(offset, offset + limit);
 }
 
-export async function getAgentMemoryStats(agentId: AgentId): Promise<{ count: number; sizeBytes: number; oldest: string | null; newest: string | null }> {
+export async function getAgentMemoryStats(
+  agentId: AgentId,
+): Promise<{ count: number; sizeBytes: number; oldest: string | null; newest: string | null }> {
   const coll = await getMemoryCollection();
   if (coll) {
     const cursor = coll.find({ agentId });
@@ -138,7 +136,7 @@ export async function getAgentMemoryStats(agentId: AgentId): Promise<{ count: nu
     }
     return { count, sizeBytes: size, oldest, newest };
   }
-  const records = Array.from(MEMORY_STORE.values()).filter(r => r.agentId === agentId);
+  const records = Array.from(MEMORY_STORE.values()).filter((r) => r.agentId === agentId);
   let size = 0;
   let oldest: string | null = null;
   let newest: string | null = null;

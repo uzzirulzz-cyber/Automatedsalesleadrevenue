@@ -22,7 +22,11 @@
 
 const API_BASE = (process.env.PB_API_BASE || 'https://org.playbeat.digital').replace(/\/+$/, '');
 const ADMIN_TOKEN = process.env.PB_ADMIN_TOKEN || 'admin-token-secret-change-in-production';
-const DAILY_TARGET = Number((process.argv.includes('--target') ? process.argv[process.argv.indexOf('--target') + 1] : process.env.PB_LEAD_TARGET) || 10);
+const DAILY_TARGET = Number(
+  (process.argv.includes('--target')
+    ? process.argv[process.argv.indexOf('--target') + 1]
+    : process.env.PB_LEAD_TARGET) || 10,
+);
 
 // Map city/industry → catalog SKU so the morning cycle can build drafts.
 const INDUSTRY_SKU = {
@@ -53,7 +57,11 @@ async function api(method, path, body) {
   });
   const text = await res.text();
   let json;
-  try { json = JSON.parse(text); } catch { json = { raw: text.slice(0, 200) }; }
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = { raw: text.slice(0, 200) };
+  }
   if (!res.ok) throw new Error(`${method} ${path} → ${res.status}: ${JSON.stringify(json).slice(0, 200)}`);
   return json;
 }
@@ -62,7 +70,13 @@ async function existingLeadKeys() {
   const leads = await api('GET', '/leads');
   const keys = new Set();
   for (const l of leads || []) {
-    if (l.website) keys.add(String(l.website).toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, ''));
+    if (l.website)
+      keys.add(
+        String(l.website)
+          .toLowerCase()
+          .replace(/^https?:\/\/(www\.)?/, '')
+          .replace(/\/+$/, ''),
+      );
     if (l.business) keys.add(String(l.business).toLowerCase().trim());
     if (l.email) keys.add(String(l.email).toLowerCase().trim());
   }
@@ -75,7 +89,7 @@ async function existingLeadKeys() {
 async function geocodeCity(city) {
   const res = await fetch(
     `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(city)}&format=json&limit=1`,
-    { headers: { 'User-Agent': 'PlayBeat-LeadGen/1.0 (crm automation)' } }
+    { headers: { 'User-Agent': 'PlayBeat-LeadGen/1.0 (crm automation)' } },
   );
   if (!res.ok) throw new Error(`Nominatim ${res.status}`);
   const hits = await res.json();
@@ -97,9 +111,10 @@ async function geocodeCity(city) {
 async function fetchOverpass(city, industries, limit) {
   const geo = await geocodeCity(city);
   console.log(`  Geocoded: ${geo.displayName} (bbox ${geo.s},${geo.w},${geo.n},${geo.e})`);
-  const industryRegex = (industries && industries.length)
-    ? industries.join('|')
-    : 'estate_agency|financial|insurance|it|web_design|marketing_agency|consulting';
+  const industryRegex =
+    industries && industries.length
+      ? industries.join('|')
+      : 'estate_agency|financial|insurance|it|web_design|marketing_agency|consulting';
   const q = `[out:json][timeout:90];
 (
   nwr["office"~"${industryRegex}"](${geo.s},${geo.w},${geo.n},${geo.e});
@@ -125,22 +140,35 @@ out tags ${Math.min(limit * 3, 80)};`;
         },
         body: `data=${encodeURIComponent(q)}`,
       });
-      if (!res.ok) { lastErr = new Error(`${url.split('/')[2]} ${res.status}`); continue; }
+      if (!res.ok) {
+        lastErr = new Error(`${url.split('/')[2]} ${res.status}`);
+        continue;
+      }
       const text = await res.text();
-      if (!text.trim().startsWith('{')) { lastErr = new Error(`${url.split('/')[2]} non-JSON (mirror backend error)`); continue; }
+      if (!text.trim().startsWith('{')) {
+        lastErr = new Error(`${url.split('/')[2]} non-JSON (mirror backend error)`);
+        continue;
+      }
       data = JSON.parse(text);
       break;
-    } catch (e) { lastErr = e; }
+    } catch (e) {
+      lastErr = e;
+    }
   }
   if (!data) throw new Error(`All Overpass mirrors failed — last: ${lastErr?.message}`);
   return (data.elements || [])
     .map((e) => e.tags || {})
     .filter((t) => t.name)
     .map((t) => {
-      const website = (t.website || t['contact:website'] || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '');
+      const website = (t.website || t['contact:website'] || '')
+        .replace(/^https?:\/\/(www\.)?/, '')
+        .replace(/\/+$/, '');
       const email = t.email || t['contact:email'] || '';
-      const industry = /estate|property/i.test(`${t.office || t.shop || t.amenity || ''}`) ? 'Real Estate'
-        : /bank|financ|insur/i.test(`${t.office || t.amenity || ''}`) ? 'Fintech' : 'Digital Services';
+      const industry = /estate|property/i.test(`${t.office || t.shop || t.amenity || ''}`)
+        ? 'Real Estate'
+        : /bank|financ|insur/i.test(`${t.office || t.amenity || ''}`)
+          ? 'Fintech'
+          : 'Digital Services';
       return {
         business: t.name,
         industry,
@@ -156,24 +184,36 @@ out tags ${Math.min(limit * 3, 80)};`;
 // ---------- Source 2: CSV seed (bulk import from Apollo/LinkedIn exports) ----------
 function parseCsvSeed(file) {
   const fs = require('fs');
-  const rows = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((r) => r.trim());
-  const header = rows.shift().split(',').map((h) => h.trim().toLowerCase());
-  return rows.map((row) => {
-    const cells = row.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"').trim());
-    const o = {};
-    header.forEach((h, i) => { o[h] = cells[i] || ''; });
-    return {
-      business: o.company || o.business || '',
-      industry: o.industry || '',
-      country: o.country || '',
-      website: (o.website || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '') || null,
-      email: o.email || null,
-      decision_name: o.contact || o.decision_name || null,
-      decision_role: o.role || o.title || o.decision_role || null,
-      channel: o.phone ? `Phone: ${o.phone}` : (o.website ? `Website: ${o.website}` : 'CSV import'),
-      source_urls: o.source || o.website || '',
-    };
-  }).filter((l) => l.business);
+  const rows = fs
+    .readFileSync(file, 'utf8')
+    .split(/\r?\n/)
+    .filter((r) => r.trim());
+  const header = rows
+    .shift()
+    .split(',')
+    .map((h) => h.trim().toLowerCase());
+  return rows
+    .map((row) => {
+      const cells = row
+        .match(/("([^"]|"")*"|[^,]*)(,|$)/g)
+        .map((c) => c.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"').trim());
+      const o = {};
+      header.forEach((h, i) => {
+        o[h] = cells[i] || '';
+      });
+      return {
+        business: o.company || o.business || '',
+        industry: o.industry || '',
+        country: o.country || '',
+        website: (o.website || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '') || null,
+        email: o.email || null,
+        decision_name: o.contact || o.decision_name || null,
+        decision_role: o.role || o.title || o.decision_role || null,
+        channel: o.phone ? `Phone: ${o.phone}` : o.website ? `Website: ${o.website}` : 'CSV import',
+        source_urls: o.source || o.website || '',
+      };
+    })
+    .filter((l) => l.business);
 }
 
 // ---------- Scoring (BANT with evidence URLs — matches server rules) ----------
@@ -214,10 +254,27 @@ async function main() {
 
   const seen = await existingLeadKeys();
   const fresh = candidates.filter((l) => {
-    const key = String(l.website || l.business || '').toLowerCase().trim();
-    return key && !seen.has(key) && !seen.has(String(l.business || '').toLowerCase().trim()) && !seen.has(String(l.email || '').toLowerCase().trim());
+    const key = String(l.website || l.business || '')
+      .toLowerCase()
+      .trim();
+    return (
+      key &&
+      !seen.has(key) &&
+      !seen.has(
+        String(l.business || '')
+          .toLowerCase()
+          .trim(),
+      ) &&
+      !seen.has(
+        String(l.email || '')
+          .toLowerCase()
+          .trim(),
+      )
+    );
   });
-  console.log(`  After dedupe vs CRM: ${fresh.length} new candidates → taking ${Math.min(DAILY_TARGET, fresh.length)}\n`);
+  console.log(
+    `  After dedupe vs CRM: ${fresh.length} new candidates → taking ${Math.min(DAILY_TARGET, fresh.length)}\n`,
+  );
 
   const batch = fresh.slice(0, DAILY_TARGET);
   let created = 0;
@@ -236,7 +293,10 @@ async function main() {
       source_urls: lead.source_urls || '',
       expected_value: 1400,
     };
-    if (dryRun) { console.log(`  [dry] would create: ${lead.business} (${lead.industry}) sku=${payload.primary_sku}`); continue; }
+    if (dryRun) {
+      console.log(`  [dry] would create: ${lead.business} (${lead.industry}) sku=${payload.primary_sku}`);
+      continue;
+    }
     try {
       const r = await api('POST', '/leads', payload);
       const id = r.ids && r.ids[0];
@@ -247,7 +307,9 @@ async function main() {
         if (process.env.PB_AUTO_VERIFY !== '0') {
           await api('POST', `/leads/${id}/verify-observation`, {});
         }
-        console.log(`  ✔ ${lead.business} → ${id}  score=${s.total} stage=${s.stage}${s.warnings.length ? '  ⚠ ' + s.warnings[0] : ''}`);
+        console.log(
+          `  ✔ ${lead.business} → ${id}  score=${s.total} stage=${s.stage}${s.warnings.length ? '  ⚠ ' + s.warnings[0] : ''}`,
+        );
         created += 1;
       }
     } catch (err) {
@@ -255,7 +317,10 @@ async function main() {
     }
   }
 
-  if (dryRun) { console.log(`\n  Dry run complete — ${batch.length} candidates evaluated.\n`); return; }
+  if (dryRun) {
+    console.log(`\n  Dry run complete — ${batch.length} candidates evaluated.\n`);
+    return;
+  }
   if (created > 0) {
     console.log(`\n▶ Triggering morning outreach cycle (Agent 01 → 02 handoff)…`);
     const cycle = await api('POST', '/cycle/morning', {});
@@ -264,4 +329,7 @@ async function main() {
   console.log(`\n✔ Done. ${created}/${DAILY_TARGET} leads created.\n`);
 }
 
-main().catch((err) => { console.error('FATAL:', err.message); process.exit(1); });
+main().catch((err) => {
+  console.error('FATAL:', err.message);
+  process.exit(1);
+});

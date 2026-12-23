@@ -43,12 +43,12 @@ export class DevelopmentAgent extends BaseAgent {
     console.log(`[Agent 02] Engaging lead ${leadId} from ${source}`);
 
     const state = await loadDb();
-    const lead = state.leads.find(l => l.id === leadId);
+    const lead = state.leads.find((l) => l.id === leadId);
     if (!lead) throw new Error(`Lead ${leadId} not found`);
 
     // Initialize conversation
     const conversation = await this.initializeConversation(lead);
-    
+
     // Update lead stage
     const { mutateUpdateLead } = await import('../db.ts');
     await mutateUpdateLead(leadId, {
@@ -82,9 +82,14 @@ Return JSON:
 
     const result = await this.nvidiaJson(
       'You are a senior business development manager. Design personalized engagement strategies that build trust and uncover needs.',
-      prompt
+      prompt,
     );
-    return result ?? { opener: `Hi ${lead.name}, I noticed ${lead.company}...`, strategy: 'consultative discovery' };
+    return (
+      result ?? {
+        opener: `Hi ${lead.name}, I noticed ${lead.company}...`,
+        strategy: 'consultative discovery',
+      }
+    );
   }
 
   private async conductDiscovery(payload: Record<string, unknown>): Promise<void> {
@@ -92,15 +97,15 @@ Return JSON:
     console.log(`[Agent 02] Conducting discovery for lead ${leadId}`);
 
     const state = await loadDb();
-    const lead = state.leads.find(l => l.id === leadId);
+    const lead = state.leads.find((l) => l.id === leadId);
     if (!lead) throw new Error(`Lead ${leadId} not found`);
 
     // Generate discovery questions based on industry and company
     const discovery = await this.generateDiscoveryPlan(lead);
-    
+
     // Simulate discovery conversation (in production, this would be real chat/email/WhatsApp)
     const findings = await this.executeDiscoveryConversation(lead, discovery);
-    
+
     // Update lead with discovered requirements
     const { mutateUpdateLead } = await import('../db.ts');
     await mutateUpdateLead(leadId, {
@@ -132,12 +137,15 @@ Return JSON:
 
     const result = await this.nvidiaJson(
       'You are a senior sales discovery expert. Create comprehensive discovery plans that uncover real needs and budgets.',
-      prompt
+      prompt,
     );
     return result ?? { objectives: [], questions: [], successCriteria: [] };
   }
 
-  private async executeDiscoveryConversation(lead: Lead, plan: Record<string, unknown>): Promise<{ summary: string; requirements: Record<string, unknown> }> {
+  private async executeDiscoveryConversation(
+    lead: Lead,
+    plan: Record<string, unknown>,
+  ): Promise<{ summary: string; requirements: Record<string, unknown> }> {
     // In production, this would be a real conversation via chat/email/WhatsApp
     // For now, simulate with NVIDIA
     const prompt = `Simulate a discovery conversation with ${lead.name} at ${lead.company} (${lead.industry}).
@@ -160,7 +168,7 @@ Generate realistic findings as if the conversation happened:
 
     const result = await this.nvidiaJson(
       'You are simulating a B2B discovery conversation. Generate realistic, detailed findings.',
-      prompt
+      prompt,
     );
     return result ?? { summary: 'Discovery completed', requirements: {} };
   }
@@ -171,12 +179,12 @@ Generate realistic findings as if the conversation happened:
     console.log(`[Agent 02] Presenting value proposition to lead ${leadId}`);
 
     const state = await loadDb();
-    const lead = state.leads.find(l => l.id === leadId);
+    const lead = state.leads.find((l) => l.id === leadId);
     if (!lead) throw new Error(`Lead ${leadId} not found`);
 
     // Generate tailored value proposition
     const proposition = await this.generateValueProposition(lead, findings);
-    
+
     // In production, this would be a meeting/presentation
     // For now, update lead and schedule meeting if interested
     const { mutateUpdateLead } = await import('../db.ts');
@@ -189,7 +197,10 @@ Generate realistic findings as if the conversation happened:
     await this.enqueue('schedule-meeting', { leadId, proposition }, 7);
   }
 
-  private async generateValueProposition(lead: Lead, findings: Record<string, unknown>): Promise<{ summary: string; slides: string[] }> {
+  private async generateValueProposition(
+    lead: Lead,
+    findings: Record<string, unknown>,
+  ): Promise<{ summary: string; slides: string[] }> {
     const prompt = `Create a tailored value proposition presentation for ${lead.company} (${lead.industry}).
 Discovery findings: ${JSON.stringify(findings)}
 PlayBeat offerings: Business Websites, Enterprise CMS, Lead Intelligence, WhatsApp CRM, AI Analytics, Automation, Payment Solutions
@@ -205,7 +216,7 @@ Return JSON:
 
     const result = await this.nvidiaJson(
       'You are a senior solutions consultant. Create compelling, tailored value propositions that connect customer needs to specific solutions.',
-      prompt
+      prompt,
     );
     return result ?? { summary: 'Value proposition generated', slides: [] };
   }
@@ -213,11 +224,11 @@ Return JSON:
   private async scheduleMeeting(payload: Record<string, unknown>): Promise<void> {
     const leadId = payload.leadId as number;
     console.log(`[Agent 02] Scheduling meeting for lead ${leadId}`);
-    
+
     // In production, integrate with calendar
     const { mutateUpdateLead } = await import('../db.ts');
     const state = await loadDb();
-    const lead = state.leads.find(l => l.id === leadId);
+    const lead = state.leads.find((l) => l.id === leadId);
     if (!lead) return;
 
     await mutateUpdateLead(leadId, {
@@ -229,9 +240,9 @@ Return JSON:
   private async followUp(payload: Record<string, unknown>): Promise<void> {
     const leadId = payload.leadId as number;
     console.log(`[Agent 02] Following up with lead ${leadId}`);
-    
+
     const state = await loadDb();
-    const lead = state.leads.find(l => l.id === leadId);
+    const lead = state.leads.find((l) => l.id === leadId);
     if (!lead) return;
 
     // Check if lead responded
@@ -242,12 +253,12 @@ Return JSON:
   private async createOpportunity(payload: Record<string, unknown>): Promise<void> {
     const leadId = payload.leadId as number;
     console.log(`[Agent 02] Creating opportunity for lead ${leadId}`);
-    
+
     // In production, create CRM opportunity record
     // For now, update lead stage
     const { mutateUpdateLead } = await import('../db.ts');
     const state = await loadDb();
-    const lead = state.leads.find(l => l.id === leadId);
+    const lead = state.leads.find((l) => l.id === leadId);
     if (!lead) return;
 
     await mutateUpdateLead(leadId, {

@@ -12,26 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run tests with coverage
-        run: npm run test:coverage
-
-  typecheck:
+  quality:
+    name: Typecheck, Lint, Format
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -47,10 +29,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run typecheck
+      - name: TypeScript type checking (blocking)
+        run: npm run typecheck
+
+      - name: ESLint (blocking)
         run: npm run lint
 
-  build:
+      - name: Prettier format check (blocking)
+        run: npm run format:check
+
+  test:
+    name: Tests + Enforced Coverage (85%)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -66,12 +55,21 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build
-        run: npm run build
+      - name: Run tests with enforced coverage thresholds (blocking)
+        run: npm run test:coverage
 
-  dependency-audit:
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+
+  build:
+    name: Production Build + Config Validation
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -82,5 +80,49 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Audit production dependencies
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Production build (blocking)
+        run: npm run build
+
+      - name: Validate D1 migrations are valid SQLite (blocking)
+        run: |
+          set -e
+          for f in migrations/*.sql; do
+            echo "Validating $f"
+            sqlite3 ":memory:" ".read $f"
+          done
+
+      - name: Validate wrangler.toml via Worker dry-run (blocking)
+        run: npx wrangler deploy --dry-run --outdir worker-dist-check
+
+  security:
+    name: Dependency Audit + Secret Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Dependency vulnerability audit, all deps (blocking)
         run: npm run audit:dependencies
+
+      - name: Dependency vulnerability audit, production deps (blocking)
+        run: npm run audit:production
+
+      - name: Secret scan with gitleaks (blocking)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

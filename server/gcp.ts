@@ -4,19 +4,51 @@ import type { GcpOverview } from '../src/types.ts';
 const DEFAULT_GCP_PROJECT_ID = 'eternal-concept-516821-r3';
 
 export const GCP_RESTRICTED_APIS: GcpOverview['restrictedApisCatalog'] = [
-  { serviceName: 'adsense.googleapis.com', label: 'AdSense Management API', category: 'AI, AdSense & Platform' },
-  { serviceName: 'adsenseplatform.googleapis.com', label: 'AdSense Platform API', category: 'AI, AdSense & Platform' },
+  {
+    serviceName: 'adsense.googleapis.com',
+    label: 'AdSense Management API',
+    category: 'AI, AdSense & Platform',
+  },
+  {
+    serviceName: 'adsenseplatform.googleapis.com',
+    label: 'AdSense Platform API',
+    category: 'AI, AdSense & Platform',
+  },
   { serviceName: 'analyticshub.googleapis.com', label: 'Analytics Hub API', category: 'Data & BigQuery' },
   { serviceName: 'apphub.googleapis.com', label: 'App Hub API', category: 'AI, AdSense & Platform' },
   { serviceName: 'appoptimize.googleapis.com', label: 'App Optimize API', category: 'Observability' },
   { serviceName: 'apptopology.googleapis.com', label: 'App Topology API', category: 'Observability' },
   { serviceName: 'bigquery.googleapis.com', label: 'BigQuery API', category: 'Data & BigQuery' },
-  { serviceName: 'bigqueryconnection.googleapis.com', label: 'BigQuery Connection API', category: 'Data & BigQuery' },
-  { serviceName: 'bigquerydatapolicy.googleapis.com', label: 'BigQuery Data Policy API', category: 'Data & BigQuery' },
-  { serviceName: 'bigquerydatatransfer.googleapis.com', label: 'BigQuery Data Transfer API', category: 'Data & BigQuery' },
-  { serviceName: 'bigquerymigration.googleapis.com', label: 'BigQuery Migration API', category: 'Data & BigQuery' },
-  { serviceName: 'bigqueryreservation.googleapis.com', label: 'BigQuery Reservation API', category: 'Data & BigQuery' },
-  { serviceName: 'bigquerystorage.googleapis.com', label: 'BigQuery Storage API', category: 'Data & BigQuery' },
+  {
+    serviceName: 'bigqueryconnection.googleapis.com',
+    label: 'BigQuery Connection API',
+    category: 'Data & BigQuery',
+  },
+  {
+    serviceName: 'bigquerydatapolicy.googleapis.com',
+    label: 'BigQuery Data Policy API',
+    category: 'Data & BigQuery',
+  },
+  {
+    serviceName: 'bigquerydatatransfer.googleapis.com',
+    label: 'BigQuery Data Transfer API',
+    category: 'Data & BigQuery',
+  },
+  {
+    serviceName: 'bigquerymigration.googleapis.com',
+    label: 'BigQuery Migration API',
+    category: 'Data & BigQuery',
+  },
+  {
+    serviceName: 'bigqueryreservation.googleapis.com',
+    label: 'BigQuery Reservation API',
+    category: 'Data & BigQuery',
+  },
+  {
+    serviceName: 'bigquerystorage.googleapis.com',
+    label: 'BigQuery Storage API',
+    category: 'Data & BigQuery',
+  },
   { serviceName: 'cloudasset.googleapis.com', label: 'Cloud Asset API', category: 'AI, AdSense & Platform' },
   { serviceName: 'dataplex.googleapis.com', label: 'Cloud Dataplex API', category: 'Data & BigQuery' },
   { serviceName: 'logging.googleapis.com', label: 'Cloud Logging API', category: 'Observability' },
@@ -25,17 +57,49 @@ export const GCP_RESTRICTED_APIS: GcpOverview['restrictedApisCatalog'] = [
   { serviceName: 'storage-component.googleapis.com', label: 'Cloud Storage', category: 'Storage & SQL' },
   { serviceName: 'storage.googleapis.com', label: 'Cloud Storage API', category: 'Storage & SQL' },
   { serviceName: 'cloudtrace.googleapis.com', label: 'Cloud Trace API', category: 'Observability' },
-  { serviceName: 'contactcenteraiplatform.googleapis.com', label: 'Contact Center AI Platform API', category: 'AI, AdSense & Platform' },
+  {
+    serviceName: 'contactcenteraiplatform.googleapis.com',
+    label: 'Contact Center AI Platform API',
+    category: 'AI, AdSense & Platform',
+  },
   { serviceName: 'dataform.googleapis.com', label: 'Dataform API', category: 'Data & BigQuery' },
-  { serviceName: 'designcenter.googleapis.com', label: 'Design Center API', category: 'AI, AdSense & Platform' },
-  { serviceName: 'cloudaicompanion.googleapis.com', label: 'Gemini Cloud Assist API', category: 'AI, AdSense & Platform' },
-  { serviceName: 'gemini.googleapis.com', label: 'Gemini for Google Cloud API', category: 'AI, AdSense & Platform' },
+  {
+    serviceName: 'designcenter.googleapis.com',
+    label: 'Design Center API',
+    category: 'AI, AdSense & Platform',
+  },
+  {
+    serviceName: 'cloudaicompanion.googleapis.com',
+    label: 'Gemini Cloud Assist API',
+    category: 'AI, AdSense & Platform',
+  },
+  {
+    serviceName: 'gemini.googleapis.com',
+    label: 'Gemini for Google Cloud API',
+    category: 'AI, AdSense & Platform',
+  },
   { serviceName: 'googleapis.com', label: 'Google Cloud APIs', category: 'AI, AdSense & Platform' },
-  { serviceName: 'storage-json.googleapis.com', label: 'Google Cloud Storage JSON API', category: 'Storage & SQL' },
-  { serviceName: 'privilegedaccessmanager.googleapis.com', label: 'Privileged Access Manager API', category: 'AI, AdSense & Platform' },
+  {
+    serviceName: 'storage-json.googleapis.com',
+    label: 'Google Cloud Storage JSON API',
+    category: 'Storage & SQL',
+  },
+  {
+    serviceName: 'privilegedaccessmanager.googleapis.com',
+    label: 'Privileged Access Manager API',
+    category: 'AI, AdSense & Platform',
+  },
   { serviceName: 'recommender.googleapis.com', label: 'Recommender API', category: 'AI, AdSense & Platform' },
-  { serviceName: 'servicemanagement.googleapis.com', label: 'Service Management API', category: 'AI, AdSense & Platform' },
-  { serviceName: 'serviceusage.googleapis.com', label: 'Service Usage API', category: 'AI, AdSense & Platform' },
+  {
+    serviceName: 'servicemanagement.googleapis.com',
+    label: 'Service Management API',
+    category: 'AI, AdSense & Platform',
+  },
+  {
+    serviceName: 'serviceusage.googleapis.com',
+    label: 'Service Usage API',
+    category: 'AI, AdSense & Platform',
+  },
   { serviceName: 'telemetry.googleapis.com', label: 'Telemetry API', category: 'Observability' },
   { serviceName: 'youtube.googleapis.com', label: 'YouTube Data API v3', category: 'AI, AdSense & Platform' },
 ];
@@ -66,7 +130,7 @@ async function gcpFetchJson<T>(
     apiKey?: string;
     projectId: string;
     body?: unknown;
-  }
+  },
 ): Promise<{ ok: boolean; status: number; data?: T; error?: string }> {
   const parsed = new URL(url);
   if (options.apiKey) {
@@ -105,13 +169,21 @@ async function gcpFetchJson<T>(
   return { ok: true, status: res.status, data: json };
 }
 
-export async function getGcpOverview(session?: {
-  accessToken: string;
-  grantedScopes: string[];
-} | null): Promise<GcpOverview> {
+export async function getGcpOverview(
+  session?: {
+    accessToken: string;
+    grantedScopes: string[];
+  } | null,
+): Promise<GcpOverview> {
   const cfg = getGcpConfig();
   const scopes = session?.grantedScopes || [];
-  const hasCloudScope = scopes.some((s) => s.includes('cloud-platform') || s.includes('bigquery') || s.includes('monitoring') || s.includes('logging'));
+  const hasCloudScope = scopes.some(
+    (s) =>
+      s.includes('cloud-platform') ||
+      s.includes('bigquery') ||
+      s.includes('monitoring') ||
+      s.includes('logging'),
+  );
 
   const result: GcpOverview = {
     verifiedAt: new Date().toISOString(),
@@ -144,19 +216,20 @@ export async function getGcpOverview(session?: {
       services?: Array<{ name?: string; state?: string; config?: { title?: string } }>;
     }>(
       `https://serviceusage.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/services?filter=state:ENABLED&pageSize=40`,
-      { accessToken, apiKey, projectId }
+      { accessToken, apiKey, projectId },
     ),
     gcpFetchJson<{
       items?: Array<{ id?: string; name?: string; location?: string; storageClass?: string }>;
-    }>(
-      `https://storage.googleapis.com/storage/v1/b?project=${encodeURIComponent(projectId)}`,
-      { accessToken, apiKey, projectId }
-    ),
+    }>(`https://storage.googleapis.com/storage/v1/b?project=${encodeURIComponent(projectId)}`, {
+      accessToken,
+      apiKey,
+      projectId,
+    }),
     gcpFetchJson<{
       datasets?: Array<{ id?: string; datasetReference?: { datasetId?: string }; location?: string }>;
     }>(
       `https://bigquery.googleapis.com/bigquery/v2/projects/${encodeURIComponent(projectId)}/datasets?maxResults=25`,
-      { accessToken, apiKey, projectId }
+      { accessToken, apiKey, projectId },
     ),
     gcpFetchJson<{
       entries?: Array<{
@@ -182,7 +255,10 @@ export async function getGcpOverview(session?: {
 
   if (servicesRes.ok && Array.isArray(servicesRes.data?.services)) {
     result.enabledServices = servicesRes.data.services.map((s) => ({
-      name: String(s.name || '').split('/').pop() || String(s.name || ''),
+      name:
+        String(s.name || '')
+          .split('/')
+          .pop() || String(s.name || ''),
       title: String(s.config?.title || s.name || ''),
       state: String(s.state || 'ENABLED'),
     }));
@@ -215,7 +291,10 @@ export async function getGcpOverview(session?: {
     result.recentLogs = logsRes.data.entries.map((e) => ({
       timestamp: String(e.timestamp || ''),
       severity: String(e.severity || 'DEFAULT'),
-      logName: String(e.logName || '').split('/').pop() || 'cloud-log',
+      logName:
+        String(e.logName || '')
+          .split('/')
+          .pop() || 'cloud-log',
       summary:
         e.textPayload ||
         (e.protoPayload?.serviceName

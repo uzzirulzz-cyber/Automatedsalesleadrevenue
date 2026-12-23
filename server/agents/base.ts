@@ -3,13 +3,7 @@
  * Provides common functionality: task processing, memory, heartbeats, NVIDIA inference.
  */
 
-import type {
-  AgentId,
-  AgentTask,
-  AgentHeartbeat,
-  AgentCapability,
-  OrchestrationConfig,
-} from './types.ts';
+import type { AgentId, AgentTask, AgentHeartbeat, AgentCapability, OrchestrationConfig } from './types.ts';
 import { AGENT_CAPABILITIES, DEFAULT_ORCHESTRATION_CONFIG } from './types.ts';
 import { registerAgent, unregisterAgent, updateAgentHeartbeat, getAgentSession } from './registry.ts';
 import { dequeueTask, completeTask, failTask, getQueueStats } from './queue.ts';
@@ -68,7 +62,6 @@ export abstract class BaseAgent {
 
   protected startHeartbeat(): void {
     this.heartbeatInterval = setInterval(async () => {
-      const session = getAgentSession(this.agentId);
       const heartbeat: AgentHeartbeat = {
         agentId: this.agentId,
         timestamp: new Date().toISOString(),
@@ -121,22 +114,18 @@ export abstract class BaseAgent {
 
   protected async callNvidia(
     messages: { role: 'system' | 'user'; content: string }[],
-    options: { maxTokens?: number; reasoningBudget?: number; jsonMode?: boolean } = {}
+    options: { maxTokens?: number; reasoningBudget?: number; jsonMode?: boolean } = {},
   ): Promise<{ text?: string; error?: string; statusCode?: number }> {
     return callNvidia(messages, options);
   }
 
-  protected async nvidiaJson(
-    systemPrompt: string,
-    userPrompt: string,
-    schema?: Record<string, unknown>
-  ): Promise<any | null> {
+  protected async nvidiaJson(systemPrompt: string, userPrompt: string): Promise<any | null> {
     const result = await this.callNvidia(
       [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },
       ],
-      { jsonMode: true, maxTokens: 8192, reasoningBudget: 4096 }
+      { jsonMode: true, maxTokens: 8192, reasoningBudget: 4096 },
     );
     if (result.error || !result.text) return null;
     try {
@@ -157,11 +146,16 @@ export abstract class BaseAgent {
 
   async recallByTags(tags: string[], limit = 50): Promise<Record<string, unknown>[]> {
     const results = await searchMemory(this.agentId, { tags, limit });
-    return results.map(r => ({ key: r.key, value: r.value, updatedAt: r.updatedAt }));
+    return results.map((r) => ({ key: r.key, value: r.value, updatedAt: r.updatedAt }));
   }
 
   // Queue helpers
-  async enqueue(type: string, payload: Record<string, unknown>, priority = 5, dependsOn?: string[]): Promise<string> {
+  async enqueue(
+    type: string,
+    payload: Record<string, unknown>,
+    priority = 5,
+    dependsOn?: string[],
+  ): Promise<string> {
     const { enqueueTask } = await import('./queue.ts');
     return enqueueTask(this.agentId, type, payload, { priority, dependsOn });
   }
@@ -178,13 +172,15 @@ export abstract class BaseAgent {
       tasksCompleted: this.tasksCompleted,
       tasksFailed: this.tasksFailed,
       lastError: this.lastError,
-      session: session ? {
-        id: session.id,
-        startedAt: session.startedAt,
-        tasksProcessed: session.tasksProcessed,
-        revenueGenerated: session.revenueGenerated,
-        leadsProcessed: session.leadsProcessed,
-      } : null,
+      session: session
+        ? {
+            id: session.id,
+            startedAt: session.startedAt,
+            tasksProcessed: session.tasksProcessed,
+            revenueGenerated: session.revenueGenerated,
+            leadsProcessed: session.leadsProcessed,
+          }
+        : null,
     };
   }
 }

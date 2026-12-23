@@ -1,8 +1,6 @@
 import type { Lead, LeadStage, TradeAssetSymbol, WorkspaceSettings } from '../src/types.ts';
 
-export type RequestValidation<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: string };
+export type RequestValidation<T> = { ok: true; value: T } | { ok: false; error: string };
 
 type WalletTransactionKind = 'deposit' | 'withdraw' | 'transfer';
 type TradeSide = 'buy' | 'sell';
@@ -44,11 +42,7 @@ export interface PointsActionRequest {
 
 const LEAD_STAGES: readonly LeadStage[] = ['New', 'Contacted', 'Qualified', 'Proposal', 'Won', 'Lost'];
 const TRADE_SYMBOLS: readonly TradeAssetSymbol[] = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB'];
-const CAMPAIGN_CHANNELS: readonly CampaignChannel[] = [
-  'WhatsApp',
-  'Multi-Channel',
-  'Email + WhatsApp',
-];
+const CAMPAIGN_CHANNELS: readonly CampaignChannel[] = ['WhatsApp', 'Multi-Channel', 'Email + WhatsApp'];
 const PLANS: readonly WorkspaceSettings['plan'][] = ['Enterprise Global', 'Growth Scale', 'Starter'];
 const CURRENCIES: readonly WorkspaceSettings['baseCurrency'][] = ['USD', 'EUR', 'PKR'];
 
@@ -66,9 +60,7 @@ function valid<T>(value: T): RequestValidation<T> {
 
 function isBoundedString(value: unknown, maxLength: number, allowEmpty = true): value is string {
   return (
-    typeof value === 'string' &&
-    value.trim().length <= maxLength &&
-    (allowEmpty || value.trim().length > 0)
+    typeof value === 'string' && value.trim().length <= maxLength && (allowEmpty || value.trim().length > 0)
   );
 }
 
@@ -135,10 +127,7 @@ export function parseTrade(input: unknown): RequestValidation<TradeRequest> {
   });
 }
 
-function parseLeadFields(
-  input: unknown,
-  requireName: boolean
-): RequestValidation<Partial<Lead>> {
+function parseLeadFields(input: unknown, requireName: boolean): RequestValidation<Partial<Lead>> {
   if (!isRecord(input)) return invalid('Request body must be a JSON object.');
   if (requireName && !isBoundedString(input.name, 120, false)) {
     return invalid('Lead name must be a non-empty string of at most 120 characters.');
@@ -273,9 +262,7 @@ export function parsePointsAction(input: unknown): RequestValidation<PointsActio
   });
 }
 
-export function parseSettingsPatch(
-  input: unknown
-): RequestValidation<Partial<WorkspaceSettings>> {
+export function parseSettingsPatch(input: unknown): RequestValidation<Partial<WorkspaceSettings>> {
   if (!isRecord(input)) return invalid('Request body must be a JSON object.');
   const settings: Partial<WorkspaceSettings> = {};
 
@@ -321,12 +308,7 @@ export function parseSettingsPatch(
 
 export type CommunicationChannel = 'email' | 'whatsapp' | 'sms' | 'voice';
 
-export const COMMUNICATION_CHANNELS: readonly CommunicationChannel[] = [
-  'email',
-  'whatsapp',
-  'sms',
-  'voice',
-];
+export const COMMUNICATION_CHANNELS: readonly CommunicationChannel[] = ['email', 'whatsapp', 'sms', 'voice'];
 
 export interface SendMessageInput {
   channel: CommunicationChannel;
@@ -418,7 +400,7 @@ export function parseSendMessageInput(input: unknown): RequestValidation<SendMes
 }
 
 export function parseSendConversationMessageInput(
-  input: unknown
+  input: unknown,
 ): RequestValidation<SendConversationMessageInput> {
   if (!isRecord(input)) return invalid('Request body must be a JSON object.');
   const channelResult = parseCommunicationChannel(input.channel);

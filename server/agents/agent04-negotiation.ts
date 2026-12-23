@@ -42,18 +42,18 @@ export class NegotiationAgent extends BaseAgent {
     console.log(`[Agent 04] Negotiating deal for lead ${leadId}`);
 
     const state = await loadDb();
-    const lead = state.leads.find(l => l.id === leadId);
+    const lead = state.leads.find((l) => l.id === leadId);
     if (!lead) throw new Error(`Lead ${leadId} not found`);
 
     // Understand customer position
     const position = await this.analyzeCustomerPosition(lead);
-    
+
     // Develop negotiation strategy within authorized limits
     const strategy = await this.developNegotiationStrategy(lead, position);
-    
+
     // Execute negotiation (in production, real conversation)
     const outcome = await this.executeNegotiation(lead, strategy);
-    
+
     // Update lead
     const { mutateUpdateLead } = await import('../db.ts');
     if (outcome.agreed) {
@@ -90,12 +90,24 @@ Return JSON:
 
     const result = await this.nvidiaJson(
       'You are a senior sales negotiator. Analyze customer positions to develop winning negotiation strategies.',
-      prompt
+      prompt,
     );
-    return result ?? { budget: { min: 0, max: 0 }, priorities: [], objections: [], decisionMakers: [], timeline: 'standard', alternatives: [] };
+    return (
+      result ?? {
+        budget: { min: 0, max: 0 },
+        priorities: [],
+        objections: [],
+        decisionMakers: [],
+        timeline: 'standard',
+        alternatives: [],
+      }
+    );
   }
 
-  private async developNegotiationStrategy(lead: Lead, position: Record<string, unknown>): Promise<Record<string, unknown>> {
+  private async developNegotiationStrategy(
+    lead: Lead,
+    position: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
     const prompt = `Develop a negotiation strategy for ${lead.company} within these constraints:
 - Max discount: 15% (requires approval >10%)
 - Payment terms: Standard 50/50, can offer Net-30 for enterprise
@@ -116,12 +128,23 @@ Return JSON:
 
     const result = await this.nvidiaJson(
       'You are a senior deal negotiator. Create strategies that maximize value while protecting margins and building long-term relationships.',
-      prompt
+      prompt,
     );
-    return result ?? { approach: 'collaborative', keyLeveragePoints: [], concessions: [], walkAwayPoint: 0, closingStrategy: '' };
+    return (
+      result ?? {
+        approach: 'collaborative',
+        keyLeveragePoints: [],
+        concessions: [],
+        walkAwayPoint: 0,
+        closingStrategy: '',
+      }
+    );
   }
 
-  private async executeNegotiation(lead: Lead, strategy: Record<string, unknown>): Promise<{ agreed: boolean; terms: string; nextSteps: string }> {
+  private async executeNegotiation(
+    lead: Lead,
+    strategy: Record<string, unknown>,
+  ): Promise<{ agreed: boolean; terms: string; nextSteps: string }> {
     // In production, this would be real conversation
     // Simulate with NVIDIA
     const prompt = `Simulate a negotiation with ${lead.name} at ${lead.company} using this strategy: ${JSON.stringify(strategy)}.
@@ -134,7 +157,7 @@ Return the outcome:
 
     const result = await this.nvidiaJson(
       'You are simulating a B2B negotiation. Generate realistic outcomes based on strategy and customer position.',
-      prompt
+      prompt,
     );
     return result ?? { agreed: false, terms: '', nextSteps: 'Continue negotiation' };
   }
@@ -145,12 +168,12 @@ Return the outcome:
     console.log(`[Agent 04] Handling objection for lead ${leadId}: ${objection}`);
 
     const state = await loadDb();
-    const lead = state.leads.find(l => l.id === leadId);
+    const lead = state.leads.find((l) => l.id === leadId);
     if (!lead) return;
 
     // Generate response
     const response = await this.generateObjectionResponse(lead, objection);
-    
+
     // In production, send response and track
     await this.remember(`objection-${leadId}-${Date.now()}`, { objection, response }, 30, ['objection']);
   }
@@ -170,14 +193,16 @@ Return just the response text (under 200 words).`;
 
     const result = await this.nvidiaJson(
       'You are an expert at handling sales objections. Provide concise, persuasive responses that move deals forward.',
-      prompt
+      prompt,
     );
-    return String(result?.response ?? `I understand your concern about ${objection}. Many of our ${lead.industry} clients initially felt the same way, but found that...`);
+    return String(
+      result?.response ??
+        `I understand your concern about ${objection}. Many of our ${lead.industry} clients initially felt the same way, but found that...`,
+    );
   }
 
   private async reviseQuotation(payload: Record<string, unknown>): Promise<void> {
     const quotationId = payload.quotationId as string;
-    const changes = payload.changes as Record<string, unknown>;
     console.log(`[Agent 04] Revising quotation ${quotationId} with authorized changes`);
 
     // Apply authorized changes (discounts, payment terms, scope)
@@ -191,13 +216,13 @@ Return just the response text (under 200 words).`;
     console.log(`[Agent 04] Generating payment link for lead ${leadId}`);
 
     const state = await loadDb();
-    const lead = state.leads.find(l => l.id === leadId);
+    const lead = state.leads.find((l) => l.id === leadId);
     if (!lead) throw new Error(`Lead ${leadId} not found`);
 
     // In production, integrate with payment provider (Stripe, Polar, etc.)
     // For now, simulate
     const paymentLink = `https://pay.playbeat.digital/${leadId}-${Date.now()}`;
-    
+
     const { mutateUpdateLead } = await import('../db.ts');
     await mutateUpdateLead(leadId, {
       stage: 'Payment_Pending',
@@ -216,11 +241,11 @@ Return just the response text (under 200 words).`;
 
     // In production, check payment webhook/webhook events
     // For now, simulate verification
-    const verified = await this.checkPaymentStatus(paymentLink);
-    
+    const verified = await this.checkPaymentStatus();
+
     const { mutateUpdateLead } = await import('../db.ts');
     const state = await loadDb();
-    const lead = state.leads.find(l => l.id === leadId);
+    const lead = state.leads.find((l) => l.id === leadId);
     if (!lead) return;
 
     if (verified) {
@@ -240,7 +265,7 @@ Return just the response text (under 200 words).`;
     }
   }
 
-  private async checkPaymentStatus(paymentLink: string): Promise<boolean> {
+  private async checkPaymentStatus(): Promise<boolean> {
     // In production, query payment provider API
     // Simulate with random for now
     return Math.random() > 0.7;
@@ -251,7 +276,7 @@ Return just the response text (under 200 words).`;
     console.log(`[Agent 04] Closing deal for lead ${leadId}`);
 
     const state = await loadDb();
-    const lead = state.leads.find(l => l.id === leadId);
+    const lead = state.leads.find((l) => l.id === leadId);
     if (!lead) return;
 
     // Record revenue
@@ -265,7 +290,12 @@ Return just the response text (under 200 words).`;
     });
 
     // Update agent revenue tracking
-    await this.remember(`revenue-${Date.now()}`, { leadId, amount: lead.dealValue, date: new Date().toISOString() }, 365, ['revenue', 'closed-won']);
+    await this.remember(
+      `revenue-${Date.now()}`,
+      { leadId, amount: lead.dealValue, date: new Date().toISOString() },
+      365,
+      ['revenue', 'closed-won'],
+    );
 
     // Handoff to Agent 05
     await this.enqueue('start-fulfillment', { leadId, dealValue: lead.dealValue }, 8);

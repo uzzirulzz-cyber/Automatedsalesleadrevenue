@@ -26,10 +26,7 @@ import {
   PointsRewardsView,
   WalletPaymentsView,
 } from './components/views/WalletRewardsCrmViews';
-import {
-  CommunicationSettingsView,
-  UnifiedInboxView,
-} from './components/views/CommunicationsViews';
+import { CommunicationSettingsView, UnifiedInboxView } from './components/views/CommunicationsViews';
 import { StorefrontCommerceView } from './components/views/StorefrontCommerceView';
 import { INITIAL_MARKETS } from './data/markets';
 import { api } from './lib/api';
@@ -73,7 +70,9 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   // Modal states
-  const [tradeModal, setTradeModal] = useState<{ side: 'buy' | 'sell'; symbol: TradeAssetSymbol } | null>(null);
+  const [tradeModal, setTradeModal] = useState<{ side: 'buy' | 'sell'; symbol: TradeAssetSymbol } | null>(
+    null,
+  );
   const [walletModal, setWalletModal] = useState<'deposit' | 'withdraw' | 'transfer' | null>(null);
   const [leadModal, setLeadModal] = useState<{ open: boolean; editing: Lead | null }>({
     open: false,
@@ -146,7 +145,7 @@ export default function App() {
         res.ecosystem.configured ? 'success' : 'error',
         res.ecosystem.configured
           ? `Synced ${res.ecosystem.crm.leads.length} leads, ${res.ecosystem.wallets.rails.length} wallet rails, and ${res.ecosystem.zones.length} zones from Cloudflare.`
-          : 'Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Settings > Secrets to sync live Cloudflare D1 & KV.'
+          : 'Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Settings > Secrets to sync live Cloudflare D1 & KV.',
       );
     } catch (err: any) {
       notify('error', err?.message || 'Cloudflare sync failed.');
@@ -263,7 +262,7 @@ export default function App() {
   const handleWalletTx = async (
     kind: 'deposit' | 'withdraw' | 'transfer',
     amount: number,
-    destination: string
+    destination: string,
   ) => {
     try {
       const updated = await api.walletTransaction({ kind, amount, destination });
@@ -279,7 +278,7 @@ export default function App() {
     side: 'buy' | 'sell',
     symbol: TradeAssetSymbol,
     quantity: number,
-    unitPrice: number
+    unitPrice: number,
   ) => {
     try {
       const updated = await api.executeTrade({ side, symbol, quantity, unitPrice });
@@ -339,7 +338,7 @@ export default function App() {
         'success',
         res.updatedCount > 0
           ? `Waterfall enriched ${res.updatedCount} lead records.`
-          : 'All leads are already 100% enriched.'
+          : 'All leads are already 100% enriched.',
       );
     } catch (err: any) {
       notify('error', err.message);
@@ -673,10 +672,7 @@ export default function App() {
           )}
 
           {activePage === 'storefront' && (
-            <StorefrontCommerceView
-              onNotify={notify}
-              onRefreshState={refreshAllState}
-            />
+            <StorefrontCommerceView onNotify={notify} onRefreshState={refreshAllState} />
           )}
 
           {activePage === 'automation' && (
@@ -753,10 +749,7 @@ export default function App() {
       )}
 
       {campaignModalOpen && (
-        <CampaignModal
-          onClose={() => setCampaignModalOpen(false)}
-          onLaunch={handleLaunchCampaign}
-        />
+        <CampaignModal onClose={() => setCampaignModalOpen(false)} onLaunch={handleLaunchCampaign} />
       )}
 
       {convertModalOpen && (
@@ -768,10 +761,7 @@ export default function App() {
       )}
 
       {ecosystemModalOpen && (
-        <EcosystemModal
-          onClose={() => setEcosystemModalOpen(false)}
-          onNavigate={setActivePage}
-        />
+        <EcosystemModal onClose={() => setEcosystemModalOpen(false)} onNavigate={setActivePage} />
       )}
 
       {confirmState && (

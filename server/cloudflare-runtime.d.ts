@@ -30,7 +30,7 @@ declare module 'cloudflare:node' {
     fetch(
       request: Request,
       env: CloudflareWorkerEnvironment,
-      ctx: CloudflareExecutionContextLike
+      ctx: CloudflareExecutionContextLike,
     ): Promise<Response>;
   };
 }

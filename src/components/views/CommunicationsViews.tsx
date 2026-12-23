@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
-  CheckCircle2,
   Clock,
-  ExternalLink,
   Inbox,
   Loader2,
   Mail,
@@ -12,10 +10,7 @@ import {
   RefreshCw,
   Send,
   ShieldAlert,
-  Trash2,
-  User,
   Video,
-  X,
 } from 'lucide-react';
 import type {
   CommunicationChannel,
@@ -67,9 +62,7 @@ const STATUS_FILTERS: Array<{ id: 'all' | 'unread' | 'open'; label: string }> = 
   { id: 'open', label: 'Open' },
 ];
 
-export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({
-  onNotify,
-}) => {
+export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({ onNotify }) => {
   const [providers, setProviders] = useState<CommunicationProvider[]>([]);
   const [conversations, setConversations] = useState<CommunicationConversation[]>([]);
   const [messages, setMessages] = useState<CommunicationMessage[]>([]);
@@ -118,8 +111,9 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({
     return conversations.find((c) => c.id === selectedConversationId) ?? null;
   }, [conversations, selectedConversationId]);
 
-  const DetailChannelIcon: React.FC<{ className?: string }> | undefined =
-    selectedConversation ? CHANNEL_ICONS[selectedConversation.channel] : undefined;
+  const DetailChannelIcon: React.FC<{ className?: string }> | undefined = selectedConversation
+    ? CHANNEL_ICONS[selectedConversation.channel]
+    : undefined;
 
   const conversationMessages = useMemo(() => {
     if (!selectedConversation) return [];
@@ -135,8 +129,7 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({
         c.participantName.toLowerCase().includes(searchLower) ||
         (c.participantEmail && c.participantEmail.toLowerCase().includes(searchLower)) ||
         (c.subject && c.subject.toLowerCase().includes(searchLower));
-      const matchesChannel =
-        channelFilter === 'all' || c.channel === channelFilter;
+      const matchesChannel = channelFilter === 'all' || c.channel === channelFilter;
       const matchesStatus =
         statusFilter === 'all' ||
         (statusFilter === 'unread' && c.unreadCount > 0) ||
@@ -163,7 +156,7 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({
     if (!body) return;
 
     const provider = providerById.get(
-      selectedConversation.channel === 'whatsapp' ? 'whatsapp-meta' : 'email-resend'
+      selectedConversation.channel === 'whatsapp' ? 'whatsapp-meta' : 'email-resend',
     );
     if (!provider) {
       onNotify('error', 'No provider configured for this channel.');
@@ -172,7 +165,7 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({
     if (provider.status !== 'operational' && provider.status !== 'authenticated') {
       onNotify(
         'error',
-        `Cannot send: ${provider.name} is ${STATUS_LABELS[provider.status]}. Configure ${provider.requires.join(', ')}.`
+        `Cannot send: ${provider.name} is ${STATUS_LABELS[provider.status]}. Configure ${provider.requires.join(', ')}.`,
       );
       return;
     }
@@ -202,29 +195,14 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({
         prev.map((c) =>
           c.id === selectedConversation!.id
             ? { ...c, unreadCount: 0, status: 'open' as const, lastMessageAt: message.timestamp }
-            : c
-        )
+            : c,
+        ),
       );
       onNotify('success', 'Message sent.');
     } catch (err: any) {
       onNotify('error', err?.message || 'Failed to send message.');
     } finally {
       setSending((prev) => ({ ...prev, [selectedConversation.id]: false }));
-    }
-  };
-
-  const handleTestProvider = async (provider: CommunicationProvider) => {
-    try {
-      const result = await api.testCommunicationProvider(provider.id);
-      setProviders((prev) =>
-        prev.map((p) => (p.id === provider.id ? result.provider : p))
-      );
-      onNotify(
-        'success',
-        `${provider.name} status: ${STATUS_LABELS[result.provider.status]}.`
-      );
-    } catch (err: any) {
-      onNotify('error', err?.message || `Unable to test ${provider.name}.`);
     }
   };
 
@@ -239,7 +217,9 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({
     );
   }
 
-  const operationalProviders = providers.filter((p) => p.status === 'operational' || p.status === 'authenticated');
+  const operationalProviders = providers.filter(
+    (p) => p.status === 'operational' || p.status === 'authenticated',
+  );
   const totalUnread = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
 
   return (
@@ -257,9 +237,13 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className={`px-2 py-1 rounded text-[10px] font-bold ${
-            operationalProviders.length > 0 ? 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10' : 'text-rose-300 border-rose-500/30 bg-rose-500/10'
-          } border`}>
+          <span
+            className={`px-2 py-1 rounded text-[10px] font-bold ${
+              operationalProviders.length > 0
+                ? 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10'
+                : 'text-rose-300 border-rose-500/30 bg-rose-500/10'
+            } border`}
+          >
             {operationalProviders.length} channel(s) operational
           </span>
           {totalUnread > 0 && (
@@ -324,7 +308,7 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({
                 {filteredConversations.map((conversation) => {
                   const ChannelIcon = CHANNEL_ICONS[conversation.channel];
                   const provider = providerById.get(
-                    conversation.channel === 'whatsapp' ? 'whatsapp-meta' : 'email-resend'
+                    conversation.channel === 'whatsapp' ? 'whatsapp-meta' : 'email-resend',
                   );
                   const isActive = conversation.id === selectedConversationId;
                   return (
@@ -343,9 +327,7 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium truncate">
-                            {conversation.participantName}
-                          </span>
+                          <span className="text-sm font-medium truncate">{conversation.participantName}</span>
                           {conversation.unreadCount > 0 && (
                             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 px-1.5 text-[10px] font-bold text-white">
                               {conversation.unreadCount}
@@ -354,8 +336,7 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-slate-500">
                           <span className="truncate">
-                            {CHANNEL_LABELS[conversation.channel]} ·
-                            {provider ? provider.provider : '—'}
+                            {CHANNEL_LABELS[conversation.channel]} ·{provider ? provider.provider : '—'}
                           </span>
                           <span className="hidden sm:block">{conversation.status}</span>
                         </div>
@@ -395,8 +376,12 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({
                   </div>
                   <div className="text-xs text-slate-400">
                     {selectedConversation.participantName}
-                    {selectedConversation.participantPhone ? ` · ${selectedConversation.participantPhone}` : ''}
-                    {selectedConversation.participantEmail ? ` · ${selectedConversation.participantEmail}` : ''}
+                    {selectedConversation.participantPhone
+                      ? ` · ${selectedConversation.participantPhone}`
+                      : ''}
+                    {selectedConversation.participantEmail
+                      ? ` · ${selectedConversation.participantEmail}`
+                      : ''}
                   </div>
                 </div>
                 <div className="text-right text-xs text-slate-500">
@@ -418,9 +403,7 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({
                       return (
                         <div
                           key={message.id}
-                          className={`flex ${
-                            isOutbound ? 'justify-end' : 'justify-start'
-                          }`}
+                          className={`flex ${isOutbound ? 'justify-end' : 'justify-start'}`}
                         >
                           <div
                             className={`max-w-[80%] rounded-xl px-3.5 py-2 text-sm leading-relaxed ${
@@ -431,9 +414,7 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({
                           >
                             <div className="flex items-baseline gap-1.5 mb-1">
                               {!isOutbound && (
-                                <span className="text-[10px] font-bold text-sky-400">
-                                  {message.from}
-                                </span>
+                                <span className="text-[10px] font-bold text-sky-400">{message.from}</span>
                               )}
                               <span className="text-[10px] text-slate-500">{message.timestamp}</span>
                               {message.status === 'failed' && (
@@ -496,9 +477,7 @@ interface CommunicationSettingsViewProps {
   onNotify: (kind: 'success' | 'error', text: string) => void;
 }
 
-export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps> = ({
-  onNotify,
-}) => {
+export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps> = ({ onNotify }) => {
   const [providers, setProviders] = useState<CommunicationProvider[]>([]);
   const [loading, setLoading] = useState(true);
   const [testing, setTesting] = useState<Set<string>>(new Set());
@@ -523,13 +502,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
     setTesting((prev) => new Set([...prev, provider.id]));
     try {
       const res = await api.testCommunicationProvider(provider.id);
-      setProviders((current) =>
-        current.map((p) => (p.id === provider.id ? res.provider : p))
-      );
-      onNotify(
-        'success',
-        `${provider.name} is now ${STATUS_LABELS[res.provider.status]}.`
-      );
+      setProviders((current) => current.map((p) => (p.id === provider.id ? res.provider : p)));
+      onNotify('success', `${provider.name} is now ${STATUS_LABELS[res.provider.status]}.`);
     } catch (err: any) {
       onNotify('error', err?.message || `Unable to test ${provider.name}.`);
     } finally {
@@ -550,7 +524,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
   }
 
   const operationalCount = providers.filter(
-    (p) => p.status === 'operational' || p.status === 'authenticated'
+    (p) => p.status === 'operational' || p.status === 'authenticated',
   ).length;
 
   return (
@@ -558,18 +532,20 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
       <div className="border-b border-white/10 p-6">
         <h1 className="text-sm font-bold tracking-tight text-white">Communication Providers</h1>
         <p className="text-xs text-slate-400 mt-1">
-          Configure and verify email, WhatsApp, SMS, and voice channel providers. Operational
-          channels can send and receive messages through the unified inbox.
+          Configure and verify email, WhatsApp, SMS, and voice channel providers. Operational channels can
+          send and receive messages through the unified inbox.
         </p>
       </div>
 
       <div className="p-6">
         <div className="flex items-center gap-3 mb-6">
-          <span className={`px-2.5 py-1 rounded text-[10px] font-bold ${
-            operationalCount > 0
-              ? 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10'
-              : 'text-rose-300 border-rose-500/30 bg-rose-500/10'
-          } border`}>
+          <span
+            className={`px-2.5 py-1 rounded text-[10px] font-bold ${
+              operationalCount > 0
+                ? 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10'
+                : 'text-rose-300 border-rose-500/30 bg-rose-500/10'
+            } border`}
+          >
             {operationalCount}/{providers.length} operational
           </span>
         </div>
@@ -588,9 +564,7 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
                     <ChannelIcon className="h-4 w-4" />
                   </div>
                   <div>
-                    <div className="font-medium text-sm text-white">
-                      {provider.name}
-                    </div>
+                    <div className="font-medium text-sm text-white">{provider.name}</div>
                     <div className="text-xs text-slate-500">{provider.provider}</div>
                   </div>
                 </div>
@@ -663,8 +637,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
             <div className="flex gap-2">
               <span className="text-slate-400">●</span>
               <span>
-                Awaiting configuration — provider credentials are missing or not yet verified. Add
-                the required secrets in Settings &gt; Secrets.
+                Awaiting configuration — provider credentials are missing or not yet verified. Add the
+                required secrets in Settings &gt; Secrets.
               </span>
             </div>
             <div className="flex gap-2">

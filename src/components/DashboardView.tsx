@@ -83,7 +83,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const totalLeads = state.leads.length;
   const verifiedLeads = state.leads.filter((l) => l.enriched || l.whatsappVerified).length;
   const qualifiedLeads = state.leads.filter(
-    (l) => l.stage === 'Qualified' || l.stage === 'Proposal' || l.stage === 'Won'
+    (l) => l.stage === 'Qualified' || l.stage === 'Proposal' || l.stage === 'Won',
   ).length;
 
   const runningCampaignsCount = state.campaigns.filter((c) => c.status === 'Running').length;
@@ -96,7 +96,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const isUp = market.change24h >= 0;
 
   const revenueSpark = state.revenueSeries.daily.map((d) => d.revenue);
-  const leadSpark = state.leads.slice(0, 14).map((l) => l.score).reverse();
+  const leadSpark = state.leads
+    .slice(0, 14)
+    .map((l) => l.score)
+    .reverse();
 
   const avgLeadScore =
     state.leads.length > 0
@@ -108,8 +111,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const campaignRoiPct = aiReport
     ? Math.round(aiReport.campaignRoiPct)
     : state.campaigns.length > 0
-    ? Math.round(state.campaigns.reduce((s, c) => s + c.roiPct, 0) / state.campaigns.length)
-    : 0;
+      ? Math.round(state.campaigns.reduce((s, c) => s + c.roiPct, 0) / state.campaigns.length)
+      : 0;
   const growthTrendPct = aiReport ? Math.round(aiReport.projectedGrowthPct) : 0;
 
   const cfConnected = Boolean(cfEcosystem?.configured);
@@ -117,16 +120,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // Cursor glow on cards: sets --x/--y for the aurora radial highlight.
   // Re-attaches on every render so cards added after initial load are covered.
-  const onCardPointerMove = useCallback(
-    (event: Event) => {
-      const card = event.currentTarget as HTMLElement;
-      const rect = card.getBoundingClientRect();
-      const pointer = event as PointerEvent;
-      card.style.setProperty('--x', `${pointer.clientX - rect.left}px`);
-      card.style.setProperty('--y', `${pointer.clientY - rect.top}px`);
-    },
-    [],
-  );
+  const onCardPointerMove = useCallback((event: Event) => {
+    const card = event.currentTarget as HTMLElement;
+    const rect = card.getBoundingClientRect();
+    const pointer = event as PointerEvent;
+    card.style.setProperty('--x', `${pointer.clientX - rect.left}px`);
+    card.style.setProperty('--y', `${pointer.clientY - rect.top}px`);
+  }, []);
 
   useEffect(() => {
     document.querySelectorAll('.card:not([data-glow])').forEach((card) => {
@@ -344,9 +344,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {market.iconChar}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[11px] font-medium text-slate-400">
-                    {market.symbol} / USD
-                  </div>
+                  <div className="text-[11px] font-medium text-slate-400">{market.symbol} / USD</div>
                   <div className="flex items-baseline gap-2">
                     <span className="font-mono-num text-[22px] font-extrabold text-white">
                       {formatCurrencyPrice(market.price)}
@@ -380,9 +378,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
                 <div className="text-slate-400">
                   Feed{' '}
-                  <span className="font-mono-num ml-1 font-semibold text-sky-300">
-                    {market.volumeLabel}
-                  </span>
+                  <span className="font-mono-num ml-1 font-semibold text-sky-300">{market.volumeLabel}</span>
                 </div>
               </div>
             </div>
@@ -438,9 +434,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/20 text-sky-300">
                   <Cloud className="h-4 w-4" />
                 </div>
-                <h2 className="font-heading text-[15px] font-bold text-white">
-                  Cloudflare &amp; Operations
-                </h2>
+                <h2 className="font-heading text-[15px] font-bold text-white">Cloudflare &amp; Operations</h2>
                 <span
                   className={`flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-semibold ring-1 ${
                     cfConnected
@@ -449,9 +443,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   }`}
                 >
                   <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      cfConnected ? 'bg-emerald-400' : 'bg-amber-400'
-                    }`}
+                    className={`h-1.5 w-1.5 rounded-full ${cfConnected ? 'bg-emerald-400' : 'bg-amber-400'}`}
                   />
                   {cfConnected ? 'Synced' : 'Unconfigured'}
                 </span>
@@ -522,11 +514,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             <div className="mt-1">
-              <WorldActivityMap
-                devices={state.devices}
-                compact
-                onSelectDevice={() => onNavigate('bi')}
-              />
+              <WorldActivityMap devices={state.devices} compact onSelectDevice={() => onNavigate('bi')} />
             </div>
           </div>
         </section>
@@ -662,25 +650,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div className="font-mono-num text-sm font-bold text-white">
                     {state.waCounters.sent.toLocaleString()}
                   </div>
-                  <div className="text-[10px] text-slate-400 leading-tight mt-0.5">
-                    Outreach Sent
-                  </div>
+                  <div className="text-[10px] text-slate-400 leading-tight mt-0.5">Outreach Sent</div>
                 </div>
                 <div className="pb-subtile rounded-xl p-2 text-center">
                   <div className="font-mono-num text-sm font-bold text-white">
                     {state.waCounters.delivered.toLocaleString()}
                   </div>
-                  <div className="text-[10px] text-slate-400 leading-tight mt-0.5">
-                    D1 Messages
-                  </div>
+                  <div className="text-[10px] text-slate-400 leading-tight mt-0.5">D1 Messages</div>
                 </div>
                 <div className="pb-subtile rounded-xl p-2 text-center">
                   <div className="font-mono-num text-sm font-bold text-white">
                     {state.waCounters.replies.toLocaleString()}
                   </div>
-                  <div className="text-[10px] text-slate-400 leading-tight mt-0.5">
-                    D1 Threads
-                  </div>
+                  <div className="text-[10px] text-slate-400 leading-tight mt-0.5">D1 Threads</div>
                 </div>
               </div>
 
@@ -755,9 +737,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/20 text-sky-300">
                   <Wallet className="h-4 w-4" />
                 </div>
-                <h2 className="font-heading text-[15px] font-bold text-white">
-                  Wallet &amp; Payments
-                </h2>
+                <h2 className="font-heading text-[15px] font-bold text-white">Wallet &amp; Payments</h2>
               </div>
               <button
                 type="button"
@@ -918,15 +898,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
                 <div className="flex items-center gap-2 text-xs">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                  <span className="text-slate-300">
-                    {aiReport ? 'Growth Proj:' : 'Campaign ROI:'}
-                  </span>
+                  <span className="text-slate-300">{aiReport ? 'Growth Proj:' : 'Campaign ROI:'}</span>
                   <span className="font-mono-num font-bold text-emerald-400">
-                    {aiReport
-                      ? `+${growthTrendPct}%`
-                      : campaignRoiPct > 0
-                      ? `${campaignRoiPct}%`
-                      : 'Run AI'}
+                    {aiReport ? `+${growthTrendPct}%` : campaignRoiPct > 0 ? `${campaignRoiPct}%` : 'Run AI'}
                   </span>
                 </div>
               </div>
@@ -944,9 +918,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-xs font-semibold text-white truncate">
-                {aiReport
-                  ? aiReport.summary
-                  : 'Run Gemini analysis across live Cloudflare CRM & Wallet data'}
+                {aiReport ? aiReport.summary : 'Run Gemini analysis across live Cloudflare CRM & Wallet data'}
               </div>
               <div className="text-[10.5px] text-sky-300">
                 {aiLoading ? 'Synthesizing live telemetry...' : 'Click to run live AI executive analysis →'}

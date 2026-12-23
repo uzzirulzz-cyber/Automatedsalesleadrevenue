@@ -1,17 +1,30 @@
 import { neon } from '@neondatabase/serverless';
 import type { EcosystemState } from '../src/types.ts';
 
-const DATABASE_URL = process.env.DATABASE_URL;
-
+// Env is read lazily (not at module load) so that a stray DATABASE_URL in the
+// host environment cannot poison the process before dotenv runs, and so tests
+// can control the value per-run.
 let sql: ReturnType<typeof neon> | null = null;
+let sqlUrl: string | null = null;
+
+function databaseUrl(): string | null {
+  const url = process.env.DATABASE_URL;
+  if (!url || !url.startsWith('postgres')) return null;
+  return url;
+}
+
 function getSql() {
-  if (!DATABASE_URL) return null;
-  if (!sql) sql = neon(DATABASE_URL);
+  const url = databaseUrl();
+  if (!url) return null;
+  if (!sql || sqlUrl !== url) {
+    sql = neon(url);
+    sqlUrl = url;
+  }
   return sql;
 }
 
 export function isNeonConfigured(): boolean {
-  return Boolean(DATABASE_URL);
+  return Boolean(databaseUrl());
 }
 
 export async function initNeonDb(): Promise<void> {
@@ -30,7 +43,9 @@ export async function loadNeonState(): Promise<EcosystemState | null> {
   const s = getSql();
   if (!s) return null;
   await initNeonDb();
-  const rows = (await s`SELECT state FROM ecosystem_state WHERE id = 'workspace' LIMIT 1`) as Array<{ state: EcosystemState }>;
+  const rows = (await s`SELECT state FROM ecosystem_state WHERE id = 'workspace' LIMIT 1`) as Array<{
+    state: EcosystemState;
+  }>;
   if (!rows || rows.length === 0) return null;
   return rows[0].state;
 }

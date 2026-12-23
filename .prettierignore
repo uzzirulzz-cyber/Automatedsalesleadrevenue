@@ -1,0 +1,9 @@
+dist
+coverage
+node_modules
+worker-dist
+.wrangler
+package-lock.json
+bun.lock
+public
+*.cjs

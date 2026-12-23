@@ -11,7 +11,6 @@ import {
   Monitor,
   RefreshCw,
   Server,
-  ShieldCheck,
 } from 'lucide-react';
 import { formatCurrencyPrice, formatMoney } from '../../data/markets';
 import type {
@@ -33,7 +32,12 @@ interface TradeExchangeViewProps {
   markets: Record<TradeAssetSymbol, MarketAsset>;
   selectedSymbol: TradeAssetSymbol;
   onSelectSymbol: (sym: TradeAssetSymbol) => void;
-  onSubmitTrade: (side: 'buy' | 'sell', symbol: TradeAssetSymbol, qty: number, unitPrice: number) => Promise<void>;
+  onSubmitTrade: (
+    side: 'buy' | 'sell',
+    symbol: TradeAssetSymbol,
+    qty: number,
+    unitPrice: number,
+  ) => Promise<void>;
 }
 
 export const TradeExchangeView: React.FC<TradeExchangeViewProps> = ({
@@ -125,16 +129,16 @@ export const TradeExchangeView: React.FC<TradeExchangeViewProps> = ({
               </div>
               <div
                 className={`font-mono-num mt-0.5 flex items-center gap-1 text-xs font-semibold ${
-                  m.history.length < 2
-                    ? 'text-slate-400'
-                    : up
-                    ? 'text-emerald-400'
-                    : 'text-rose-400'
+                  m.history.length < 2 ? 'text-slate-400' : up ? 'text-emerald-400' : 'text-rose-400'
                 }`}
               >
                 {m.history.length >= 2 ? (
                   <>
-                    {up ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
+                    {up ? (
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    ) : (
+                      <ArrowDownRight className="h-3.5 w-3.5" />
+                    )}
                     {up ? '+' : ''}
                     {m.change24h.toFixed(2)}%
                   </>
@@ -168,7 +172,10 @@ export const TradeExchangeView: React.FC<TradeExchangeViewProps> = ({
                   </span>
                 </div>
                 <div className="font-mono-num text-xs text-slate-400">
-                  Your Position: <span className="text-sky-300 font-semibold">{currentHolding.toFixed(4)} {market.symbol}</span>{' '}
+                  Your Position:{' '}
+                  <span className="text-sky-300 font-semibold">
+                    {currentHolding.toFixed(4)} {market.symbol}
+                  </span>{' '}
                   (${formatMoney(currentHolding * market.price)})
                 </div>
               </div>
@@ -177,7 +184,9 @@ export const TradeExchangeView: React.FC<TradeExchangeViewProps> = ({
             <div className="flex gap-5 text-xs">
               <div>
                 <div className="text-slate-400">Session High</div>
-                <div className="font-mono-num font-bold text-white">{formatCurrencyPrice(market.high24h)}</div>
+                <div className="font-mono-num font-bold text-white">
+                  {formatCurrencyPrice(market.high24h)}
+                </div>
               </div>
               <div>
                 <div className="text-slate-400">Session Low</div>
@@ -208,7 +217,10 @@ export const TradeExchangeView: React.FC<TradeExchangeViewProps> = ({
         </div>
 
         {/* Order Execution Ticket */}
-        <form onSubmit={handleExecute} className="pb-card rounded-2xl p-5 xl:col-span-4 flex flex-col justify-between">
+        <form
+          onSubmit={handleExecute}
+          className="pb-card rounded-2xl p-5 xl:col-span-4 flex flex-col justify-between"
+        >
           <div>
             <h2 className="font-heading text-base font-bold text-white">Order Execution</h2>
             <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-[#060f24] p-1 border border-sky-400/15">
@@ -216,9 +228,7 @@ export const TradeExchangeView: React.FC<TradeExchangeViewProps> = ({
                 type="button"
                 onClick={() => setSide('buy')}
                 className={`rounded-lg py-2 text-xs font-bold transition cursor-pointer ${
-                  side === 'buy'
-                    ? 'bg-emerald-500 text-[#031a0d] shadow'
-                    : 'text-slate-300 hover:text-white'
+                  side === 'buy' ? 'bg-emerald-500 text-[#031a0d] shadow' : 'text-slate-300 hover:text-white'
                 }`}
               >
                 Buy {selectedSymbol}
@@ -227,9 +237,7 @@ export const TradeExchangeView: React.FC<TradeExchangeViewProps> = ({
                 type="button"
                 onClick={() => setSide('sell')}
                 className={`rounded-lg py-2 text-xs font-bold transition cursor-pointer ${
-                  side === 'sell'
-                    ? 'bg-rose-500 text-white shadow'
-                    : 'text-slate-300 hover:text-white'
+                  side === 'sell' ? 'bg-rose-500 text-white shadow' : 'text-slate-300 hover:text-white'
                 }`}
               >
                 Sell {selectedSymbol}
@@ -326,7 +334,9 @@ export const TradeExchangeView: React.FC<TradeExchangeViewProps> = ({
                     <tr key={sym} className="hover:bg-white/5">
                       <td className="py-2.5 font-semibold text-white">{sym}</td>
                       <td className="font-mono-num py-2.5 text-right text-slate-200">{qty.toFixed(4)}</td>
-                      <td className="font-mono-num py-2.5 text-right text-slate-300">{formatCurrencyPrice(price)}</td>
+                      <td className="font-mono-num py-2.5 text-right text-slate-300">
+                        {formatCurrencyPrice(price)}
+                      </td>
                       <td className="font-mono-num py-2.5 text-right font-semibold text-emerald-300">
                         ${formatMoney(qty * price)}
                       </td>
@@ -542,7 +552,11 @@ export const BusinessIntelligenceView: React.FC<BusinessIntelligenceViewProps> =
                   <span>Cloudflare Source</span>
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  Live record synced directly from Cloudflare API v4 ({cfEcosystem?.verifiedAt ? new Date(cfEcosystem.verifiedAt).toLocaleTimeString() : 'Verified'}).
+                  Live record synced directly from Cloudflare API v4 (
+                  {cfEcosystem?.verifiedAt
+                    ? new Date(cfEcosystem.verifiedAt).toLocaleTimeString()
+                    : 'Verified'}
+                  ).
                 </p>
               </div>
             </>
@@ -551,7 +565,8 @@ export const BusinessIntelligenceView: React.FC<BusinessIntelligenceViewProps> =
               <Monitor className="h-8 w-8 text-slate-500 mb-2" />
               <p className="font-semibold text-slate-200">No Edge Nodes Loaded</p>
               <p className="mt-1">
-                Configure CLOUDFLARE_API_TOKEN &amp; CLOUDFLARE_ACCOUNT_ID in Settings &gt; Secrets to populate Zones, D1 DBs, and Workers.
+                Configure CLOUDFLARE_API_TOKEN &amp; CLOUDFLARE_ACCOUNT_ID in Settings &gt; Secrets to
+                populate Zones, D1 DBs, and Workers.
               </p>
             </div>
           )}
@@ -570,7 +585,10 @@ export const BusinessIntelligenceView: React.FC<BusinessIntelligenceViewProps> =
             </div>
             <div className="space-y-2 text-xs max-h-64 overflow-y-auto">
               {zones.map((z) => (
-                <div key={z.id} className="flex items-center justify-between rounded-xl border border-sky-400/10 bg-[#08132c] px-3 py-2">
+                <div
+                  key={z.id}
+                  className="flex items-center justify-between rounded-xl border border-sky-400/10 bg-[#08132c] px-3 py-2"
+                >
                   <div>
                     <div className="font-bold text-white">{z.name}</div>
                     <div className="font-mono-num text-[10.5px] text-slate-400">{z.planName}</div>
@@ -581,7 +599,10 @@ export const BusinessIntelligenceView: React.FC<BusinessIntelligenceViewProps> =
                 </div>
               ))}
               {d1Dbs.map((db) => (
-                <div key={db.uuid} className="flex items-center justify-between rounded-xl border border-sky-400/10 bg-[#08132c] px-3 py-2">
+                <div
+                  key={db.uuid}
+                  className="flex items-center justify-between rounded-xl border border-sky-400/10 bg-[#08132c] px-3 py-2"
+                >
                   <div>
                     <div className="font-bold text-sky-300">{db.name}</div>
                     <div className="font-mono-num text-[10.5px] text-slate-400">{db.uuid}</div>
@@ -603,7 +624,10 @@ export const BusinessIntelligenceView: React.FC<BusinessIntelligenceViewProps> =
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs max-h-64 overflow-y-auto">
               {workers.map((w) => (
-                <div key={w.id} className="flex items-center justify-between rounded-xl border border-sky-400/10 bg-[#08132c] px-3 py-2">
+                <div
+                  key={w.id}
+                  className="flex items-center justify-between rounded-xl border border-sky-400/10 bg-[#08132c] px-3 py-2"
+                >
                   <span className="flex items-center gap-1.5 font-semibold text-white truncate">
                     <Cpu className="h-3.5 w-3.5 text-sky-400 shrink-0" />
                     <span className="truncate">{w.id}</span>

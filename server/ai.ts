@@ -29,7 +29,7 @@ interface NvidiaCallOptions {
 
 export async function callNvidia(
   messages: NvidiaMessage[],
-  options: NvidiaCallOptions = {}
+  options: NvidiaCallOptions = {},
 ): Promise<{ text?: string; error?: string; statusCode?: number }> {
   if (!NVIDIA_API_KEY) {
     return { error: 'NVIDIA_API_KEY is not configured in Settings > Secrets.', statusCode: 503 };
@@ -146,11 +146,14 @@ export async function generateExecutiveInsights(state: EcosystemState): Promise<
       },
       { role: 'user', content: telemetry },
     ],
-    { jsonMode: true, maxTokens: 8192, reasoningBudget: 4096 }
+    { jsonMode: true, maxTokens: 8192, reasoningBudget: 4096 },
   );
 
   if (result.error || !result.text) {
-    return { error: result.error || 'NVIDIA returned an empty response.', statusCode: result.statusCode || 502 };
+    return {
+      error: result.error || 'NVIDIA returned an empty response.',
+      statusCode: result.statusCode || 502,
+    };
   }
 
   const parsed = extractJsonObject(result.text);
@@ -207,7 +210,7 @@ WhatsApp Verified: ${lead.whatsappVerified}
 Notes: ${lead.notes}`,
       },
     ],
-    { jsonMode: true, maxTokens: 4096, reasoningBudget: 2048 }
+    { jsonMode: true, maxTokens: 4096, reasoningBudget: 2048 },
   );
 
   if (result.error || !result.text) {
@@ -229,7 +232,7 @@ Notes: ${lead.notes}`,
 export async function draftWhatsAppReply(
   contactName: string,
   company: string,
-  recentMessages: Array<{ direction: string; text: string }>
+  recentMessages: Array<{ direction: string; text: string }>,
 ): Promise<{ reply?: string; error?: string; statusCode?: number }> {
   const transcript = recentMessages
     .slice(-6)
@@ -248,7 +251,7 @@ export async function draftWhatsAppReply(
         content: `Draft a crisp, professional WhatsApp Business reply to ${contactName} (${company}) based on this conversation:\n${transcript}`,
       },
     ],
-    { maxTokens: 2048, reasoningBudget: 1024 }
+    { maxTokens: 2048, reasoningBudget: 1024 },
   );
 
   if (result.error || !result.text) {

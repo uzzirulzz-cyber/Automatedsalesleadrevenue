@@ -75,7 +75,7 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
   const totalLeads = state.leads.length;
   const verifiedLeads = state.leads.filter((l) => l.enriched || l.whatsappVerified).length;
   const qualifiedLeads = state.leads.filter(
-    (l) => l.stage === 'Qualified' || l.stage === 'Proposal' || l.stage === 'Won'
+    (l) => l.stage === 'Qualified' || l.stage === 'Proposal' || l.stage === 'Won',
   ).length;
   const quotes = cfEcosystem?.crm.quotes || [];
   const outreach = cfEcosystem?.crm.outreach || [];
@@ -120,7 +120,7 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
         l.source || 'Local',
       ]
         .map((v) => `"${String(v).replace(/"/g, '""')}"`)
-        .join(',')
+        .join(','),
     );
     const csv = [headers.join(','), ...rows].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -140,7 +140,8 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
             LeadPulse21 — Verified Cloudflare CRM Intelligence
           </h1>
           <p className="text-xs text-slate-400">
-            Live B2B leads, issued quotes, and outreach pulled from Cloudflare D1 (playbeat-sales-agent &amp; playbeat-crm)
+            Live B2B leads, issued quotes, and outreach pulled from Cloudflare D1 (playbeat-sales-agent &amp;
+            playbeat-crm)
           </p>
         </div>
 
@@ -160,7 +161,11 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
             disabled={enriching}
             className="flex items-center gap-1.5 rounded-xl border border-sky-400/30 bg-sky-500/15 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-sky-500/25 transition cursor-pointer whitespace-nowrap"
           >
-            {enriching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />}
+            {enriching ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+            )}
             <span>Run Waterfall Enrichment</span>
           </button>
           <button
@@ -300,7 +305,11 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
                           : 'bg-amber-500/15 text-amber-300'
                       }`}
                     >
-                      {lead.source ? lead.source.replace('Cloudflare D1 · ', 'CF D1: ') : lead.enriched ? 'Enriched' : 'Pending'}
+                      {lead.source
+                        ? lead.source.replace('Cloudflare D1 · ', 'CF D1: ')
+                        : lead.enriched
+                          ? 'Enriched'
+                          : 'Pending'}
                     </span>
                   </td>
                   <td className="py-3 pr-3">
@@ -310,8 +319,8 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
                           lead.score >= 80
                             ? 'text-emerald-400'
                             : lead.score >= 65
-                            ? 'text-sky-300'
-                            : 'text-amber-300'
+                              ? 'text-sky-300'
+                              : 'text-amber-300'
                         }`}
                       >
                         {lead.score}
@@ -343,7 +352,7 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
                           <option key={s} value={s}>
                             {s}
                           </option>
-                        )
+                        ),
                       )}
                     </select>
                   </td>
@@ -524,7 +533,8 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({
         <div>
           <h1 className="font-heading text-xl font-bold text-white">WhatsApp Communication Hub</h1>
           <p className="text-xs text-slate-400">
-            Live Cloudflare D1 (playbeat-crm) &amp; KV (playbeat-digital-kv) WhatsApp Business &amp; Meta Gateway Status
+            Live Cloudflare D1 (playbeat-crm) &amp; KV (playbeat-digital-kv) WhatsApp Business &amp; Meta
+            Gateway Status
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -538,8 +548,7 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({
             <span>Sync Gateway</span>
           </button>
           <div className="pb-subtile rounded-xl px-3 py-1.5 font-mono-num">
-            D1 Conversations:{' '}
-            <span className="font-bold text-white">{wa?.d1ConversationsCount ?? 0}</span>
+            D1 Conversations: <span className="font-bold text-white">{wa?.d1ConversationsCount ?? 0}</span>
           </div>
           <div className="pb-subtile rounded-xl px-3 py-1.5 font-mono-num">
             D1 Messages: <span className="font-bold text-emerald-400">{wa?.d1MessagesCount ?? 0}</span>
@@ -561,9 +570,7 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({
           </div>
           <span
             className={`rounded-md px-2 py-0.5 text-[10.5px] font-semibold ${
-              wa?.configured
-                ? 'bg-emerald-500/20 text-emerald-300'
-                : 'bg-amber-500/20 text-amber-200'
+              wa?.configured ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-200'
             }`}
           >
             {wa?.configured ? 'Cloud API Configured' : 'WABA / Phone ID Not Configured in KV'}
@@ -586,9 +593,7 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({
           <div className="pb-subtile rounded-xl p-3">
             <div className="text-slate-400">Meta Business Channel</div>
             <div className="mt-1 font-bold text-emerald-300">
-              {wa?.metaAppConnected
-                ? `Connected (${wa.metaAppEmail || wa.metaDatasetId})`
-                : 'Not Connected'}
+              {wa?.metaAppConnected ? `Connected (${wa.metaAppEmail || wa.metaDatasetId})` : 'Not Connected'}
             </div>
           </div>
           <div className="pb-subtile rounded-xl p-3">
@@ -789,7 +794,8 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({
             <div className="text-sm font-bold text-white">No Dummy Threads Loaded</div>
             <p className="mt-1 max-w-md text-xs text-slate-400">
               All fabricated chat histories have been removed. Once WhatsApp Business Cloud API credentials
-              (WABA ID &amp; Phone Number ID) are saved in Cloudflare KV, inbound customer threads will appear here.
+              (WABA ID &amp; Phone Number ID) are saved in Cloudflare KV, inbound customer threads will appear
+              here.
             </p>
           </div>
         )}

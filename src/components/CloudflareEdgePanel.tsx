@@ -220,7 +220,8 @@ export const CloudflareEdgePanel: React.FC<CloudflareEdgePanelProps> = ({
             <code className="font-mono-num text-amber-300">CLOUDFLARE_R2_ACCESS_KEY_ID</code>,{' '}
             <code className="font-mono-num text-amber-300">CLOUDFLARE_R2_SECRET_ACCESS_KEY</code>, and{' '}
             <code className="font-mono-num text-amber-300">CLOUDFLARE_R2_ENDPOINT</code> in{' '}
-            <strong>Settings &gt; Secrets</strong> to activate live Cloudflare DNS provisioning and R2 backups.
+            <strong>Settings &gt; Secrets</strong> to activate live Cloudflare DNS provisioning and R2
+            backups.
           </div>
         )}
 
@@ -242,9 +243,7 @@ export const CloudflareEdgePanel: React.FC<CloudflareEdgePanelProps> = ({
             </div>
             <div className="pb-subtile rounded-xl p-3">
               <div className="text-slate-400">Zone Status</div>
-              <div className="mt-1 font-bold capitalize text-emerald-400">
-                {overview.zone.status}
-              </div>
+              <div className="mt-1 font-bold capitalize text-emerald-400">{overview.zone.status}</div>
               <div className="text-[10.5px] text-slate-400">{overview.zone.planName}</div>
             </div>
             <div className="pb-subtile rounded-xl p-3">
@@ -344,9 +343,7 @@ export const CloudflareEdgePanel: React.FC<CloudflareEdgePanelProps> = ({
                     <td className="py-2">
                       <span
                         className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                          rec.proxied
-                            ? 'bg-amber-500/20 text-amber-300'
-                            : 'bg-slate-700/60 text-slate-300'
+                          rec.proxied ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-700/60 text-slate-300'
                         }`}
                       >
                         {rec.proxied ? 'Proxied' : 'DNS Only'}

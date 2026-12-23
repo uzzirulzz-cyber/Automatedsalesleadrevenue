@@ -53,7 +53,11 @@ async function api(method, path, body) {
   });
   const text = await res.text();
   let json;
-  try { json = JSON.parse(text); } catch { json = { raw: text.slice(0, 300) }; }
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = { raw: text.slice(0, 300) };
+  }
   if (!res.ok) throw new Error(`${method} ${path} → ${res.status}: ${JSON.stringify(json).slice(0, 200)}`);
   return json;
 }
@@ -75,11 +79,18 @@ async function agent01and02() {
   const queue = await api('GET', '/queue');
   log('AGENT-02', `outreach queue: ${queue.length} draft(s)`);
 
-  let approved = 0, sent = 0;
+  let approved = 0,
+    sent = 0;
   for (const item of queue) {
     // Compliance gate: never auto-send without a verified observation and score ≥ 40.
-    if (!item.observation_verified) { log('AGENT-02', `skip ${item.lead_id}: observation not verified (owner gate)`); continue; }
-    if (Number(item.score || 0) < 40) { log('AGENT-02', `skip ${item.lead_id}: score ${item.score} < 40`); continue; }
+    if (!item.observation_verified) {
+      log('AGENT-02', `skip ${item.lead_id}: observation not verified (owner gate)`);
+      continue;
+    }
+    if (Number(item.score || 0) < 40) {
+      log('AGENT-02', `skip ${item.lead_id}: score ${item.score} < 40`);
+      continue;
+    }
 
     if (!DRY && (AUTO_APPROVE || process.argv.includes('--approve-all'))) {
       try {
@@ -88,12 +99,20 @@ async function agent01and02() {
         await api('POST', `/outreach/${item.id}/mark-sent`, {});
         sent += 1;
         log('AGENT-02', `approved + sent ${item.id} → ${item.business} (score ${item.score})`);
-      } catch (e) { log('AGENT-02', `✖ ${item.id}: ${e.message}`); }
+      } catch (e) {
+        log('AGENT-02', `✖ ${item.id}: ${e.message}`);
+      }
     } else {
-      log('AGENT-02', `draft ready for owner approval: ${item.id} → ${item.business} (POST /outreach/${item.id}/approve)`);
+      log(
+        'AGENT-02',
+        `draft ready for owner approval: ${item.id} → ${item.business} (POST /outreach/${item.id}/approve)`,
+      );
     }
   }
-  log('AGENT-02', `owner-gate: drafts awaiting ${queue.length - approved}. Run with --approve-all to auto-approve verified drafts.`);
+  log(
+    'AGENT-02',
+    `owner-gate: drafts awaiting ${queue.length - approved}. Run with --approve-all to auto-approve verified drafts.`,
+  );
   log('AGENT-02', `approved=${approved} sent=${sent}${DRY ? ' (dry-run)' : ''}`);
 }
 
@@ -108,17 +127,31 @@ async function agent03(catalog) {
   for (const lead of interested) {
     const sku = lead.primary_sku;
     const product = bySku[sku];
-    if (!product) { log('AGENT-03', `skip ${lead.id}: unknown sku ${sku}`); continue; }
+    if (!product) {
+      log('AGENT-03', `skip ${lead.id}: unknown sku ${sku}`);
+      continue;
+    }
     const discount = Math.min(DISCOUNT_BY_TIER[product.tier] ?? 0, 10);
     if (!DRY && (AUTO_QUOTE || process.argv.includes('--quote-all'))) {
       try {
         const q = await api('POST', '/quotes', { lead_id: lead.id, sku, discount_pct: discount });
-        if (q.error) { log('AGENT-03', `✖ ${lead.business}: ${q.error}`); continue; }
-        log(`AGENT-03`, `quote ${q.reference} → ${lead.business}  ${q.sku}  $${q.price_usd}${q.breaches?.length ? '  ⚠ ' + q.breaches.join('; ') : ''}`);
+        if (q.error) {
+          log('AGENT-03', `✖ ${lead.business}: ${q.error}`);
+          continue;
+        }
+        log(
+          `AGENT-03`,
+          `quote ${q.reference} → ${lead.business}  ${q.sku}  $${q.price_usd}${q.breaches?.length ? '  ⚠ ' + q.breaches.join('; ') : ''}`,
+        );
         quoted += 1;
-      } catch (e) { log('AGENT-03', `✖ ${lead.business}: ${e.message}`); }
+      } catch (e) {
+        log('AGENT-03', `✖ ${lead.business}: ${e.message}`);
+      }
     } else {
-      log('AGENT-03', `quote ready to issue for ${lead.business} (${sku}, -${discount}%) — set PB_AUTO_QUOTE=1 or pass --quote-all`);
+      log(
+        'AGENT-03',
+        `quote ready to issue for ${lead.business} (${sku}, -${discount}%) — set PB_AUTO_QUOTE=1 or pass --quote-all`,
+      );
     }
   }
   return quoted;
@@ -129,32 +162,54 @@ async function agent04() {
   const payments = await api('GET', '/payments');
   log('AGENT-04', `${(payments || []).length} payment claim(s) on record`);
 
-  let verified = 0, pending = 0;
+  let verified = 0,
+    pending = 0;
   for (const p of payments || []) {
-    if (p.status === 'verified') { verified += 1; continue; }
-    if (['pending', 'claimed'].includes(p.status)) { pending += 1; log('AGENT-04', `⏳ ${p.id} ${p.reference} — ${p.detail || p.status}`); continue; }
+    if (p.status === 'verified') {
+      verified += 1;
+      continue;
+    }
+    if (['pending', 'claimed'].includes(p.status)) {
+      pending += 1;
+      log('AGENT-04', `⏳ ${p.id} ${p.reference} — ${p.detail || p.status}`);
+      continue;
+    }
     if (p.status === 'rejected') log('AGENT-04', `✖ ${p.id} ${p.reference} — ${p.detail || 'rejected'}`);
   }
-  log('AGENT-04', `verified=${verified} pending=${pending} (claims re-verify automatically server-side; txid is the only proof)`);
+  log(
+    'AGENT-04',
+    `verified=${verified} pending=${pending} (claims re-verify automatically server-side; txid is the only proof)`,
+  );
   return { verified, pending };
 }
 
 // ---------- Agent 05: delivery progression ----------
 async function agent05(report) {
-  const sales = (report && report.data && report.data.tasks) ? null : null;
+  const sales = report && report.data && report.data.tasks ? null : null;
   // Delivery states come from the daily report; move verified+confirmed sales forward.
   const rep = await api('GET', '/report?format=json');
   const data = rep || {};
   const delivered = Number(data.delivered ?? data.orders_delivered ?? 0);
-  log('AGENT-05', `report: revenue_today=$${Number(data.revenue_today ?? 0).toFixed(2)}  target=$${DAILY_REVENUE_TARGET}  delivered=${delivered}`);
-  log('AGENT-05', `pipeline: ${JSON.stringify({ leads: data.leads ?? '—', quotes: data.quotes_open ?? '—', sales: data.sales_open ?? '—' }).slice(0, 200)}`);
-  log('AGENT-05', `delivery transitions handled via POST /sales/:id/delivery {status: started|in_progress|delivered}`);
+  log(
+    'AGENT-05',
+    `report: revenue_today=$${Number(data.revenue_today ?? 0).toFixed(2)}  target=$${DAILY_REVENUE_TARGET}  delivered=${delivered}`,
+  );
+  log(
+    'AGENT-05',
+    `pipeline: ${JSON.stringify({ leads: data.leads ?? '—', quotes: data.quotes_open ?? '—', sales: data.sales_open ?? '—' }).slice(0, 200)}`,
+  );
+  log(
+    'AGENT-05',
+    `delivery transitions handled via POST /sales/:id/delivery {status: started|in_progress|delivered}`,
+  );
   return delivered;
 }
 
 // ---------- Full pass ----------
 async function runPass() {
-  console.log(`\n═══ PlayBeat 5-Agent Workflow — ${new Date().toISOString()}${DRY ? ' (DRY RUN)' : ''} ═══\n`);
+  console.log(
+    `\n═══ PlayBeat 5-Agent Workflow — ${new Date().toISOString()}${DRY ? ' (DRY RUN)' : ''} ═══\n`,
+  );
   const catalog = await api('GET', '/catalog');
 
   if (!ONLY_EVENING && !ONLY_PHASE) await agent01and02();
@@ -173,5 +228,8 @@ if (WATCH) {
   setInterval(() => runPass().catch((e) => console.error('pass error:', e.message)), INTERVAL);
   console.log(`watch mode: full pass now, then every 30 min. Ctrl+C to stop.`);
 } else {
-  runPass().catch((err) => { console.error('FATAL:', err.message); process.exit(1); });
+  runPass().catch((err) => {
+    console.error('FATAL:', err.message);
+    process.exit(1);
+  });
 }

@@ -18,12 +18,12 @@ export type NavPage =
 export type AssetSymbol = 'BTC' | 'ETH' | 'SOL' | 'XRP' | 'BNB' | 'USDT';
 export type TradeAssetSymbol = 'BTC' | 'ETH' | 'SOL' | 'XRP' | 'BNB';
 
-export type LeadStage = 
-  | 'New' 
-  | 'Contacted' 
-  | 'Qualified' 
-  | 'Proposal' 
-  | 'Won' 
+export type LeadStage =
+  | 'New'
+  | 'Contacted'
+  | 'Qualified'
+  | 'Proposal'
+  | 'Won'
   | 'Lost'
   | 'Engaged'
   | 'Requirements_Collected'
@@ -154,12 +154,7 @@ export interface SessionRecord {
 export type CommunicationChannel = 'email' | 'whatsapp' | 'sms' | 'voice';
 
 export type CommunicationProviderStatus =
-  | 'connected'
-  | 'authenticated'
-  | 'approved'
-  | 'operational'
-  | 'failed'
-  | 'awaiting_configuration';
+  'connected' | 'authenticated' | 'approved' | 'operational' | 'failed' | 'awaiting_configuration';
 
 export interface CommunicationAttachment {
   id: string;
@@ -836,5 +831,3 @@ export interface MetaWhatsAppSendResult {
   waId?: string;
   error?: MetaGraphDiagnosticError;
 }
-
-

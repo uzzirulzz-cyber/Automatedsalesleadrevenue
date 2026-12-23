@@ -14,11 +14,7 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { api } from '../lib/api';
-import type {
-  MetaCapiDispatchResult,
-  MetaOverview,
-  MetaWhatsAppSendResult,
-} from '../types';
+import type { MetaCapiDispatchResult, MetaOverview, MetaWhatsAppSendResult } from '../types';
 
 interface MetaBusinessPanelProps {
   onNotify?: (kind: 'success' | 'error', text: string) => void;
@@ -27,10 +23,7 @@ interface MetaBusinessPanelProps {
 
 type AssetFilter = 'ALL' | 'CHANNELS' | 'DATA' | 'APPS';
 
-export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({
-  onNotify,
-  onRefreshState,
-}) => {
+export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({ onNotify, onRefreshState }) => {
   const [overview, setOverview] = useState<MetaOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -41,7 +34,7 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({
   const [eventName, setEventName] = useState('Purchase');
   const [eventValue, setEventValue] = useState('49.00');
   const [customerEmail, setCustomerEmail] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerPhone] = useState('');
   const [actionSource, setActionSource] = useState('website');
   const [testEventCode, setTestEventCode] = useState('');
   const [capiSending, setCapiSending] = useState(false);
@@ -92,14 +85,14 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({
       if (res.overview.graphStatus === 'verified') {
         onNotify?.(
           'success',
-          `Verified Meta System User ${res.overview.systemUser.id} via Graph ${res.overview.graphApiVersion}.`
+          `Verified Meta System User ${res.overview.systemUser.id} via Graph ${res.overview.graphApiVersion}.`,
         );
       } else {
         onNotify?.(
           'error',
           res.overview.graphError?.message
             ? `Meta Graph API returned: ${res.overview.graphError.message} (code ${res.overview.graphError.code ?? '—'})`
-            : 'Configure META_ACCESS_TOKEN in Settings > Secrets to verify live Meta assets.'
+            : 'Configure META_ACCESS_TOKEN in Settings > Secrets to verify live Meta assets.',
         );
       }
     } catch (err: any) {
@@ -127,7 +120,10 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({
       setCapiResult(res);
       await onRefreshState?.();
       if (res.ok) {
-        onNotify?.('success', `Conversions API event ${res.eventName} accepted (${res.eventsReceived} received).`);
+        onNotify?.(
+          'success',
+          `Conversions API event ${res.eventName} accepted (${res.eventsReceived} received).`,
+        );
       }
     } catch (err: any) {
       onNotify?.('error', err?.message || 'Conversions API dispatch failed.');
@@ -300,7 +296,8 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({
             {overview?.configuredIds.waPhoneNumberId || 'Not returned / Pending'}
           </div>
           <div className="mt-0.5 text-[10px] text-emerald-300">
-            {overview?.verifiedWabas.reduce((acc, w) => acc + w.phoneNumbers.length, 0) || 0} Graph-verified numbers
+            {overview?.verifiedWabas.reduce((acc, w) => acc + w.phoneNumbers.length, 0) || 0} Graph-verified
+            numbers
           </div>
         </div>
         <div className="pb-subtile rounded-xl p-3">
@@ -309,7 +306,9 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({
             {overview?.configuredIds.datasetId || overview?.configuredIds.pixelId || 'Not returned / Pending'}
           </div>
           <div className="mt-0.5 text-[10px] text-sky-300 truncate">
-            {overview?.verifiedDataset ? `Live: ${overview.verifiedDataset.name}` : 'SHA-256 PII Hashing Ready'}
+            {overview?.verifiedDataset
+              ? `Live: ${overview.verifiedDataset.name}`
+              : 'SHA-256 PII Hashing Ready'}
           </div>
         </div>
         <div className="pb-subtile rounded-xl p-3">
@@ -319,7 +318,8 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({
             {overview?.verifiedApps.length || 0} Apps · {overview?.verifiedCatalogs.length || 0} Catalogs
           </div>
           <div className="mt-0.5 text-[10px] text-slate-400">
-            {overview?.permissions.filter((p) => p.status === 'granted').length || 0} granted Graph permissions
+            {overview?.permissions.filter((p) => p.status === 'granted').length || 0} granted Graph
+            permissions
           </div>
         </div>
       </div>
@@ -544,7 +544,11 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({
               disabled={capiSending || !datasetId.trim() || !overview?.tokenConfigured}
               className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-500 to-sky-500 px-3 py-1.5 text-[11px] font-bold text-white hover:brightness-110 disabled:opacity-45 cursor-pointer shrink-0"
             >
-              {capiSending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Activity className="h-3.5 w-3.5" />}
+              {capiSending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Activity className="h-3.5 w-3.5" />
+              )}
               <span>Dispatch CAPI Event</span>
             </button>
           </div>
@@ -615,8 +619,9 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({
 
           {selectedSender && selectedSender.codeVerificationStatus !== 'VERIFIED' && (
             <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-2.5 py-2 text-[11px] text-amber-100">
-              Meta reports <strong>{selectedSender.codeVerificationStatus || 'registration pending'}</strong> for {selectedSender.displayPhoneNumber}.
-              Complete phone verification and Cloud API registration in{' '}
+              Meta reports <strong>{selectedSender.codeVerificationStatus || 'registration pending'}</strong>{' '}
+              for {selectedSender.displayPhoneNumber}. Complete phone verification and Cloud API registration
+              in{' '}
               <a
                 href={`https://business.facebook.com/wa/manage/phone-numbers/?waba_id=${selectedSender.wabaId}`}
                 target="_blank"
@@ -662,7 +667,11 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({
               }
               className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-green-500 px-3 py-1.5 text-[11px] font-bold text-[#031a0d] hover:brightness-110 disabled:opacity-45 cursor-pointer shrink-0"
             >
-              {waSending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+              {waSending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
               <span>Send via Cloud API</span>
             </button>
           </div>
@@ -680,7 +689,8 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({
                 : `Meta Blocked (${waResult.error?.code ?? '—'}/${waResult.error?.subcode ?? '—'}): ${waResult.error?.message}`}
               {!waResult.ok && waResult.error?.code === 133010 && (
                 <div className="mt-1 font-sans">
-                  Verify this sender and complete Cloud API registration in Meta WhatsApp Manager before retrying.
+                  Verify this sender and complete Cloud API registration in Meta WhatsApp Manager before
+                  retrying.
                 </div>
               )}
             </div>

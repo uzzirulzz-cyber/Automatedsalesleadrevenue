@@ -36,7 +36,7 @@ export async function enqueueTask(
     priority?: number;
     maxRetries?: number;
     dependsOn?: string[];
-  } = {}
+  } = {},
 ): Promise<string> {
   const task: AgentTask = {
     id: generateId('task'),
@@ -77,7 +77,7 @@ export async function dequeueTask(agentId: AgentId): Promise<AgentTask | null> {
       if (await areDependenciesResolved(task.dependsOn ?? [])) {
         await coll.updateOne(
           { id: task.id },
-          { $set: { status: 'running', startedAt: new Date().toISOString() } }
+          { $set: { status: 'running', startedAt: new Date().toISOString() } },
         );
         await recordTaskEvent(task.id, agentId, 'started', {});
         return task;
@@ -86,7 +86,10 @@ export async function dequeueTask(agentId: AgentId): Promise<AgentTask | null> {
     return null;
   } else {
     // In-memory fallback
-    const idx = MEMORY_QUEUE.findIndex(t => t.agentId === agentId && t.status === 'pending' && areDependenciesResolvedSync(t.dependsOn ?? []));
+    const idx = MEMORY_QUEUE.findIndex(
+      (t) =>
+        t.agentId === agentId && t.status === 'pending' && areDependenciesResolvedSync(t.dependsOn ?? []),
+    );
     if (idx === -1) return null;
     const task = MEMORY_QUEUE[idx];
     task.status = 'running';
@@ -101,12 +104,12 @@ async function areDependenciesResolved(dependsOn: string[]): Promise<boolean> {
   const coll = await getTasksCollection();
   if (!coll) return areDependenciesResolvedSync(dependsOn);
   const tasks = await coll.find({ id: { $in: dependsOn } }).toArray();
-  return tasks.every(t => t.status === 'completed');
+  return tasks.every((t) => t.status === 'completed');
 }
 
 function areDependenciesResolvedSync(dependsOn: string[]): boolean {
   if (!dependsOn || dependsOn.length === 0) return true;
-  return dependsOn.every(id => MEMORY_QUEUE.some(t => t.id === id && t.status === 'completed'));
+  return dependsOn.every((id) => MEMORY_QUEUE.some((t) => t.id === id && t.status === 'completed'));
 }
 
 export async function completeTask(taskId: string, agentId: AgentId, result?: unknown): Promise<void> {
@@ -114,10 +117,10 @@ export async function completeTask(taskId: string, agentId: AgentId, result?: un
   if (coll) {
     await coll.updateOne(
       { id: taskId },
-      { $set: { status: 'completed', completedAt: new Date().toISOString(), result } }
+      { $set: { status: 'completed', completedAt: new Date().toISOString(), result } },
     );
   } else {
-    const task = MEMORY_QUEUE.find(t => t.id === taskId);
+    const task = MEMORY_QUEUE.find((t) => t.id === taskId);
     if (task) {
       task.status = 'completed';
       task.completedAt = new Date().toISOString();
@@ -136,18 +139,15 @@ export async function failTask(taskId: string, agentId: AgentId, error: string):
     if (retryCount >= (task.maxRetries ?? 3)) {
       await coll.updateOne(
         { id: taskId },
-        { $set: { status: 'failed', completedAt: new Date().toISOString(), error, retryCount } }
+        { $set: { status: 'failed', completedAt: new Date().toISOString(), error, retryCount } },
       );
       await recordTaskEvent(taskId, agentId, 'failed', { error, retryCount });
     } else {
-      await coll.updateOne(
-        { id: taskId },
-        { $set: { status: 'pending', retryCount, error } }
-      );
+      await coll.updateOne({ id: taskId }, { $set: { status: 'pending', retryCount, error } });
       await recordTaskEvent(taskId, agentId, 'retry', { error, retryCount });
     }
   } else {
-    const task = MEMORY_QUEUE.find(t => t.id === taskId);
+    const task = MEMORY_QUEUE.find((t) => t.id === taskId);
     if (!task) return;
     const retryCount = (task.retryCount ?? 0) + 1;
     if (retryCount >= (task.maxRetries ?? 3)) {
@@ -170,10 +170,10 @@ export async function cancelTask(taskId: string, agentId: AgentId): Promise<void
   if (coll) {
     await coll.updateOne(
       { id: taskId },
-      { $set: { status: 'cancelled', completedAt: new Date().toISOString() } }
+      { $set: { status: 'cancelled', completedAt: new Date().toISOString() } },
     );
   } else {
-    const task = MEMORY_QUEUE.find(t => t.id === taskId);
+    const task = MEMORY_QUEUE.find((t) => t.id === taskId);
     if (task) {
       task.status = 'cancelled';
       task.completedAt = new Date().toISOString();
@@ -187,18 +187,22 @@ export async function getTask(taskId: string): Promise<AgentTask | null> {
   if (coll) {
     return coll.findOne({ id: taskId });
   }
-  return MEMORY_QUEUE.find(t => t.id === taskId) ?? null;
+  return MEMORY_QUEUE.find((t) => t.id === taskId) ?? null;
 }
 
-export async function getAgentTasks(agentId: AgentId, status?: AgentTask['status'], limit = 100): Promise<AgentTask[]> {
+export async function getAgentTasks(
+  agentId: AgentId,
+  status?: AgentTask['status'],
+  limit = 100,
+): Promise<AgentTask[]> {
   const coll = await getTasksCollection();
   if (coll) {
     const query: Record<string, unknown> = { agentId };
     if (status) query.status = status;
     return coll.find(query).sort({ createdAt: -1 }).limit(limit).toArray();
   }
-  let tasks = MEMORY_QUEUE.filter(t => t.agentId === agentId);
-  if (status) tasks = tasks.filter(t => t.status === status);
+  let tasks = MEMORY_QUEUE.filter((t) => t.agentId === agentId);
+  if (status) tasks = tasks.filter((t) => t.status === status);
   return tasks.slice(-limit).reverse();
 }
 
@@ -206,7 +210,7 @@ async function recordTaskEvent(
   taskId: string,
   agentId: AgentId,
   type: AgentTaskEvent['type'],
-  details?: Record<string, unknown>
+  details?: Record<string, unknown>,
 ): Promise<void> {
   const event: AgentTaskEvent = {
     id: generateId('evt'),
@@ -233,7 +237,9 @@ export async function getTaskEvents(taskId: string, limit = 50): Promise<AgentTa
   if (coll) {
     return coll.find({ taskId }).sort({ timestamp: -1 }).limit(limit).toArray();
   }
-  return MEMORY_EVENTS.filter(e => e.taskId === taskId).slice(-limit).reverse();
+  return MEMORY_EVENTS.filter((e) => e.taskId === taskId)
+    .slice(-limit)
+    .reverse();
 }
 
 export async function getAgentTaskEvents(agentId: AgentId, limit = 100): Promise<AgentTaskEvent[]> {
@@ -241,7 +247,9 @@ export async function getAgentTaskEvents(agentId: AgentId, limit = 100): Promise
   if (coll) {
     return coll.find({ agentId }).sort({ timestamp: -1 }).limit(limit).toArray();
   }
-  return MEMORY_EVENTS.filter(e => e.agentId === agentId).slice(-limit).reverse();
+  return MEMORY_EVENTS.filter((e) => e.agentId === agentId)
+    .slice(-limit)
+    .reverse();
 }
 
 export async function getQueueStats(agentId?: AgentId): Promise<Record<AgentTask['status'], number>> {
@@ -262,7 +270,7 @@ export async function getQueueStats(agentId?: AgentId): Promise<Record<AgentTask
     }
   } else {
     let tasks = MEMORY_QUEUE;
-    if (agentId) tasks = tasks.filter(t => t.agentId === agentId);
+    if (agentId) tasks = tasks.filter((t) => t.agentId === agentId);
     for (const task of tasks) {
       stats[task.status]++;
     }

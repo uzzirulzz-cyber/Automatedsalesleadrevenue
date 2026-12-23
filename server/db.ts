@@ -2,7 +2,6 @@ import fs from 'fs';
 import path from 'path';
 import type {
   AssetSymbol,
-  CommunicationChannel,
   CommunicationProvider,
   CommunicationState,
   EcosystemState,
@@ -61,7 +60,7 @@ function isEcosystemState(value: unknown): value is EcosystemState {
   return (
     Number.isFinite(value.wallet.usd) &&
     Object.values(value.wallet.assets).every(
-      (balance) => typeof balance === 'number' && Number.isFinite(balance)
+      (balance) => typeof balance === 'number' && Number.isFinite(balance),
     ) &&
     Number.isFinite(value.points.balance) &&
     Number.isFinite(value.points.pending) &&
@@ -335,7 +334,7 @@ export async function saveDb(state: EcosystemState): Promise<EcosystemState> {
     await workerDb
       .prepare(
         `INSERT INTO ecosystem_state (id, state, updated_at) VALUES (?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`
+         ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
       )
       .bind('workspace', JSON.stringify(state), new Date().toISOString())
       .run();
@@ -363,7 +362,7 @@ export function appendAudit(
   actor: string,
   action: string,
   severity: 'info' | 'warning' | 'critical' = 'info',
-  ip = 'server'
+  ip = 'server',
 ) {
   state.audits.unshift({
     id: `AUD-${Date.now().toString().slice(-6)}`,
@@ -379,7 +378,7 @@ export function appendAudit(
 export async function mutateWalletTransaction(
   kind: 'deposit' | 'withdraw' | 'transfer',
   amount: number,
-  destination: string
+  destination: string,
 ): Promise<{ state: EcosystemState; error?: string }> {
   const state = await loadDb();
   if (!Number.isFinite(amount) || amount <= 0) {
@@ -414,7 +413,7 @@ export async function mutateTrade(
   side: 'buy' | 'sell',
   symbol: TradeAssetSymbol,
   quantity: number,
-  unitPrice: number
+  unitPrice: number,
 ): Promise<{ state: EcosystemState; error?: string }> {
   const state = await loadDb();
   if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(unitPrice) || unitPrice <= 0) {
@@ -449,12 +448,16 @@ export async function mutateTrade(
     time: nowStamp(),
   });
 
-  appendAudit(state, 'PlayBeat Admin', `Exchange order ${side.toUpperCase()} ${quantity.toFixed(4)} ${symbol} ($${totalUsd.toFixed(2)})`);
+  appendAudit(
+    state,
+    'PlayBeat Admin',
+    `Exchange order ${side.toUpperCase()} ${quantity.toFixed(4)} ${symbol} ($${totalUsd.toFixed(2)})`,
+  );
   return { state: await saveDb(state) };
 }
 
 export async function mutateCreateLead(
-  payload: Partial<Lead>
+  payload: Partial<Lead>,
 ): Promise<{ state: EcosystemState; lead: Lead }> {
   const state = await loadDb();
   const newLead: Lead = {
@@ -483,7 +486,10 @@ export async function mutateCreateLead(
   return { state: await saveDb(state), lead: newLead };
 }
 
-export async function mutateUpdateLead(id: number, patch: Partial<Lead>): Promise<{ state: EcosystemState; error?: string }> {
+export async function mutateUpdateLead(
+  id: number,
+  patch: Partial<Lead>,
+): Promise<{ state: EcosystemState; error?: string }> {
   const state = await loadDb();
   const idx = state.leads.findIndex((l) => l.id === id);
   if (idx === -1) return { state, error: 'Lead not found.' };
@@ -542,7 +548,10 @@ export async function mutateToggleCampaign(id: number): Promise<EcosystemState> 
   return saveDb(state);
 }
 
-export async function mutateWhatsAppMessage(chatId: number, text: string): Promise<{ state: EcosystemState; error?: string }> {
+export async function mutateWhatsAppMessage(
+  chatId: number,
+  text: string,
+): Promise<{ state: EcosystemState; error?: string }> {
   const state = await loadDb();
   const chat = state.chats.find((c) => c.id === chatId);
   if (!chat) return { state, error: 'No verified WhatsApp conversation selected.' };
@@ -568,7 +577,7 @@ export async function mutateWhatsAppMessage(chatId: number, text: string): Promi
 
 export async function mutatePointsAction(
   action: 'earn' | 'redeem' | 'convert',
-  payload: { points?: number; reason?: string; rewardName?: string; creditWallet?: boolean }
+  payload: { points?: number; reason?: string; rewardName?: string; creditWallet?: boolean },
 ): Promise<{ state: EcosystemState; error?: string }> {
   const state = await loadDb();
 

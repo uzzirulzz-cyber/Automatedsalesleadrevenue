@@ -40,7 +40,7 @@ async function sign(value: string, pin: string): Promise<string> {
     encoder.encode(pin),
     { name: 'HMAC', hash: 'SHA-256' },
     false,
-    ['sign']
+    ['sign'],
   );
   const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(value));
   return Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -78,16 +78,22 @@ function htmlResponse(body: string, status = 200, headers: HeadersInit = {}): Re
       'X-Frame-Options': 'DENY',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      'Content-Security-Policy':
+        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       ...headers,
     },
   });
 }
 
 function loginPage(next: string, error = '', status = 200): Response {
-  const escapedNext = next.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const escapedNext = next
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
   const escapedError = error.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return htmlResponse(`<!doctype html>
+  return htmlResponse(
+    `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -538,11 +544,17 @@ function loginPage(next: string, error = '', status = 200): Response {
     </footer>
   </main>
 </body>
-</html>`, status);
+</html>`,
+    status,
+  );
 }
 
 export default {
-  async fetch(request: Request, env: CloudflareWorkerEnvironment, ctx: CloudflareExecutionContextLike): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: CloudflareWorkerEnvironment,
+    ctx: CloudflareExecutionContextLike,
+  ): Promise<Response> {
     const url = new URL(request.url);
     if (!env.PLAYBEAT_PIN) {
       return new Response('PIN protection is not configured.', { status: 503 });

@@ -1,17 +1,17 @@
-import { defineConfig } from "@neon/config/v1";
+import { defineConfig } from '@neon/config/v1';
 
 export default defineConfig({
   // Declare your Neon services here
   auth: false,
   buckets: {
     // "private" is the default; use "public_read" for anonymous reads
-    uploads: { access: "private" },
+    uploads: { access: 'private' },
     // Sales Agent Buckets - MongoDB-compatible storage for sales routes
-    leads: { access: "private" },
-    prospects: { access: "private" },
-    quotes: { access: "private" },
-    payments: { access: "private" },
-    projects: { access: "private" },
+    leads: { access: 'private' },
+    prospects: { access: 'private' },
+    quotes: { access: 'private' },
+    payments: { access: 'private' },
+    projects: { access: 'private' },
   },
   // Branch policy: per-branch tuning
   branch: (branch) => {
@@ -22,7 +22,7 @@ export default defineConfig({
     if (!branch.exists) {
       // New non-default branches: auto-expire
       // Run `neon checkout <name>` to create a new branch with these settings
-      return { ttl: "7d" };
+      return { ttl: '7d' };
     }
     // Existing branch: no changes
     return {};

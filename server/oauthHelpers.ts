@@ -82,7 +82,7 @@ export function createOAuthState(redirectUri: string): { state: string; nonce: s
 
 export function consumeOAuthState(
   incomingState: string | undefined,
-  cookieNonce: string | undefined
+  cookieNonce: string | undefined,
 ): { valid: boolean; redirectUri?: string } {
   if (!incomingState || !cookieNonce) return { valid: false };
   const entry = pendingStates.get(incomingState);
@@ -92,9 +92,7 @@ export function consumeOAuthState(
 
   const expectedBuf = Buffer.from(entry.nonceHash, 'utf8');
   const actualBuf = Buffer.from(sha256Hex(cookieNonce), 'utf8');
-  const valid =
-    expectedBuf.length === actualBuf.length &&
-    crypto.timingSafeEqual(expectedBuf, actualBuf);
+  const valid = expectedBuf.length === actualBuf.length && crypto.timingSafeEqual(expectedBuf, actualBuf);
   return valid ? { valid: true, redirectUri: entry.redirectUri } : { valid: false };
 }
 
@@ -102,7 +100,7 @@ export function saveSessionEntry(
   sessionId: string,
   accessToken: string,
   user: OAuthUserProfile | null,
-  grantedScopes: string[] = []
+  grantedScopes: string[] = [],
 ): void {
   const now = Date.now();
   for (const [key, entry] of sessions.entries()) {

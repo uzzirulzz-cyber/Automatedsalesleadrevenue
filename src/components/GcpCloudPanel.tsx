@@ -50,7 +50,7 @@ export const GcpCloudPanel: React.FC<GcpCloudPanelProps> = ({
 
   const categories = ['ALL', 'Data & BigQuery', 'Observability', 'Storage & SQL', 'AI, AdSense & Platform'];
   const visibleApis = (overview?.restrictedApisCatalog || []).filter(
-    (a) => categoryFilter === 'ALL' || a.category === categoryFilter
+    (a) => categoryFilter === 'ALL' || a.category === categoryFilter,
   );
 
   return (
@@ -81,7 +81,8 @@ export const GcpCloudPanel: React.FC<GcpCloudPanelProps> = ({
               )}
             </div>
             <p className="text-[11px] text-slate-400">
-              Restricted to {overview?.configuredApisCount || 31} GCP APIs (AdSense Platform, BigQuery, Cloud Storage, Monitoring, Logging, Gemini)
+              Restricted to {overview?.configuredApisCount || 31} GCP APIs (AdSense Platform, BigQuery, Cloud
+              Storage, Monitoring, Logging, Gemini)
             </p>
           </div>
         </div>
@@ -94,7 +95,11 @@ export const GcpCloudPanel: React.FC<GcpCloudPanelProps> = ({
               onClick={() => onConnectGoogle('gcp')}
               className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 px-3 py-1.5 text-xs font-extrabold text-[#041024] hover:brightness-110 disabled:opacity-50 cursor-pointer"
             >
-              {authBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}
+              {authBusy ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <KeyRound className="h-3.5 w-3.5" />
+              )}
               <span>Authorize GCP Cloud Telemetry</span>
             </button>
           )}
