@@ -17,7 +17,19 @@ export default defineConfig({
         'src/lib/**/*.ts',
         'src/data/**/*.ts',
       ],
-      exclude: ['server/iconv-lite-worker.cjs', '**/*.d.ts'],
+      exclude: [
+        'server/iconv-lite-worker.cjs',
+        '**/*.d.ts',
+        // Barrel re-export files with no executable logic of their own.
+        'server/db.ts',
+        'server/db/index.ts',
+        'server/salesagent.ts',
+        'server/cloudflare.ts',
+        'server/communications.ts',
+        // Main entry point: conditional server boot only runs when executed directly,
+        // not when imported by tests. The Express app is tested via server/app.ts.
+        'server.ts',
+      ],
       thresholds: {
         // Global enforced floor across the full backend surface.
         lines: 85,

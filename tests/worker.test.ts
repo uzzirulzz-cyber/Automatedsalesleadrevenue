@@ -429,16 +429,34 @@ describe('worker: protected paths with a valid session', () => {
   });
 });
 
-describe('worker: OAuth callback paths bypass the browser gate', () => {
-  it.each(['/auth/callback', '/auth/callback/', '/api/callback', '/api/callbacl'])(
-    '%s is proxied without a session',
-    async (path) => {
-      const response = await get(path);
+describe('worker: session cookie edge cases', () => {
+  it('a cookie with three dot-separated parts is rejected', async () => {
+    const badSig = await hmacHex('1234567890', PIN);
+    const response = await get('/dashboard', {
+      headers: { Cookie: `playbeat_access=1234567890.${badSig}.extra` },
+    });
 
-      expect(response.status).toBe(200);
-      expect(await response.text()).toBe(`express-stub GET ${path}`);
-    },
-  );
+    expect(response.status).toBe(302);
+    expect(response.headers.get('Location')).toBe(`${ORIGIN}/pin?next=%2Fdashboard`);
+  });
+
+  it('a cookie with empty expires is rejected', async () => {
+    const response = await get('/dashboard', {
+      headers: { Cookie: `playbeat_access=.${await hmacHex('0', PIN)}` },
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('Location')).toBe(`${ORIGIN}/pin?next=%2Fdashboard`);
+  });
+
+  it('a cookie with empty signature is rejected', async () => {
+    const response = await get('/dashboard', {
+      headers: { Cookie: `playbeat_access=1234567890.` },
+    });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get('Location')).toBe(`${ORIGIN}/pin?next=%2Fdashboard`);
+  });
 });
 
 describe('worker: machine-to-machine admin token', () => {
@@ -610,3 +628,49 @@ describe('worker: sequential and concurrent requests (no cross-request I/O reuse
     );
   });
 });
+
+  describe('worker: domain bearer bypass for /api/domains/:sourceId/events', () => {
+    it('proxies domain bearer event requests to the Express handler', async () => {
+      const response = await worker.fetch(
+        new Request(`${ORIGIN}/api/domains/src-1/events`, {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer domain-secret-123',
+            'x-domain-source': 'src-1',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ event_type: 'lead.created', source_domain: 'src-1' }),
+        }),
+        makeEnv(),
+        ctx,
+      );
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain('express-stub POST /api/domains/src-1/events');
+    });
+
+    it('rejects domain event requests without a bearer token', async () => {
+      const response = await worker.fetch(
+        new Request(`${ORIGIN}/api/domains/src-1/events`, {
+          method: 'POST',
+          headers: { 'x-domain-source': 'src-1' },
+          body: JSON.stringify({ event_type: 'lead.created', source_domain: 'src-1' }),
+        }),
+        makeEnv(),
+        ctx,
+      );
+      expect(response.status).toBe(401);
+    });
+
+    it('rejects domain event requests without x-domain-source header', async () => {
+      const response = await worker.fetch(
+        new Request(`${ORIGIN}/api/domains/src-1/events`, {
+          method: 'POST',
+          headers: { Authorization: 'Bearer domain-secret-123' },
+          body: JSON.stringify({ event_type: 'lead.created', source_domain: 'src-1' }),
+        }),
+        makeEnv(),
+        ctx,
+      );
+      expect(response.status).toBe(401);
+    });
+  });

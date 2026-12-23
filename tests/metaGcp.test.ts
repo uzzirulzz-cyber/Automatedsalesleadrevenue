@@ -742,6 +742,24 @@ describe('sendMetaConversionsEvent', () => {
     expect(event.user_data).toEqual({}); // no email/phone/externalId → empty
   });
 
+  it('includes lead_id when a leadId is provided', async () => {
+    stubMetaEnv({ META_ACCESS_TOKEN: META_TOKEN });
+    const fetchMock = stubUrlFetch({
+      '/8000000099/events': { payload: { events_received: 1 } },
+    });
+
+    const result = await sendMetaConversionsEvent({
+      datasetId: '8000000099',
+      eventName: 'Lead',
+      leadId: 'lead-123',
+    });
+    expect(result.ok).toBe(true);
+
+    const init = fetchMock.mock.calls[0][1] as any;
+    const [event] = JSON.parse(init.body).data;
+    expect(event.user_data).toEqual({ lead_id: ['lead-123'] });
+  });
+
   it('falls back to the configured dataset id and keeps a valid event source url', async () => {
     stubMetaEnv({ META_ACCESS_TOKEN: META_TOKEN });
     const fetchMock = stubUrlFetch({

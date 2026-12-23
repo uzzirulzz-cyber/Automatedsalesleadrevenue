@@ -542,6 +542,12 @@ export async function sendMetaConversionsEvent(
     eventSourceUrl?: string;
     actionSource?: string;
     testEventCode?: string;
+    /** Caller-supplied event_time (unix seconds). Defaults to now. */
+    eventTime?: number;
+    /** Caller-supplied custom_data merged into the event payload. */
+    customData?: Record<string, unknown>;
+    /** Meta lead_id added to user_data. */
+    leadId?: string | number;
   },
   cfWhatsApp?: CloudflareWhatsAppStatus | null,
 ): Promise<MetaCapiDispatchResult> {
@@ -585,9 +591,20 @@ export async function sendMetaConversionsEvent(
   }
 
   const eventId = `pb-capi-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+  if (input.leadId !== undefined && input.leadId !== null && input.leadId !== '') {
+    userData['lead_id'] = [String(input.leadId)];
+  }
+  const customData: Record<string, unknown> = {
+    ...(input.customData ?? {}),
+  };
+  const numValue = Number(input.value);
+  if (Number.isFinite(numValue) && numValue > 0) {
+    customData['currency'] = currency;
+    customData['value'] = Number(numValue.toFixed(2));
+  }
   const eventPayload: Record<string, unknown> = {
     event_name: eventName,
-    event_time: Math.floor(Date.now() / 1000),
+    event_time: input.eventTime ?? Math.floor(Date.now() / 1000),
     event_id: eventId,
     action_source: actionSource,
     event_source_url:
@@ -595,15 +612,8 @@ export async function sendMetaConversionsEvent(
         ? input.eventSourceUrl
         : 'https://playbeat.digital',
     user_data: userData,
+    ...(Object.keys(customData).length > 0 ? { custom_data: customData } : {}),
   };
-
-  const numValue = Number(input.value);
-  if (Number.isFinite(numValue) && numValue > 0) {
-    eventPayload['custom_data'] = {
-      currency,
-      value: Number(numValue.toFixed(2)),
-    };
-  }
 
   const body: Record<string, unknown> = {
     data: [eventPayload],

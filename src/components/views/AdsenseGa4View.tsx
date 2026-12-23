@@ -26,6 +26,7 @@ const ADSENSE_DOMAINS = [
   'diginode.info',
   'magxtv.click',
   'makethisdeal.biz',
+  'org.playbeat.digital',
   'playbeatarena.online',
   'playbeat.digital',
   'playbeat.live',

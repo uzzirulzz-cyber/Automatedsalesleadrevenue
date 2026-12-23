@@ -1,6 +1,7 @@
 import type { Express } from 'express';
 import { appendAudit, loadDb, saveDb } from '../db.ts';
 import { getMetaOverview, sendMetaConversionsEvent, sendWhatsAppCloudMessage } from '../meta.ts';
+import { processInboundWebhook } from '../communications.ts';
 import type { RouteContext } from './context.ts';
 
 /**
@@ -54,6 +55,11 @@ export function registerMetaRoutes(app: Express, ctx: RouteContext): void {
           eventSourceUrl: typeof body.eventSourceUrl === 'string' ? body.eventSourceUrl : undefined,
           actionSource: typeof body.actionSource === 'string' ? body.actionSource : 'website',
           testEventCode: typeof body.testEventCode === 'string' ? body.testEventCode : undefined,
+          eventTime: typeof body.eventTime === 'number' ? body.eventTime : undefined,
+          customData:
+            typeof body.customData === 'object' && body.customData !== null ? body.customData : undefined,
+          leadId:
+            typeof body.leadId === 'string' || typeof body.leadId === 'number' ? body.leadId : undefined,
         },
         eco.whatsapp,
       );
@@ -101,6 +107,49 @@ export function registerMetaRoutes(app: Express, ctx: RouteContext): void {
       return res.status(result.ok ? 200 : 502).json(result);
     } catch (err: any) {
       return res.status(400).json({ error: err?.message || 'WhatsApp Cloud API send failed.' });
+    }
+  });
+
+  // Meta webhook endpoint for WhatsApp Cloud API inbound events.
+  // Configure this URL in the Meta dashboard:
+  //   https://playbeat.digital/api/lp/webhooks/meta
+  //   https://org.playbeat.digital/api/lp/webhooks/meta
+  // Set the same verify token in META_WEBHOOK_VERIFY_TOKEN (server secret).
+  app.get('/api/lp/webhooks/meta', async (_req, res) => {
+    try {
+      const mode = _req.query['hub.mode'];
+      const verifyToken = _req.query['hub.verify_token'];
+      const challenge = _req.query['hub.challenge'];
+      const expectedToken = (process.env['META_WEBHOOK_VERIFY_TOKEN'] || '').trim();
+
+      if (!expectedToken) {
+        return res.status(500).json({ error: 'META_WEBHOOK_VERIFY_TOKEN is not configured.' });
+      }
+
+      if (mode === 'subscribe' && verifyToken === expectedToken && typeof challenge === 'string') {
+        return res.status(200).send(challenge);
+      }
+
+      return res.status(403).json({ error: 'Meta webhook verification failed.' });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || 'Meta webhook verification failed.' });
+    }
+  });
+
+  app.post('/api/lp/webhooks/meta', async (req, res) => {
+    try {
+      const signature = req.headers['x-hub-signature-256'] as string | undefined;
+      const rawBody = (req as { rawBody?: string }).rawBody;
+      const result = await processInboundWebhook(
+        { providerId: 'whatsapp-meta', body: req.body, signature, rawBody },
+        process.env as Record<string, string | undefined>,
+      );
+      if (result.error) {
+        return res.status(400).json({ error: result.error });
+      }
+      return res.json({ received: true, message: result.message, conversation: result.conversation });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || 'Meta webhook processing failed.' });
     }
   });
 }

@@ -73,7 +73,10 @@ async function createApp(cfEnv: any = null): Promise<Express> {
       // Capture the exact request bytes for webhook endpoints so inbound
       // signatures can be verified over the raw payload (not a re-serialization).
       verify: (req, _res, buf) => {
-        if (typeof req.url === 'string' && req.url.startsWith('/api/communications/webhooks')) {
+        if (
+          typeof req.url === 'string' &&
+          (req.url.startsWith('/api/communications/webhooks') || req.url.startsWith('/api/lp/webhooks/meta'))
+        ) {
           (req as any).rawBody = buf.toString('utf8');
         }
       },
