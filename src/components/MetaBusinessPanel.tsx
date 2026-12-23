@@ -49,14 +49,14 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({ onNotify, 
   const [waSending, setWaSending] = useState(false);
   const [waResult, setWaResult] = useState<MetaWhatsAppSendResult | null>(null);
 
-  const applyDefaultsFromOverview = (data: MetaOverview) => {
-    if (data.configuredIds.datasetId && !datasetId) {
-      setDatasetId(data.configuredIds.datasetId);
+  const applyDefaultsFromOverview = useCallback((data: MetaOverview) => {
+    if (data.configuredIds.datasetId) {
+      setDatasetId((d) => d || data.configuredIds.datasetId);
     }
-    if (data.configuredIds.waPhoneNumberId && !phoneNumberId) {
-      setPhoneNumberId(data.configuredIds.waPhoneNumberId);
+    if (data.configuredIds.waPhoneNumberId) {
+      setPhoneNumberId((p) => p || data.configuredIds.waPhoneNumberId);
     }
-  };
+  }, []);
 
   const loadMeta = useCallback(async () => {
     setLoading(true);
@@ -69,7 +69,7 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({ onNotify, 
     } finally {
       setLoading(false);
     }
-  }, [onNotify]);
+  }, [onNotify, applyDefaultsFromOverview]);
 
   useEffect(() => {
     void loadMeta();

@@ -697,19 +697,11 @@ export default function App() {
           )}
 
           {activePage === 'adsenseAnalytics' && (
-            <AdsenseGa4View
-              state={state}
-              onNotify={notify}
-              onRefresh={refreshAllState}
-            />
+            <AdsenseGa4View _state={state} onNotify={notify} onRefresh={refreshAllState} />
           )}
 
           {activePage === 'domainIntegrations' && (
-            <DomainIntegrationsView
-              state={state}
-              onNotify={notify}
-              onRefresh={refreshAllState}
-            />
+            <DomainIntegrationsView state={state} onNotify={notify} onRefresh={refreshAllState} />
           )}
 
           {activePage === 'security' && (

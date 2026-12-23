@@ -1,18 +1,6 @@
 import type { Express } from 'express';
-import type {
-  AdsenseAccount,
-  AdsenseSite,
-  AdsenseReport,
-  Ga4Property,
-  Ga4Report,
-  GoogleAdsenseGa4DomainMapping,
-  GoogleAdsenseGa4SyncResult,
-} from '../../src/types.ts';
-import {
-  appendAudit,
-  loadDb,
-  saveDb,
-} from '../db.ts';
+import type { GoogleAdsenseGa4DomainMapping, GoogleAdsenseGa4SyncResult } from '../../src/types.ts';
+import { appendAudit, loadDb, saveDb } from '../db.ts';
 import {
   createAdsenseSite,
   generateAdsenseReport,
@@ -22,12 +10,8 @@ import {
   runGa4Report,
   syncDomainAdsenseGa4,
 } from '../adsense.ts';
-import {
-  getSessionEntry,
-} from '../oauthHelpers.ts';
+import { getSessionEntry } from '../oauthHelpers.ts';
 import type { RouteContext } from './context.ts';
-
-const ADSENSE_GA4_MAPPINGS_KEY = 'adsense_ga4_domain_mappings';
 
 function requireSession(sid: string | undefined): { accessToken: string } {
   const entry = getSessionEntry(sid);
@@ -248,9 +232,10 @@ export function registerAdsenseRoutes(app: Express, _ctx: RouteContext): void {
           nextMappings[idx] = {
             ...nextMappings[idx],
             lastSyncedAt: new Date().toISOString(),
-            syncStatus: (result.adsense.synced || result.ga4.synced) && !result.adsense.error && !result.ga4.error
-              ? 'success'
-              : 'failed',
+            syncStatus:
+              (result.adsense.synced || result.ga4.synced) && !result.adsense.error && !result.ga4.error
+                ? 'success'
+                : 'failed',
             syncError: result.adsense.error || result.ga4.error || undefined,
             updatedAt: new Date().toISOString(),
           };
@@ -261,7 +246,7 @@ export function registerAdsenseRoutes(app: Express, _ctx: RouteContext): void {
       await appendAudit(
         saved,
         'AdSense/GA4',
-        `Synced ${activeMappings.length} domain mapping(s): ${results.filter(r => r.adsense.synced || r.ga4.synced).length} succeeded.`,
+        `Synced ${activeMappings.length} domain mapping(s): ${results.filter((r) => r.adsense.synced || r.ga4.synced).length} succeeded.`,
       );
       await saveDb(saved);
 

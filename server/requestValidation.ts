@@ -477,19 +477,12 @@ export interface DomainIntegrationRequest {
   secret?: string;
 }
 
-export function parseDomainIntegrationInput(
-  input: unknown,
-): RequestValidation<DomainIntegrationRequest> {
+export function parseDomainIntegrationInput(input: unknown): RequestValidation<DomainIntegrationRequest> {
   if (!isRecord(input)) return invalid('Request body must be a JSON object.');
 
   const source_id = input.source_id;
-  if (
-    !isBoundedString(source_id, 64, false) ||
-    !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(source_id)
-  ) {
-    return invalid(
-      'source_id must be a non-empty lowercase slug (letters, numbers, hyphens).',
-    );
+  if (!isBoundedString(source_id, 64, false) || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(source_id)) {
+    return invalid('source_id must be a non-empty lowercase slug (letters, numbers, hyphens).');
   }
 
   const name = input.name;
@@ -571,9 +564,7 @@ export function parseDomainEventIngest(input: unknown): RequestValidation<Domain
     !isBoundedString(source_domain, 253, false) ||
     !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(source_domain)
   ) {
-    return invalid(
-      'source_domain must be a non-empty lowercase slug (letters, numbers, hyphens).',
-    );
+    return invalid('source_domain must be a non-empty lowercase slug (letters, numbers, hyphens).');
   }
 
   let source_site: string | undefined;

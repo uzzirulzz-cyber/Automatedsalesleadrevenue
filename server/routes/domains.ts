@@ -1,13 +1,6 @@
 import type { Express } from 'express';
-import type {
-  CrmDomainIntegration,
-  DomainEventType,
-  DomainHealthStatus,
-} from '../../src/types.ts';
-import {
-  parseDomainEventIngest,
-  parseDomainIntegrationInput,
-} from '../requestValidation.ts';
+import type { DomainHealthStatus } from '../../src/types.ts';
+import { parseDomainEventIngest, parseDomainIntegrationInput } from '../requestValidation.ts';
 import {
   createDomainIntegration,
   deleteDomainIntegration,
@@ -140,9 +133,7 @@ export function registerDomainRoutes(app: Express, ctx: RouteContext): void {
     }
 
     const authorization = req.headers['authorization'] || '';
-    const bearer = authorization.startsWith('Bearer ')
-      ? authorization.slice(7).trim()
-      : '';
+    const bearer = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
     if (!bearer) {
       return res.status(401).json({ error: 'Domain bearer secret required.' });
     }
@@ -223,9 +214,7 @@ export function registerDomainRoutes(app: Express, ctx: RouteContext): void {
         await updateDomainIntegration(db, domain.id, {
           lead_count: value.event_type === 'lead.created' ? domain.lead_count + 1 : domain.lead_count,
           customer_count:
-            value.event_type === 'customer.registered'
-              ? domain.customer_count + 1
-              : domain.customer_count,
+            value.event_type === 'customer.registered' ? domain.customer_count + 1 : domain.customer_count,
           order_count: value.event_type === 'order.created' ? domain.order_count + 1 : domain.order_count,
           attributed_revenue:
             value.event_type === 'payment.completed'

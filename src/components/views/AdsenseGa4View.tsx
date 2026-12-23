@@ -1,30 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ArrowRight,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  Copy,
-  Plus,
-  RefreshCw,
-  ShieldAlert,
-  Trash2,
-  Users,
-  AlertCircle,
-  Monitor,
-  DollarSign,
-  BarChart3,
-  Settings,
-  Link,
-  ExternalLink,
-  ShieldCheck,
-} from 'lucide-react';
+import { Plus, RefreshCw, Monitor, Settings, Link, ShieldCheck } from 'lucide-react';
 import type {
   AdsenseAccount,
   AdsenseSite,
   AdsenseMetric,
   AdsenseReport,
-  Ga4Metric,
   Ga4Report,
   GoogleAdsenseGa4DomainMapping,
   GoogleAdsenseGa4SyncResult,
@@ -40,27 +20,6 @@ const TABS: Array<{ id: AdsenseGa4NavTab; label: string }> = [
   { id: 'settings', label: 'Settings' },
 ];
 
-const EMPTY_ADSENSE: AdsenseMetric = {
-  requests: 0,
-  impressions: 0,
-  clicks: 0,
-  estimatedEarningsUsd: 0,
-  rpcUsd: 0,
-  ctr: 0,
-  cpcUsd: 0,
-};
-
-const EMPTY_GA4: Ga4Metric = {
-  sessions: 0,
-  totalUsers: 0,
-  newUsers: 0,
-  screenPageViews: 0,
-  averageSessionDurationSec: 0,
-  bounceRatePercent: 0,
-  conversions: 0,
-  totalRevenueUsd: 0,
-};
-
 /** Ecosystem domains that must be registered in AdSense for revenue generation. */
 const ADSENSE_DOMAINS = [
   'creedbixby.lat',
@@ -73,12 +32,12 @@ const ADSENSE_DOMAINS = [
 ];
 
 interface AdsenseGa4ViewProps {
-  state: any;
+  _state: any;
   onNotify: (kind: 'success' | 'error', text: string) => void;
   onRefresh: () => void;
 }
 
-export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewProps) {
+export function AdsenseGa4View({ _state, onNotify, onRefresh }: AdsenseGa4ViewProps) {
   const [tab, setTab] = useState<AdsenseGa4NavTab>('overview');
   const [accounts, setAccounts] = useState<AdsenseAccount[]>([]);
   const [sites, setSites] = useState<AdsenseSite[]>([]);
@@ -122,14 +81,12 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
     try {
       const data = await api.getGoogleAuthStatus();
       setAuthStatus(data);
-    } catch (err: any) {
+    } catch (_err: any) {
       // Auth status is optional; don't surface as error.
     }
-  }, [onNotify]);
+  }, []);
 
-  const adsenseScopeGranted = authStatus?.grantedScopes?.some(
-    (s: string) => s.includes('adsense'),
-  );
+  const adsenseScopeGranted = authStatus?.grantedScopes?.some((s: string) => s.includes('adsense'));
 
   const handleConnectAdSense = useCallback(() => {
     const width = 600;
@@ -226,7 +183,7 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
     }
   };
 
-  const handleDeleteMapping = async (id: string) => {
+  const handleDeleteMapping = async (_id: string) => {
     if (!window.confirm('Remove this domain mapping?')) return;
     // Deletion is done by re-saving without the entry; kept simple per scope.
     onNotify('error', 'Use the dashboard to remove mappings. (Delete endpoint not exposed.)');
@@ -238,13 +195,8 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
       const data = await api.syncAdsenseGa4();
       setSyncResults(data.results || []);
       await fetchMappings();
-      const synced = data.results.filter(
-        (r) => r.adsense.synced || r.ga4.synced,
-      ).length;
-      onNotify(
-        'success',
-        `Synced ${synced} of ${data.results.length} domain(s).`,
-      );
+      const synced = data.results.filter((r) => r.adsense.synced || r.ga4.synced).length;
+      onNotify('success', `Synced ${synced} of ${data.results.length} domain(s).`);
     } catch (err: any) {
       onNotify('error', err?.message || 'Sync failed.');
     } finally {
@@ -292,10 +244,6 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
   };
 
   // Aggregate metrics across mappings
-  const totalAdsenseEarnings = mappings.reduce(
-    (sum, m) => sum + (m.syncStatus === 'success' ? 0 : 0),
-    0,
-  );
   const connectedDomains = mappings.filter((m) => m.active).length;
   const syncedDomains = mappings.filter((m) => m.syncStatus === 'success').length;
 
@@ -312,8 +260,8 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
         <div>
           <h2 className="text-xl font-semibold text-white">AdSense + GA4 Centralized Management</h2>
           <p className="text-sm text-slate-400">
-            Unified AdSense Management API and Google Analytics 4 (GA4) Data API oversight across
-            all PlayBeat ecosystem domains. OAuth tokens are stored server-side only.
+            Unified AdSense Management API and Google Analytics 4 (GA4) Data API oversight across all PlayBeat
+            ecosystem domains. OAuth tokens are stored server-side only.
           </p>
         </div>
         <div className="flex gap-2">
@@ -339,9 +287,7 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
         <div className="flex items-center justify-between gap-3 mb-1">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4" />
-            <span className="text-sm font-medium text-slate-200">
-              Google OAuth (AdSense scope)
-            </span>
+            <span className="text-sm font-medium text-slate-200">Google OAuth (AdSense scope)</span>
           </div>
           <div className="flex items-center gap-2 text-xs">
             <span
@@ -370,9 +316,7 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
           ) : (
             <span className="text-xs text-emerald-400">Ready to add sites</span>
           )}
-          {authStatus?.user && (
-            <span className="text-xs text-slate-400">· {authStatus.user.email}</span>
-          )}
+          {authStatus?.user && <span className="text-xs text-slate-400">· {authStatus.user.email}</span>}
         </div>
         {!authStatus?.connected && (
           <p className="text-[10px] text-slate-500 mt-2">
@@ -408,11 +352,7 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
             subtext={`${syncedDomains} synced`}
             color="text-sky-400"
           />
-          <MetricCard
-            label="AdSense Accounts"
-            value={accounts.length}
-            color="text-emerald-400"
-          />
+          <MetricCard label="AdSense Accounts" value={accounts.length} color="text-emerald-400" />
           <MetricCard
             label="GA4 Properties"
             value={form.ga4PropertyId ? 1 : 0}
@@ -423,10 +363,11 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
             label="Last Sync"
             value={
               mappings.length > 0
-                ? mappings.reduce((latest, m) =>
-                  !m.lastSyncedAt || (latest && latest > m.lastSyncedAt) ? latest : m.lastSyncedAt || '',
-                  '' as string,
-                ) || 'Never'
+                ? mappings.reduce(
+                    (latest, m) =>
+                      !m.lastSyncedAt || (latest && latest > m.lastSyncedAt) ? latest : m.lastSyncedAt || '',
+                    '' as string,
+                  ) || 'Never'
                 : 'Never'
             }
             subtext="Most recent mapping sync"
@@ -442,7 +383,13 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
           <div className="lg:col-span-1">
             <div className="bg-[#0b1322]/60 border border-white/10 rounded-xl p-5">
               <h3 className="text-sm font-semibold text-slate-300 mb-4">Register Domain Mapping</h3>
-              <form onSubmit={(e) => { e.preventDefault(); handleSaveMapping(); }} className="space-y-3">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSaveMapping();
+                }}
+                className="space-y-3"
+              >
                 <div>
                   <label className="block text-xs font-medium text-slate-400 mb-1">Domain</label>
                   <input
@@ -450,7 +397,9 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
                     placeholder="e.g. diginode.info"
                     className="w-full px-3 py-2 rounded-lg bg-[#030912]/60 border border-white/10 text-sm text-slate-200 focus:ring-1 focus:ring-sky-400 outline-none"
                     value={form.domain}
-                    onChange={(e) => { form.domain = e.target.value; }}
+                    onChange={(e) => {
+                      form.domain = e.target.value;
+                    }}
                   />
                 </div>
                 <div>
@@ -460,7 +409,9 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
                     placeholder="e.g. diginode-info"
                     className="w-full px-3 py-2 rounded-lg bg-[#030912]/60 border border-white/10 text-sm text-slate-200 focus:ring-1 focus:ring-sky-400 outline-none"
                     value={form.sourceId}
-                    onChange={(e) => { form.sourceId = e.target.value; }}
+                    onChange={(e) => {
+                      form.sourceId = e.target.value;
+                    }}
                   />
                 </div>
                 <div>
@@ -508,7 +459,9 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
                     placeholder="e.g. 123456789"
                     className="w-full px-3 py-2 rounded-lg bg-[#030912]/60 border border-white/10 text-sm text-slate-200 focus:ring-1 focus:ring-sky-400 outline-none"
                     value={form.ga4PropertyId}
-                    onChange={(e) => { form.ga4PropertyId = e.target.value; }}
+                    onChange={(e) => {
+                      form.ga4PropertyId = e.target.value;
+                    }}
                   />
                   <p className="text-[10px] text-slate-500 mt-1">
                     GA4 property ID (numeric). Found in GA4 Admin settings.
@@ -521,7 +474,9 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
                     placeholder="e.g. My Website"
                     className="w-full px-3 py-2 rounded-lg bg-[#030912]/60 border border-white/10 text-sm text-slate-200 focus:ring-1 focus:ring-sky-400 outline-none"
                     value={form.ga4PropertyName}
-                    onChange={(e) => { form.ga4PropertyName = e.target.value; }}
+                    onChange={(e) => {
+                      form.ga4PropertyName = e.target.value;
+                    }}
                   />
                 </div>
                 <div className="flex items-end gap-2">
@@ -529,7 +484,9 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
                     <input
                       type="checkbox"
                       checked={form.active}
-                      onChange={(e) => { form.active = e.target.checked; }}
+                      onChange={(e) => {
+                        form.active = e.target.checked;
+                      }}
                       className="rounded bg-[#030912] border border-white/20 text-sky-400 focus:ring-sky-400"
                     />
                     Active
@@ -555,8 +512,8 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
                     Register Ecosystem Domains in AdSense
                   </h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    Add all 7 ecosystem domains as sites to the selected AdSense account. Required
-                    before ad serving and revenue generation can begin.
+                    Add all 7 ecosystem domains as sites to the selected AdSense account. Required before ad
+                    serving and revenue generation can begin.
                   </p>
                 </div>
                 <div className="flex items-end gap-2">
@@ -583,9 +540,7 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
                     className="flex items-center gap-2 px-3 py-2 rounded-lg bg-sky-500 text-slate-900 font-semibold text-sm disabled:opacity-50 hover:bg-sky-400"
                   >
                     <Plus className="h-3 w-3" />
-                    {Object.values(addingSites).some(Boolean)
-                      ? 'Adding…'
-                      : 'Add All 7 Domains'}
+                    {Object.values(addingSites).some(Boolean) ? 'Adding…' : 'Add All 7 Domains'}
                   </button>
                 </div>
               </div>
@@ -635,8 +590,8 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
               )}
               {addedSites.length > 0 && (
                 <p className="text-[10px] text-emerald-400 mt-3">
-                  {addedSites.length} of {ADSENSE_DOMAINS.length} domain(s) added. Sites may take up to 24 hours
-                  to be reviewed by AdSense before ad serving begins.
+                  {addedSites.length} of {ADSENSE_DOMAINS.length} domain(s) added. Sites may take up to 24
+                  hours to be reviewed by AdSense before ad serving begins.
                 </p>
               )}
             </div>
@@ -702,11 +657,13 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
                                     : 'bg-slate-500/10 text-slate-300'
                               }`}
                             >
-                              {m.syncStatus === 'success' ? 'Synced' : m.syncStatus === 'failed' ? 'Failed' : 'Idle'}
+                              {m.syncStatus === 'success'
+                                ? 'Synced'
+                                : m.syncStatus === 'failed'
+                                  ? 'Failed'
+                                  : 'Idle'}
                             </span>
-                            {m.syncError && (
-                              <p className="text-[10px] text-rose-400 mt-0.5">{m.syncError}</p>
-                            )}
+                            {m.syncError && <p className="text-[10px] text-rose-400 mt-0.5">{m.syncError}</p>}
                           </td>
                           <td className="py-3 text-right text-slate-500 text-xs">
                             {m.lastSyncedAt ? new Date(m.lastSyncedAt).toLocaleDateString() : '—'}
@@ -738,8 +695,8 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
             <h3 className="text-sm font-semibold text-slate-300">Manual Sync</h3>
           </div>
           <p className="text-sm text-slate-400 mb-4">
-            Pull latest AdSense and GA4 metrics for all active domain mappings. Results are stored
-            per mapping and reflected in the Domains tab.
+            Pull latest AdSense and GA4 metrics for all active domain mappings. Results are stored per mapping
+            and reflected in the Domains tab.
           </p>
           <button
             onClick={handleSync}
@@ -816,8 +773,8 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
             <h3 className="text-sm font-semibold text-slate-300">Auto-Sync Settings</h3>
           </div>
           <p className="text-sm text-slate-400 mb-4">
-            Configure automatic scheduled synchronization of AdSense and GA4 metrics across all
-            mapped domains. Credentials remain server-side only.
+            Configure automatic scheduled synchronization of AdSense and GA4 metrics across all mapped
+            domains. Credentials remain server-side only.
           </p>
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -873,7 +830,10 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
             <StatRow label="Impressions" value={adsenseReport.metrics.impressions.toLocaleString()} />
             <StatRow label="Clicks" value={adsenseReport.metrics.clicks.toLocaleString()} />
-            <StatRow label="Est. Earnings" value={`$${adsenseReport.metrics.estimatedEarningsUsd.toFixed(2)}`} />
+            <StatRow
+              label="Est. Earnings"
+              value={`$${adsenseReport.metrics.estimatedEarningsUsd.toFixed(2)}`}
+            />
             <StatRow label="CTR" value={`${adsenseReport.metrics.ctr.toFixed(2)}%`} />
           </div>
           <div className="overflow-x-auto">
@@ -888,15 +848,23 @@ export function AdsenseGa4View({ state, onNotify, onRefresh }: AdsenseGa4ViewPro
                 </tr>
               </thead>
               <tbody>
-                {adsenseReport.rows.slice(0, 20).map((row: { date: string; domain: string; metrics: AdsenseMetric }) => (
-                  <tr key={`${row.date}-${row.domain}`} className="border-b border-white/5">
-                    <td className="py-2 text-slate-400 text-xs">{row.date}</td>
-                    <td className="py-2 text-right text-slate-300 text-xs">{row.domain}</td>
-                    <td className="py-2 text-right text-slate-300 text-xs">{row.metrics.impressions.toLocaleString()}</td>
-                    <td className="py-2 text-right text-slate-300 text-xs">{row.metrics.clicks.toLocaleString()}</td>
-                    <td className="py-2 text-right text-emerald-300 text-xs">${row.metrics.estimatedEarningsUsd.toFixed(2)}</td>
-                  </tr>
-                ))}
+                {adsenseReport.rows
+                  .slice(0, 20)
+                  .map((row: { date: string; domain: string; metrics: AdsenseMetric }) => (
+                    <tr key={`${row.date}-${row.domain}`} className="border-b border-white/5">
+                      <td className="py-2 text-slate-400 text-xs">{row.date}</td>
+                      <td className="py-2 text-right text-slate-300 text-xs">{row.domain}</td>
+                      <td className="py-2 text-right text-slate-300 text-xs">
+                        {row.metrics.impressions.toLocaleString()}
+                      </td>
+                      <td className="py-2 text-right text-slate-300 text-xs">
+                        {row.metrics.clicks.toLocaleString()}
+                      </td>
+                      <td className="py-2 text-right text-emerald-300 text-xs">
+                        ${row.metrics.estimatedEarningsUsd.toFixed(2)}
+                      </td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>
@@ -941,9 +909,7 @@ function MetricCard({ label, value, subtext, color }: MetricCardProps) {
       <p className="text-xs font-medium text-slate-500">{label}</p>
       <div className="mt-1 flex items-baseline gap-1">
         <span className={`text-xl font-semibold ${color || 'text-white'}`}>{value}</span>
-        {subtext && (
-          <span className="text-xs text-slate-500 ml-1">· {subtext}</span>
-        )}
+        {subtext && <span className="text-xs text-slate-500 ml-1">· {subtext}</span>}
       </div>
     </div>
   );

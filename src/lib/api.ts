@@ -450,32 +450,21 @@ export const api = {
       method: 'DELETE',
     }),
   getDomainEvents: (sourceId: string) =>
-    request<{ events: CrmIntegrationEvent[] }>(
-      `/api/domains/${encodeURIComponent(sourceId)}/events`,
-    ),
+    request<{ events: CrmIntegrationEvent[] }>(`/api/domains/${encodeURIComponent(sourceId)}/events`),
 
   // Google AdSense + GA4
-  getAdsenseAccounts: () =>
-    request<{ accounts: AdsenseAccount[] }>('/api/adsense/accounts'),
+  getAdsenseAccounts: () => request<{ accounts: AdsenseAccount[] }>('/api/adsense/accounts'),
 
   getAdsenseSites: (accountId: string) =>
     request<{ sites: AdsenseSite[] }>(`/api/adsense/accounts/${encodeURIComponent(accountId)}/sites`),
 
-  createAdsenseSite: (payload: {
-    accountId: string;
-    domain: string;
-  }) =>
+  createAdsenseSite: (payload: { accountId: string; domain: string }) =>
     request<{ site: AdsenseSite }>(`/api/adsense/accounts/${encodeURIComponent(payload.accountId)}/sites`, {
       method: 'POST',
       body: JSON.stringify({ domain: payload.domain }),
     }),
 
-  getAdsenseReport: (params: {
-    accountId: string;
-    startDate: string;
-    endDate: string;
-    siteId?: string;
-  }) => {
+  getAdsenseReport: (params: { accountId: string; startDate: string; endDate: string; siteId?: string }) => {
     const qs = new URLSearchParams();
     qs.set('startDate', params.startDate);
     qs.set('endDate', params.endDate);
@@ -485,14 +474,9 @@ export const api = {
     );
   },
 
-  getGa4Properties: () =>
-    request<{ properties: Ga4Property[] }>('/api/ga4/properties'),
+  getGa4Properties: () => request<{ properties: Ga4Property[] }>('/api/ga4/properties'),
 
-  runGa4Report: (params: {
-    propertyId: string;
-    startDate: string;
-    endDate: string;
-  }) =>
+  runGa4Report: (params: { propertyId: string; startDate: string; endDate: string }) =>
     request<{ report: Ga4Report }>(`/api/ga4/properties/${encodeURIComponent(params.propertyId)}/report`, {
       method: 'POST',
       body: JSON.stringify({ startDate: params.startDate, endDate: params.endDate }),

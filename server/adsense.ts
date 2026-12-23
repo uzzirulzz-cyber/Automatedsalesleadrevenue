@@ -1,4 +1,14 @@
-import type { AdsenseAccount, AdsenseAccountStatus, AdsenseMetric, AdsenseReport, AdsenseSite, Ga4Metric, Ga4Property, Ga4Report, GoogleAdsenseGa4SyncResult } from '../src/types.ts';
+import type {
+  AdsenseAccount,
+  AdsenseAccountStatus,
+  AdsenseMetric,
+  AdsenseReport,
+  AdsenseSite,
+  Ga4Metric,
+  Ga4Property,
+  Ga4Report,
+  GoogleAdsenseGa4SyncResult,
+} from '../src/types.ts';
 
 const ADSENSE_API_BASE = 'https://adsense.googleapis.com/v2';
 const GA4_API_BASE = 'https://analyticsdata.googleapis.com/v1beta';
@@ -42,11 +52,7 @@ async function adsenseFetchJson<T>(
   return res.json();
 }
 
-async function ga4FetchJson<T>(
-  path: string,
-  accessToken: string,
-  body: Record<string, unknown>,
-): Promise<T> {
+async function ga4FetchJson<T>(path: string, accessToken: string, body: Record<string, unknown>): Promise<T> {
   const url = new URL(`${GA4_API_BASE}${path}`);
   const res = await fetch(url.toString(), {
     method: 'POST',
@@ -95,11 +101,6 @@ interface AdsenseCreateSiteResponse {
   platformHost?: string;
 }
 
-interface AdsenseSiteRequest {
-  domain: string;
-  platformHost?: string;
-}
-
 /* ------------------------------------------------------------------ */
 /* AdSense                                                            */
 /* ------------------------------------------------------------------ */
@@ -116,9 +117,15 @@ export async function listAdsenseAccounts(session: { accessToken: string }): Pro
   }));
 }
 
-export async function listAdsenseSites(session: { accessToken: string }, accountId: string): Promise<AdsenseSite[]> {
+export async function listAdsenseSites(
+  session: { accessToken: string },
+  accountId: string,
+): Promise<AdsenseSite[]> {
   const s = requireOAuthSession(session);
-  const data = await adsenseFetchJson<AdsenseSitesResponse>(`/accounts/${encodeURIComponent(accountId)}/sites`, s.accessToken);
+  const data = await adsenseFetchJson<AdsenseSitesResponse>(
+    `/accounts/${encodeURIComponent(accountId)}/sites`,
+    s.accessToken,
+  );
   return (data.sites || []).map((s) => ({
     id: String(s.id),
     name: String(s.name || s.domain || s.id),
@@ -233,7 +240,7 @@ interface Ga4RunReportResponse {
 /* GA4                                                                */
 /* ------------------------------------------------------------------ */
 
-export async function listGa4Properties(session: { accessToken: string }): Promise<Ga4Property[]> {
+export async function listGa4Properties(_session: { accessToken: string }): Promise<Ga4Property[]> {
   // GA4 Data API has no list-properties endpoint; property IDs are entered manually.
   return [];
 }
@@ -292,7 +299,7 @@ export async function runGa4Report(
   });
 
   const totals = data.totals || [];
-  const headerTotals = (totals[0]?.metricValues || []);
+  const headerTotals = totals[0]?.metricValues || [];
   const getTotal = (name: string) => {
     const idx = headerNames.indexOf(name);
     return idx >= 0 ? Number(headerTotals[idx]?.value || 0) : 0;
@@ -329,12 +336,22 @@ export async function syncDomainAdsenseGa4(
   const endDate = new Date().toISOString().slice(0, 10);
   const startDate = new Date(Date.now() - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  const adsenseResult = { synced: false, metrics: undefined as AdsenseMetric | undefined, error: '' as string };
+  const adsenseResult = {
+    synced: false,
+    metrics: undefined as AdsenseMetric | undefined,
+    error: '' as string,
+  };
   const ga4Result = { synced: false, metrics: undefined as Ga4Metric | undefined, error: '' as string };
 
   if (mapping.adsenseAccountId) {
     try {
-      const report = await generateAdsenseReport(s, mapping.adsenseAccountId, startDate, endDate, mapping.adsenseSiteId);
+      const report = await generateAdsenseReport(
+        s,
+        mapping.adsenseAccountId,
+        startDate,
+        endDate,
+        mapping.adsenseSiteId,
+      );
       adsenseResult.synced = true;
       adsenseResult.metrics = report.metrics;
     } catch (err: any) {

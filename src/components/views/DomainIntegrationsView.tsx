@@ -1,17 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  AlertCircle,
-  ArrowRight,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  Copy,
-  Plus,
-  RefreshCw,
-  ShieldAlert,
-  Trash2,
-  Users,
-} from 'lucide-react';
+import { ArrowRight, Clock, Copy, Plus, RefreshCw, Trash2, Users } from 'lucide-react';
 import type {
   CrmDomainIntegration,
   CrmIntegrationEvent,
@@ -54,11 +42,7 @@ interface DomainIntegrationsViewProps {
   onRefresh: () => void;
 }
 
-export function DomainIntegrationsView({
-  state,
-  onNotify,
-  onRefresh,
-}: DomainIntegrationsViewProps) {
+export function DomainIntegrationsView({ state, onNotify, onRefresh }: DomainIntegrationsViewProps) {
   const [domains, setDomains] = useState<CrmDomainIntegration[]>([]);
   const [events, setEvents] = useState<CrmIntegrationEvent[]>([]);
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
@@ -153,9 +137,7 @@ export function DomainIntegrationsView({
   const totalRevenue = domains.reduce((sum, d) => sum + d.attributed_revenue, 0);
   const connectedCount = domains.filter((d) => d.health_status === 'connected').length;
 
-  const domainEvents = events.filter(
-    (e) => !selectedDomain || e.source_domain === selectedDomain,
-  );
+  const domainEvents = events.filter((e) => !selectedDomain || e.source_domain === selectedDomain);
 
   return (
     <div className="space-y-6">
@@ -164,8 +146,8 @@ export function DomainIntegrationsView({
         <div>
           <h2 className="text-xl font-semibold text-white">Domain Integrations</h2>
           <p className="text-sm text-slate-400">
-            Central CRM ingestion for all PlayBeat ecosystem websites. Every domain reports leads,
-            customers, enquiries and sales into this single Global CRM.
+            Central CRM ingestion for all PlayBeat ecosystem websites. Every domain reports leads, customers,
+            enquiries and sales into this single Global CRM.
           </p>
         </div>
         <div className="flex gap-2">
@@ -201,9 +183,7 @@ export function DomainIntegrationsView({
       {/* Domain registry table */}
       <div className="bg-[#0b1322]/60 border border-white/10 rounded-xl p-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
-          <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider">
-            Domain registry
-          </h3>
+          <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider">Domain registry</h3>
           <button
             onClick={() => setSelectedDomain(null)}
             className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#1a3552] text-xs text-sky-300 ring-1 ring-sky-300/20 hover:bg-[#1a3552]/80"
@@ -228,10 +208,7 @@ export function DomainIntegrationsView({
             </thead>
             <tbody>
               {domains.map((d) => (
-                <tr
-                  key={d.id}
-                  className="border-b border-white/5 hover:bg-white/5 transition-colors group"
-                >
+                <tr key={d.id} className="border-b border-white/5 hover:bg-white/5 transition-colors group">
                   <td className="py-3">
                     <div className="flex items-center gap-2">
                       <div className="h-2 w-2 rounded-full" />
@@ -326,9 +303,7 @@ export function DomainIntegrationsView({
             />
           </div>
           <div className="md:col-span-2">
-            <label className="block text-xs font-medium text-slate-400 mb-1">
-              Business identity
-            </label>
+            <label className="block text-xs font-medium text-slate-400 mb-1">Business identity</label>
             <input
               name="business_identity"
               placeholder="e.g. Creed Bixby Ltd"
@@ -369,9 +344,7 @@ export function DomainIntegrationsView({
             </label>
           </div>
           <div className="md:col-span-4">
-            <label className="block text-xs font-medium text-slate-400 mb-1">
-              Permitted event types
-            </label>
+            <label className="block text-xs font-medium text-slate-400 mb-1">Permitted event types</label>
             <div className="flex flex-wrap gap-2">
               {DOMAIN_EVENT_TYPES.map((t) => {
                 const selected = form.permitted_event_types.includes(t);
@@ -413,9 +386,7 @@ export function DomainIntegrationsView({
         <div className="bg-[#0b1322]/60 border border-white/10 rounded-xl p-5">
           <div className="flex items-center gap-2 mb-4">
             <Clock className="h-4 w-4 text-sky-400" />
-            <h3 className="text-sm font-semibold text-slate-300">
-              Events for {selectedDomain}
-            </h3>
+            <h3 className="text-sm font-semibold text-slate-300">Events for {selectedDomain}</h3>
             <button
               onClick={() => setSelectedDomain(null)}
               className="ml-auto text-xs text-slate-500 hover:text-white underline"
@@ -510,9 +481,7 @@ function SummaryCard({ label, value, subtext, color }: SummaryCardProps) {
       <p className="text-xs font-medium text-slate-500">{label}</p>
       <div className="mt-1 flex items-baseline gap-1">
         <span className={`text-xl font-semibold ${color || 'text-white'}`}>{value}</span>
-        {subtext && (
-          <span className="text-xs text-slate-500 ml-1">· {subtext}</span>
-        )}
+        {subtext && <span className="text-xs text-slate-500 ml-1">· {subtext}</span>}
       </div>
     </div>
   );

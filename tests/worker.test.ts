@@ -564,9 +564,7 @@ describe('worker: sequential and concurrent requests (no cross-request I/O reuse
     const { env, cookie } = await authenticatedEnv();
 
     const responses = await Promise.all(
-      Array.from({ length: 20 }, (_, i) =>
-        get('/api/health', { headers: { Cookie: cookie } }, env),
-      ),
+      Array.from({ length: 20 }, () => get('/api/health', { headers: { Cookie: cookie } }, env)),
     );
 
     await Promise.all(
@@ -580,18 +578,10 @@ describe('worker: sequential and concurrent requests (no cross-request I/O reuse
   it('concurrent requests on different paths all succeed', async () => {
     const { env, cookie } = await authenticatedEnv();
 
-    const paths = [
-      '/api/health',
-      '/api/sales/lead',
-      '/dashboard',
-      '/reports',
-      '/auth/callback',
-    ];
+    const paths = ['/api/health', '/api/sales/lead', '/dashboard', '/reports', '/auth/callback'];
     const responses = await Promise.all(
       paths.flatMap((path) =>
-        Array.from({ length: 5 }, () =>
-          get(path, { headers: { Cookie: cookie } }, env),
-        ),
+        Array.from({ length: 5 }, () => get(path, { headers: { Cookie: cookie } }, env)),
       ),
     );
 
@@ -604,9 +594,7 @@ describe('worker: sequential and concurrent requests (no cross-request I/O reuse
   });
 
   it('concurrent logins with same PIN each get their own valid session', async () => {
-    const logins = await Promise.all(
-      Array.from({ length: 10 }, () => login({ pin: PIN })),
-    );
+    const logins = await Promise.all(Array.from({ length: 10 }, () => login({ pin: PIN })));
 
     await Promise.all(
       logins.map(async (response) => {
