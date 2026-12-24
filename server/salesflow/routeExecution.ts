@@ -58,7 +58,9 @@ export function createSalesFlowRunner(ctx: RouteContext) {
       return res.status(500).json({ error: (error as Error).message });
     }
 
-    if (options.write) await saveTenantState(database, principal.orgId, state);
+    const status = result.status ?? 200;
+    const succeeded = status >= 200 && status < 300;
+    if (options.write && succeeded) await saveTenantState(database, principal.orgId, state);
     if (options.audit) {
       await recordAudit(database, {
         orgId: principal.orgId,
@@ -67,10 +69,10 @@ export function createSalesFlowRunner(ctx: RouteContext) {
         action: options.audit.action,
         targetType: options.audit.targetType,
         targetId: options.audit.targetId ?? null,
-        outcome: 'success',
+        outcome: succeeded ? 'success' : 'failed',
       });
     }
-    return res.status(result.status ?? 200).json(result.body);
+    return res.status(status).json(result.body);
   };
 }
 

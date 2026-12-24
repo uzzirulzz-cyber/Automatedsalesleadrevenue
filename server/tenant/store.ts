@@ -44,11 +44,17 @@ export async function ensureTenantState(
     }
   }
   const ts = new Date().toISOString();
-  await db
-    .prepare('INSERT INTO tenant_states (org_id, state_json, version, updated_at) VALUES (?, ?, 1, ?)')
+  const insert = await db
+    .prepare(
+      'INSERT INTO tenant_states (org_id, state_json, version, updated_at) VALUES (?, ?, 1, ?) ON CONFLICT(org_id) DO NOTHING',
+    )
     .bind(orgId, JSON.stringify(payload), ts)
     .run();
-  return { created: true, version: 1 };
+  if (insert.meta.changes === 1) return { created: true, version: 1 };
+  // Another request initialized this workspace after the first read.
+  const current = await tenantStateMeta(db, orgId);
+  if (!current) throw new Error('Tenant state could not be initialized.');
+  return { created: false, version: current.version };
 }
 
 export async function loadTenantState(db: RelationalDb, orgId: string): Promise<EcosystemState> {

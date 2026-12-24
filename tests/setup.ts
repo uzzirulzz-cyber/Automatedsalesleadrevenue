@@ -5,6 +5,8 @@ import { afterAll } from 'vitest';
 
 const dataDirectory = mkdtempSync(path.join(tmpdir(), 'playbeat-tests-'));
 process.env.PLAYBEAT_DATA_DIR = dataDirectory;
+// Parallel HTTP suites use Vite middleware but must not compete for its HMR socket.
+process.env.DISABLE_HMR = 'true';
 
 /**
  * Hermeticity: server.ts calls dotenv at import time, so a developer's local .env
