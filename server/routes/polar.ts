@@ -58,70 +58,61 @@ export function registerPolarRoutes(app: Express, _ctx: RouteContext): void {
     }
   });
 
-  app.post(
-    '/api/polar/products',
-    validate('body', polarProductBody),
-    async (req, res) => {
-      try {
-        const { organizationId, name, description, priceUsdCents, recurringInterval } =
-          req.validated!.body as {
-            organizationId: string;
-            name: string;
-            description?: string;
-            priceUsdCents: number;
-            recurringInterval?: 'month' | 'year';
-          };
-        const product = await createPolarVerifiedProduct({
-          organizationId,
-          name,
-          description,
-          priceUsdCents,
-          recurringInterval,
-        });
-        const dbState = await loadDb();
-        appendAudit(
-          dbState,
-          'Polar Gateway',
-          `Published verified Polar product "${product.name}" (${product.id})`,
-        );
-        await saveDb(dbState);
-        const overview = await getPolarVerifiedOverview();
-        return res.status(201).json({ product, overview });
-      } catch (err: any) {
-        return res.status(400).json({ error: err?.message || 'Failed to create Polar product.' });
-      }
-    },
-  );
+  app.post('/api/polar/products', validate('body', polarProductBody), async (req, res) => {
+    try {
+      const { organizationId, name, description, priceUsdCents, recurringInterval } = req.validated!.body as {
+        organizationId: string;
+        name: string;
+        description?: string;
+        priceUsdCents: number;
+        recurringInterval?: 'month' | 'year';
+      };
+      const product = await createPolarVerifiedProduct({
+        organizationId,
+        name,
+        description,
+        priceUsdCents,
+        recurringInterval,
+      });
+      const dbState = await loadDb();
+      appendAudit(
+        dbState,
+        'Polar Gateway',
+        `Published verified Polar product "${product.name}" (${product.id})`,
+      );
+      await saveDb(dbState);
+      const overview = await getPolarVerifiedOverview();
+      return res.status(201).json({ product, overview });
+    } catch (err: any) {
+      return res.status(400).json({ error: err?.message || 'Failed to create Polar product.' });
+    }
+  });
 
-  app.post(
-    '/api/polar/checkout',
-    validate('body', polarCheckoutBody),
-    async (req, res) => {
-      try {
-        const { productId, customerEmail } = req.validated!.body as {
-          productId: string;
-          customerEmail?: string;
-        };
-        const successUrl = `${getAppUrl()}/?polar_checkout=success&checkout_id={CHECKOUT_ID}`;
-        const session = await createPolarCheckoutSession({
-          productId,
-          successUrl,
-          ...(customerEmail ? { customerEmail } : {}),
-        });
-        if (!session.url.startsWith('https://')) {
-          throw new Error('Polar returned an invalid checkout URL.');
-        }
-        const dbState = await loadDb();
-        appendAudit(
-          dbState,
-          'Polar Gateway',
-          `Created verified Polar checkout ${session.id} for product ${productId}`,
-        );
-        await saveDb(dbState);
-        return res.status(201).json(session);
-      } catch (err: any) {
-        return res.status(400).json({ error: err?.message || 'Failed to create Polar checkout.' });
+  app.post('/api/polar/checkout', validate('body', polarCheckoutBody), async (req, res) => {
+    try {
+      const { productId, customerEmail } = req.validated!.body as {
+        productId: string;
+        customerEmail?: string;
+      };
+      const successUrl = `${getAppUrl()}/?polar_checkout=success&checkout_id={CHECKOUT_ID}`;
+      const session = await createPolarCheckoutSession({
+        productId,
+        successUrl,
+        ...(customerEmail ? { customerEmail } : {}),
+      });
+      if (!session.url.startsWith('https://')) {
+        throw new Error('Polar returned an invalid checkout URL.');
       }
-    },
-  );
+      const dbState = await loadDb();
+      appendAudit(
+        dbState,
+        'Polar Gateway',
+        `Created verified Polar checkout ${session.id} for product ${productId}`,
+      );
+      await saveDb(dbState);
+      return res.status(201).json(session);
+    } catch (err: any) {
+      return res.status(400).json({ error: err?.message || 'Failed to create Polar checkout.' });
+    }
+  });
 }

@@ -163,34 +163,31 @@ export function registerAdsenseRoutes(app: Express, _ctx: RouteContext): void {
   });
 
   // Create or update a domain mapping
-  app.post(
-    '/api/adsense-ga4/mappings',
-    validate('body', adsenseGa4MappingBody),
-    async (req, res) => {
-      try {
-        const sid = req.cookies?.['oauth_session'] as string | undefined;
-        requireSession(sid); // ensure authenticated
-        const {
-          domain,
-          sourceId,
-          adsenseAccountId,
-          adsenseAccountName,
-          adsenseSiteId,
-          adsenseSiteName,
-          ga4PropertyId,
-          ga4PropertyName,
-          active,
-        } = req.validated!.body as {
-          domain: string;
-          sourceId: string;
-          adsenseAccountId?: string;
-          adsenseAccountName?: string;
-          adsenseSiteId?: string;
-          adsenseSiteName?: string;
-          ga4PropertyId?: string;
-          ga4PropertyName?: string;
-          active?: boolean;
-        };
+  app.post('/api/adsense-ga4/mappings', validate('body', adsenseGa4MappingBody), async (req, res) => {
+    try {
+      const sid = req.cookies?.['oauth_session'] as string | undefined;
+      requireSession(sid); // ensure authenticated
+      const {
+        domain,
+        sourceId,
+        adsenseAccountId,
+        adsenseAccountName,
+        adsenseSiteId,
+        adsenseSiteName,
+        ga4PropertyId,
+        ga4PropertyName,
+        active,
+      } = req.validated!.body as {
+        domain: string;
+        sourceId: string;
+        adsenseAccountId?: string;
+        adsenseAccountName?: string;
+        adsenseSiteId?: string;
+        adsenseSiteName?: string;
+        ga4PropertyId?: string;
+        ga4PropertyName?: string;
+        active?: boolean;
+      };
       const dbState = await loadDb();
       const mappings = loadMappings(dbState);
       const now = new Date().toISOString();

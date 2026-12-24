@@ -36,29 +36,25 @@ export function registerStorefrontRoutes(app: Express, _ctx: RouteContext): void
     }
   });
 
-  app.get(
-    '/api/storefront/catalog',
-    validate('query', storefrontCatalogQuery),
-    async (req, res) => {
-      try {
-        const { q, category, maxPriceUsd, limit, offset } = req.validated!.query as {
-          q: string;
-          category: string;
-          maxPriceUsd?: number;
-          limit: number;
-          offset: number;
-        };
-        const result = await queryVerifiedStorefrontProducts({
-          q,
-          category,
-          ...(maxPriceUsd !== undefined ? { maxPriceUsd } : {}),
-          limit,
-          offset,
-        });
-        return res.json(result);
-      } catch (err: any) {
-        return res.status(500).json({ error: err?.message || 'Catalog query failed.' });
-      }
-    },
-  );
+  app.get('/api/storefront/catalog', validate('query', storefrontCatalogQuery), async (req, res) => {
+    try {
+      const { q, category, maxPriceUsd, limit, offset } = req.validated!.query as {
+        q: string;
+        category: string;
+        maxPriceUsd?: number;
+        limit: number;
+        offset: number;
+      };
+      const result = await queryVerifiedStorefrontProducts({
+        q,
+        category,
+        ...(maxPriceUsd !== undefined ? { maxPriceUsd } : {}),
+        limit,
+        offset,
+      });
+      return res.json(result);
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || 'Catalog query failed.' });
+    }
+  });
 }

@@ -68,6 +68,7 @@ Non-Worker deployments (Node, Docker, Vercel) now authenticate every mutating
    or the legacy `ADMIN_TOKEN` (still works, plan to retire it).
 
 Enforcement mode:
+
 - `OPERATOR_AUTH_MODE=required` → always enforce (recommended for staging too)
 - unset → enforce only when `NODE_ENV=production` (default production behavior)
 - `OPERATOR_AUTH_MODE=off` → escape hatch, never in production

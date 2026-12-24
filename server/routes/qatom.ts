@@ -46,7 +46,9 @@ export function registerQatomRoutes(app: Express, _ctx: RouteContext): void {
   const handleQatomCatalogSearch = async (req: Request, res: Response) => {
     try {
       const input =
-        req.method === 'GET' ? (req.validated!.query as Record<string, unknown>) : (req.validated!.body as Record<string, unknown>);
+        req.method === 'GET'
+          ? (req.validated!.query as Record<string, unknown>)
+          : (req.validated!.body as Record<string, unknown>);
       const allowed = new Set(['query', 'kind', 'max_price_usd', 'limit']);
       const unknown = Object.keys(input).filter((k) => !allowed.has(k));
       if (unknown.length > 0) {
@@ -134,129 +136,109 @@ export function registerQatomRoutes(app: Express, _ctx: RouteContext): void {
     }
   };
 
-  app.get(
-    '/api/qatom/catalog-search',
-    validate('query', qatomCatalogSearchInput),
-    handleQatomCatalogSearch,
-  );
-  app.post(
-    '/api/qatom/catalog-search',
-    validate('body', qatomCatalogSearchInput),
-    handleQatomCatalogSearch,
-  );
+  app.get('/api/qatom/catalog-search', validate('query', qatomCatalogSearchInput), handleQatomCatalogSearch);
+  app.post('/api/qatom/catalog-search', validate('body', qatomCatalogSearchInput), handleQatomCatalogSearch);
 
-  app.post(
-    '/api/qatom/feedback',
-    validate('body', qatomFeedbackBody),
-    async (req, res) => {
-      const { message, rating } = req.validated!.body as { message: string; rating: number };
-      const dbState = await loadDb();
-      appendAudit(dbState, 'Qatom Agent Feedback', `[${rating}/5] ${message.slice(0, 140)}`);
-      await saveDb(dbState);
+  app.post('/api/qatom/feedback', validate('body', qatomFeedbackBody), async (req, res) => {
+    const { message, rating } = req.validated!.body as { message: string; rating: number };
+    const dbState = await loadDb();
+    appendAudit(dbState, 'Qatom Agent Feedback', `[${rating}/5] ${message.slice(0, 140)}`);
+    await saveDb(dbState);
 
-      return res.status(201).json({
-        result: {
-          recorded: true,
-          rating,
-          message,
-          recordedAt: new Date().toISOString(),
-        },
-        summary: `Feedback recorded (${rating}/5). Thank you for helping PlayBeat Digital improve.`,
+    return res.status(201).json({
+      result: {
+        recorded: true,
+        rating,
+        message,
+        recordedAt: new Date().toISOString(),
+      },
+      summary: `Feedback recorded (${rating}/5). Thank you for helping PlayBeat Digital improve.`,
+    });
+  });
+
+  app.post('/api/qatom/fulfil/service-quote', validate('body', qatomServiceQuoteBody), async (req, res) => {
+    const authCheck = verifyQatomFulfilmentBearer(req.headers.authorization);
+    if (!authCheck.ok) {
+      return res.status(401).json({ error: { code: 'unauthorized', message: authCheck.reason } });
+    }
+
+    const { sku, company_name, currency } = req.validated!.body as {
+      sku: string;
+      company_name: string;
+      currency: 'USD' | 'PKR';
+    };
+
+    const catalog = await loadVerifiedStorefrontCatalog(false);
+    const service = catalog.businessServices.find(
+      (s) => s.sku.toLowerCase() === sku.toLowerCase() || s.id.toLowerCase() === sku.toLowerCase(),
+    );
+    if (!service) {
+      return res.status(404).json({
+        error: { code: 'not_found', message: `No confirmed PlayBeat service found for SKU "${sku}".` },
       });
-    },
-  );
+    }
 
-  app.post(
-    '/api/qatom/fulfil/service-quote',
-    validate('body', qatomServiceQuoteBody),
-    async (req, res) => {
-      const authCheck = verifyQatomFulfilmentBearer(req.headers.authorization);
-      if (!authCheck.ok) {
-        return res.status(401).json({ error: { code: 'unauthorized', message: authCheck.reason } });
-      }
+    const quoteId = `PB-QATOM-${Date.now().toString(36).toUpperCase()}`;
+    const dbState = await loadDb();
+    appendAudit(
+      dbState,
+      'Qatom Fulfilment',
+      `Issued Qatom quote ${quoteId} for ${service.sku} (${company_name})`,
+    );
+    await saveDb(dbState);
 
-      const { sku, company_name, currency } = req.validated!.body as {
-        sku: string;
-        company_name: string;
-        currency: 'USD' | 'PKR';
-      };
+    return res.json({
+      result: {
+        quoteId,
+        issuedTo: company_name,
+        sku: service.sku,
+        name: service.name,
+        packageLevel: service.packageLevel,
+        deliveryTime: service.deliveryTime,
+        price: currency === 'PKR' ? service.recommendedPkr : service.optionalUsd,
+        currency,
+        deliverables: service.deliverables,
+        source: service.source,
+        issuedAt: new Date().toISOString(),
+      },
+      summary: `Issued verified quote ${quoteId} for ${service.name} (${currency} ${currency === 'PKR' ? service.recommendedPkr.toLocaleString() : service.optionalUsd.toLocaleString()}).`,
+    });
+  });
 
-      const catalog = await loadVerifiedStorefrontCatalog(false);
-      const service = catalog.businessServices.find(
-        (s) => s.sku.toLowerCase() === sku.toLowerCase() || s.id.toLowerCase() === sku.toLowerCase(),
-      );
-      if (!service) {
-        return res.status(404).json({
-          error: { code: 'not_found', message: `No confirmed PlayBeat service found for SKU "${sku}".` },
-        });
-      }
+  app.post('/api/qatom/fulfil/sku-verify', validate('body', qatomSkuVerifyBody), async (req, res) => {
+    const authCheck = verifyQatomFulfilmentBearer(req.headers.authorization);
+    if (!authCheck.ok) {
+      return res.status(401).json({ error: { code: 'unauthorized', message: authCheck.reason } });
+    }
 
-      const quoteId = `PB-QATOM-${Date.now().toString(36).toUpperCase()}`;
-      const dbState = await loadDb();
-      appendAudit(
-        dbState,
-        'Qatom Fulfilment',
-        `Issued Qatom quote ${quoteId} for ${service.sku} (${company_name})`,
-      );
-      await saveDb(dbState);
+    const { sku } = req.validated!.body as { sku: string };
 
-      return res.json({
-        result: {
-          quoteId,
-          issuedTo: company_name,
-          sku: service.sku,
-          name: service.name,
-          packageLevel: service.packageLevel,
-          deliveryTime: service.deliveryTime,
-          price: currency === 'PKR' ? service.recommendedPkr : service.optionalUsd,
-          currency,
-          deliverables: service.deliverables,
-          source: service.source,
-          issuedAt: new Date().toISOString(),
-        },
-        summary: `Issued verified quote ${quoteId} for ${service.name} (${currency} ${currency === 'PKR' ? service.recommendedPkr.toLocaleString() : service.optionalUsd.toLocaleString()}).`,
+    const catalog = await loadVerifiedStorefrontCatalog(false);
+    const product = catalog.digitalProducts.find(
+      (p) => p.sku.toLowerCase() === sku.toLowerCase() || p.publicCode.toLowerCase() === sku.toLowerCase(),
+    );
+    if (!product) {
+      return res.status(404).json({
+        error: { code: 'not_found', message: `SKU "${sku}" not found in confirmed storefront catalog.` },
       });
-    },
-  );
+    }
 
-  app.post(
-    '/api/qatom/fulfil/sku-verify',
-    validate('body', qatomSkuVerifyBody),
-    async (req, res) => {
-      const authCheck = verifyQatomFulfilmentBearer(req.headers.authorization);
-      if (!authCheck.ok) {
-        return res.status(401).json({ error: { code: 'unauthorized', message: authCheck.reason } });
-      }
-
-      const { sku } = req.validated!.body as { sku: string };
-
-      const catalog = await loadVerifiedStorefrontCatalog(false);
-      const product = catalog.digitalProducts.find(
-        (p) => p.sku.toLowerCase() === sku.toLowerCase() || p.publicCode.toLowerCase() === sku.toLowerCase(),
-      );
-      if (!product) {
-        return res.status(404).json({
-          error: { code: 'not_found', message: `SKU "${sku}" not found in confirmed storefront catalog.` },
-        });
-      }
-
-      return res.json({
-        result: {
-          sku: product.sku,
-          publicCode: product.publicCode,
-          name: product.name,
-          platform: product.platform,
-          region: product.region,
-          priceUsd: product.priceUsd,
-          pricePkr: product.pricePkr,
-          stockCount: product.stockCount,
-          stockStatus: product.stockStatus,
-          supplierVerified: product.supplierVerified,
-          source: product.source,
-          verifiedAt: new Date().toISOString(),
-        },
-        summary: `${product.name} (${product.publicCode}) is ${product.stockStatus} at $${product.priceUsd.toFixed(2)} USD.`,
-      });
-    },
-  );
+    return res.json({
+      result: {
+        sku: product.sku,
+        publicCode: product.publicCode,
+        name: product.name,
+        platform: product.platform,
+        region: product.region,
+        priceUsd: product.priceUsd,
+        pricePkr: product.pricePkr,
+        stockCount: product.stockCount,
+        stockStatus: product.stockStatus,
+        supplierVerified: product.supplierVerified,
+        source: product.source,
+        verifiedAt: new Date().toISOString(),
+      },
+      summary: `${product.name} (${product.publicCode}) is ${product.stockStatus} at $${product.priceUsd.toFixed(2)} USD.`,
+    });
+  });
 }

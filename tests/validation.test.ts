@@ -14,27 +14,15 @@ const TestSchema = z.object({
 function makeApp(): Express {
   const app = express();
   app.use(express.json());
-  app.post(
-    '/test',
-    validate('body', TestSchema),
-    (_req, res) => {
-      res.json({ ok: true, received: (_req as any).validated.body });
-    },
-  );
-  app.get(
-    '/test-query',
-    validate('query', TestSchema.omit({ age: true }).partial()),
-    (_req, res) => {
-      res.json({ ok: true, received: (_req as any).validated.query });
-    },
-  );
-  app.get(
-    '/test-params/:id',
-    validate('params', z.object({ id: z.string().min(1) })),
-    (_req, res) => {
-      res.json({ ok: true, received: (_req as any).validated.params });
-    },
-  );
+  app.post('/test', validate('body', TestSchema), (_req, res) => {
+    res.json({ ok: true, received: (_req as any).validated.body });
+  });
+  app.get('/test-query', validate('query', TestSchema.omit({ age: true }).partial()), (_req, res) => {
+    res.json({ ok: true, received: (_req as any).validated.query });
+  });
+  app.get('/test-params/:id', validate('params', z.object({ id: z.string().min(1) })), (_req, res) => {
+    res.json({ ok: true, received: (_req as any).validated.params });
+  });
   return app;
 }
 

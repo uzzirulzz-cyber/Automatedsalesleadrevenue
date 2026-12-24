@@ -52,10 +52,7 @@ describe('polarWebhook — signature verification', () => {
 
   it('falls back to serialized body when no raw body is available', () => {
     const body = { id: 'evt_ok_2' };
-    const error = verifyPolarWebhookSignature(
-      { body, signature: sign(JSON.stringify(body)) },
-      env(),
-    );
+    const error = verifyPolarWebhookSignature({ body, signature: sign(JSON.stringify(body)) }, env());
     expect(error).toBeNull();
   });
 });
@@ -75,10 +72,7 @@ describe('polarWebhook — replay protection', () => {
       acceptPolarWebhook({ body: JSON.parse(first), signature: sign(first), rawBody: first }, env()),
     ).toBeNull();
     expect(
-      acceptPolarWebhook(
-        { body: JSON.parse(second), signature: sign(second), rawBody: second },
-        env(),
-      ),
+      acceptPolarWebhook({ body: JSON.parse(second), signature: sign(second), rawBody: second }, env()),
     ).toBeNull();
   });
 });

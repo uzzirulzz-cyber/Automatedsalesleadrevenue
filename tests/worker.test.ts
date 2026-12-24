@@ -629,48 +629,48 @@ describe('worker: sequential and concurrent requests (no cross-request I/O reuse
   });
 });
 
-  describe('worker: domain bearer bypass for /api/domains/:sourceId/events', () => {
-    it('proxies domain bearer event requests to the Express handler', async () => {
-      const response = await worker.fetch(
-        new Request(`${ORIGIN}/api/domains/src-1/events`, {
-          method: 'POST',
-          headers: {
-            Authorization: 'Bearer domain-secret-123',
-            'x-domain-source': 'src-1',
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({ event_type: 'lead.created', source_domain: 'src-1' }),
-        }),
-        makeEnv(),
-        ctx,
-      );
-      expect(response.status).toBe(200);
-      expect(await response.text()).toContain('express-stub POST /api/domains/src-1/events');
-    });
-
-    it('rejects domain event requests without a bearer token', async () => {
-      const response = await worker.fetch(
-        new Request(`${ORIGIN}/api/domains/src-1/events`, {
-          method: 'POST',
-          headers: { 'x-domain-source': 'src-1' },
-          body: JSON.stringify({ event_type: 'lead.created', source_domain: 'src-1' }),
-        }),
-        makeEnv(),
-        ctx,
-      );
-      expect(response.status).toBe(401);
-    });
-
-    it('rejects domain event requests without x-domain-source header', async () => {
-      const response = await worker.fetch(
-        new Request(`${ORIGIN}/api/domains/src-1/events`, {
-          method: 'POST',
-          headers: { Authorization: 'Bearer domain-secret-123' },
-          body: JSON.stringify({ event_type: 'lead.created', source_domain: 'src-1' }),
-        }),
-        makeEnv(),
-        ctx,
-      );
-      expect(response.status).toBe(401);
-    });
+describe('worker: domain bearer bypass for /api/domains/:sourceId/events', () => {
+  it('proxies domain bearer event requests to the Express handler', async () => {
+    const response = await worker.fetch(
+      new Request(`${ORIGIN}/api/domains/src-1/events`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer domain-secret-123',
+          'x-domain-source': 'src-1',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ event_type: 'lead.created', source_domain: 'src-1' }),
+      }),
+      makeEnv(),
+      ctx,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('express-stub POST /api/domains/src-1/events');
   });
+
+  it('rejects domain event requests without a bearer token', async () => {
+    const response = await worker.fetch(
+      new Request(`${ORIGIN}/api/domains/src-1/events`, {
+        method: 'POST',
+        headers: { 'x-domain-source': 'src-1' },
+        body: JSON.stringify({ event_type: 'lead.created', source_domain: 'src-1' }),
+      }),
+      makeEnv(),
+      ctx,
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it('rejects domain event requests without x-domain-source header', async () => {
+    const response = await worker.fetch(
+      new Request(`${ORIGIN}/api/domains/src-1/events`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer domain-secret-123' },
+        body: JSON.stringify({ event_type: 'lead.created', source_domain: 'src-1' }),
+      }),
+      makeEnv(),
+      ctx,
+    );
+    expect(response.status).toBe(401);
+  });
+});

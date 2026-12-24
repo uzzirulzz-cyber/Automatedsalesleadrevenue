@@ -68,9 +68,7 @@ export function createAdminCredential(
 
   const active = store.values().filter((record) => isUsable(record, now));
   if (active.length >= MAX_ACTIVE_CREDENTIALS) {
-    throw new Error(
-      `Too many active admin credentials (max ${MAX_ACTIVE_CREDENTIALS}). Revoke one first.`,
-    );
+    throw new Error(`Too many active admin credentials (max ${MAX_ACTIVE_CREDENTIALS}). Revoke one first.`);
   }
 
   const id = `adm_${crypto.randomBytes(8).toString('hex')}`;

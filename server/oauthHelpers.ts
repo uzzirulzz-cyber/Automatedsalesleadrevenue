@@ -1,10 +1,6 @@
 import crypto from 'node:crypto';
 
-import {
-  deleteDurableSession,
-  getDurableSession,
-  saveDurableSession,
-} from './auth/sessionStore.ts';
+import { deleteDurableSession, getDurableSession, saveDurableSession } from './auth/sessionStore.ts';
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 const MAX_PENDING_STATES = 1000;

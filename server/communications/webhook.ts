@@ -51,8 +51,7 @@ const DEFAULT_REPLAY_WINDOW_MINUTES = 10;
 
 function replayWindowMs(env: Record<string, string | undefined>): number {
   const raw = Number(env['META_WEBHOOK_REPLAY_WINDOW_MINUTES']);
-  const minutes =
-    Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : DEFAULT_REPLAY_WINDOW_MINUTES;
+  const minutes = Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : DEFAULT_REPLAY_WINDOW_MINUTES;
   return minutes * 60 * 1000;
 }
 

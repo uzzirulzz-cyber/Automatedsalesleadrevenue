@@ -27,12 +27,12 @@ export const metaWhatsappSendBody = z
     templateName: z.string().optional(),
     languageCode: z.string().optional(),
   })
-  .refine(
-    (data) => data.mode === 'text' ? data.body !== undefined : true,
-    { message: 'body is required for text mode.', path: ['body'] },
-  )
-  .refine(
-    (data) => data.mode === 'template' ? data.templateName !== undefined : true,
-    { message: 'templateName is required for template mode.', path: ['templateName'] },
-  )
+  .refine((data) => (data.mode === 'text' ? data.body !== undefined : true), {
+    message: 'body is required for text mode.',
+    path: ['body'],
+  })
+  .refine((data) => (data.mode === 'template' ? data.templateName !== undefined : true), {
+    message: 'templateName is required for template mode.',
+    path: ['templateName'],
+  })
   .strict();

@@ -78,7 +78,9 @@ async function createApp(cfEnv: any = null): Promise<Express> {
       verify: (req, _res, buf) => {
         if (
           typeof req.url === 'string' &&
-          (req.url.startsWith('/api/communications/webhooks') || req.url.startsWith('/api/lp/webhooks/meta') || req.url.startsWith('/api/polar/webhook'))
+          (req.url.startsWith('/api/communications/webhooks') ||
+            req.url.startsWith('/api/lp/webhooks/meta') ||
+            req.url.startsWith('/api/polar/webhook'))
         ) {
           (req as any).rawBody = buf.toString('utf8');
         }

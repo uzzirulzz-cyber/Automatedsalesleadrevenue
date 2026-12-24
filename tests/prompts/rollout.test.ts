@@ -30,16 +30,13 @@ describe('prompt rollout', () => {
       .send({ model: 'm3', system_prompt: 'v3' });
 
     // Create a rollout for target 'draft_reply_target' pointing to version 3
-    const rollout = await request(app)
-      .post('/api/ai/prompts/rollout')
-      .set(auth)
-      .send({
-        prompt_key: 'ai_draft_reply',
-        version: 3,
-        target: 'draft_reply_target',
-        pct: 50,
-        status: 'active',
-      });
+    const rollout = await request(app).post('/api/ai/prompts/rollout').set(auth).send({
+      prompt_key: 'ai_draft_reply',
+      version: 3,
+      target: 'draft_reply_target',
+      pct: 50,
+      status: 'active',
+    });
     expect(rollout.status).toBe(201);
     expect(rollout.body.rollout.target).toBe('draft_reply_target');
     expect(rollout.body.rollout.version).toBe(3);

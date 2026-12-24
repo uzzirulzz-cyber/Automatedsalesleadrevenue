@@ -18,21 +18,21 @@ This report documents the autonomous repair mission for the PlayBeat Digital mon
 
 ### vitest.config.ts Thresholds
 
-| Metric | Global Threshold | Global Actual | Status |
-|--------|-----------------|---------------|--------|
-| Lines | 85% | 89.5% | PASS |
-| Statements | 85% | 89.87% | PASS |
-| Functions | 85% | 91.96% | PASS |
-| Branches | 80% | 79.32% | FAIL (0.68% short) |
+| Metric     | Global Threshold | Global Actual | Status             |
+| ---------- | ---------------- | ------------- | ------------------ |
+| Lines      | 85%              | 89.5%         | PASS               |
+| Statements | 85%              | 89.87%        | PASS               |
+| Functions  | 85%              | 91.96%        | PASS               |
+| Branches   | 80%              | 79.32%        | FAIL (0.68% short) |
 
 ### Per-File Thresholds
 
-| File | Lines | Branches | Threshold | Status |
-|------|-------|----------|-----------|--------|
-| `server/requestValidation.ts` | 98.38% | 97.07% | 95% / 90% | PASS |
-| `worker.ts` | 100% | 100% | 95% / 95% | PASS |
-| `server/salesagent.ts` | 98.37% | 92.05% | 95% / 90% | PASS |
-| `server/adsense.ts` | 97.61% | 75.2% | (none set) | N/A |
+| File                          | Lines  | Branches | Threshold  | Status |
+| ----------------------------- | ------ | -------- | ---------- | ------ |
+| `server/requestValidation.ts` | 98.38% | 97.07%   | 95% / 90%  | PASS   |
+| `worker.ts`                   | 100%   | 100%     | 95% / 95%  | PASS   |
+| `server/salesagent.ts`        | 98.37% | 92.05%   | 95% / 90%  | PASS   |
+| `server/adsense.ts`           | 97.61% | 75.2%    | (none set) | N/A    |
 
 ### Coverage Gaps Remaining
 
@@ -117,6 +117,7 @@ Backward-compatible barrel re-exports were preserved in `server/db/index.ts`, `s
 ### Input Validation
 
 All request boundaries validated via `server/requestValidation.ts`:
+
 - Wallet transactions, trades, leads, campaigns, WhatsApp messages, points actions, settings patches, communication channels, conversation messages, domain integrations, domain event ingests
 - Slug validation: lowercase alphanumeric with hyphens, no leading/trailing hyphens, no consecutive hyphens, 1-64 chars
 - Domain validation: lowercase alphanumeric with hyphens, 1-253 chars
@@ -138,15 +139,15 @@ All request boundaries validated via `server/requestValidation.ts`:
 
 ### Configuration Files
 
-| File | Status |
-|------|--------|
-| `wrangler.toml` | Present — Cloudflare Workers config |
-| `vercel.json` | Present — Vercel deployment config |
-| `docker-compose.yml` | Present — local development |
-| `Dockerfile` | Present — containerization |
-| `vite.config.ts` | Present — Vite build config |
-| `tsconfig.json` | Present — TypeScript config |
-| `package.json` | Present — dependencies and scripts |
+| File                 | Status                              |
+| -------------------- | ----------------------------------- |
+| `wrangler.toml`      | Present — Cloudflare Workers config |
+| `vercel.json`        | Present — Vercel deployment config  |
+| `docker-compose.yml` | Present — local development         |
+| `Dockerfile`         | Present — containerization          |
+| `vite.config.ts`     | Present — Vite build config         |
+| `tsconfig.json`      | Present — TypeScript config         |
+| `package.json`       | Present — dependencies and scripts  |
 
 ### Database
 
@@ -190,27 +191,28 @@ All request boundaries validated via `server/requestValidation.ts`:
 
 ## 10. Test Suite Summary
 
-| Test File | Tests | Status |
-|-----------|-------|--------|
-| tests/requestValidation.test.ts | 61 | PASS |
-| tests/adsense.test.ts | 18 | PASS |
-| tests/db.test.ts | 15 | PASS |
-| tests/metaGcp.test.ts | 37 | PASS |
-| tests/worker.test.ts | 60 | PASS |
-| tests/salesagent.test.ts | 46 | PASS |
-| tests/server.test.ts | 6 | PASS |
-| tests/oauthHelpers.test.ts | 34 | PASS |
-| tests/qatomStorefront.test.ts | 52 | PASS |
-| tests/agentsInfra.test.ts | 75 | PASS |
-| tests/mergeState.test.ts | 48 | PASS |
-| (10 additional test files) | 318 | PASS |
-| **Total** | **770** | **PASS** |
+| Test File                       | Tests   | Status   |
+| ------------------------------- | ------- | -------- |
+| tests/requestValidation.test.ts | 61      | PASS     |
+| tests/adsense.test.ts           | 18      | PASS     |
+| tests/db.test.ts                | 15      | PASS     |
+| tests/metaGcp.test.ts           | 37      | PASS     |
+| tests/worker.test.ts            | 60      | PASS     |
+| tests/salesagent.test.ts        | 46      | PASS     |
+| tests/server.test.ts            | 6       | PASS     |
+| tests/oauthHelpers.test.ts      | 34      | PASS     |
+| tests/qatomStorefront.test.ts   | 52      | PASS     |
+| tests/agentsInfra.test.ts       | 75      | PASS     |
+| tests/mergeState.test.ts        | 48      | PASS     |
+| (10 additional test files)      | 318     | PASS     |
+| **Total**                       | **770** | **PASS** |
 
 ---
 
 ## Conclusion
 
 The autonomous repair mission has achieved:
+
 - All per-file coverage thresholds met (`requestValidation.ts`, `worker.ts`, `salesagent.ts`)
 - 770 tests passing across 20 test files
 - `org.playbeat.digital` added to AdSense/GA4 domain list

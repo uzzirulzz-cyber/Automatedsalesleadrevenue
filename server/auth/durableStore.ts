@@ -124,5 +124,4 @@ export class DurableJsonMap<T> {
       this.persistNow();
     }
   }
-
 }

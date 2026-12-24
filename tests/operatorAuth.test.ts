@@ -98,9 +98,7 @@ describe('operatorAuth — enforceOperatorAuth', () => {
     const anon = await request(app).get('/api/auth/admin-credentials');
     expect(anon.status).toBe(401);
 
-    const create = await request(app)
-      .post('/api/auth/admin-credentials')
-      .send({ label: 'should-not-mint' });
+    const create = await request(app).post('/api/auth/admin-credentials').send({ label: 'should-not-mint' });
     expect(create.status).toBe(401);
 
     const list = await request(app)

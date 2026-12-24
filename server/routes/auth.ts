@@ -44,58 +44,53 @@ const STATE_COOKIE_OPTIONS = {
  * GCP overview. Handlers extracted verbatim from the former createApp().
  */
 export function registerAuthRoutes(app: Express, _ctx: RouteContext): void {
-  app.get(
-    '/api/auth/url',
-    validate('query', authUrlQuery),
-    async (req, res) => {
-      const clientId = (process.env['GOOGLE_CLIENT_ID'] || '').trim();
-      if (!clientId) {
-        return res.status(500).json({
-          error: 'GOOGLE_CLIENT_ID is not configured in Settings > Secrets.',
-        });
-      }
-
-      const { scopeMode, callbackPath } = req.validated!.query as {
-        scopeMode: 'identity' | 'gcp' | 'adsense';
-        callbackPath: '/auth/callback' | '/api/callback' | '/api/callbacl';
-      };
-      const requestedCallback =
-        ['/auth/callback', '/api/callback', '/api/callbacl'].includes(callbackPath)
-          ? callbackPath
-          : '/auth/callback';
-
-      const redirectUri = getRedirectUri(requestedCallback);
-      const { state, nonce } = createOAuthState(redirectUri);
-      res.cookie(STATE_COOKIE_NAME, nonce, {
-        ...STATE_COOKIE_OPTIONS,
-        maxAge: 10 * 60 * 1000,
+  app.get('/api/auth/url', validate('query', authUrlQuery), async (req, res) => {
+    const clientId = (process.env['GOOGLE_CLIENT_ID'] || '').trim();
+    if (!clientId) {
+      return res.status(500).json({
+        error: 'GOOGLE_CLIENT_ID is not configured in Settings > Secrets.',
       });
+    }
 
-      const scope =
-        scopeMode === 'gcp'
-          ? 'openid email profile https://www.googleapis.com/auth/cloud-platform.read-only'
-          : scopeMode === 'adsense'
-            ? 'openid email profile https://www.googleapis.com/auth/adsense'
-            : 'openid email profile';
+    const { scopeMode, callbackPath } = req.validated!.query as {
+      scopeMode: 'identity' | 'gcp' | 'adsense';
+      callbackPath: '/auth/callback' | '/api/callback' | '/api/callbacl';
+    };
+    const requestedCallback = ['/auth/callback', '/api/callback', '/api/callbacl'].includes(callbackPath)
+      ? callbackPath
+      : '/auth/callback';
 
-      const params = new URLSearchParams({
-        client_id: clientId,
-        redirect_uri: redirectUri,
-        response_type: 'code',
-        scope,
-        access_type: 'offline',
-        include_granted_scopes: 'true',
-        prompt: 'consent',
-        state,
-      });
+    const redirectUri = getRedirectUri(requestedCallback);
+    const { state, nonce } = createOAuthState(redirectUri);
+    res.cookie(STATE_COOKIE_NAME, nonce, {
+      ...STATE_COOKIE_OPTIONS,
+      maxAge: 10 * 60 * 1000,
+    });
 
-      return res.json({
-        url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
-        redirectUri,
-        scope,
-      });
-    },
-  );
+    const scope =
+      scopeMode === 'gcp'
+        ? 'openid email profile https://www.googleapis.com/auth/cloud-platform.read-only'
+        : scopeMode === 'adsense'
+          ? 'openid email profile https://www.googleapis.com/auth/adsense'
+          : 'openid email profile';
+
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      scope,
+      access_type: 'offline',
+      include_granted_scopes: 'true',
+      prompt: 'consent',
+      state,
+    });
+
+    return res.json({
+      url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
+      redirectUri,
+      scope,
+    });
+  });
 
   app.get(['/auth/callback', '/auth/callback/', '/api/callback', '/api/callbacl'], async (req, res) => {
     const error = typeof req.query['error'] === 'string' ? req.query['error'] : undefined;
@@ -226,44 +221,36 @@ export function registerAuthRoutes(app: Express, _ctx: RouteContext): void {
     return res.json({ credentials: listAdminCredentials(), operatorAuth: operatorAuthEnabled() });
   });
 
-  app.post(
-    '/api/auth/admin-credentials',
-    validate('body', adminCredentialCreateBody),
-    (req, res) => {
-      if (!isOperatorRequest(req)) {
-        return res.status(401).json({ error: 'Operator authentication required.' });
-      }
-      try {
-        const { label, ttlDays } = req.validated!.body as { label: string; ttlDays: number };
-        const session = getSessionEntry(req.cookies?.[SESSION_COOKIE_NAME] as string | undefined);
-        const createdBy = session?.user?.email || 'operator';
-        const { record, token } = createAdminCredential(label, createdBy, ttlDays);
-        return res.status(201).json({
-          credential: record,
-          token,
-          warning: 'Store this token now — it is shown only once and cannot be recovered.',
-        });
-      } catch (err: any) {
-        return res.status(400).json({ error: err?.message || 'Failed to create credential.' });
-      }
-    },
-  );
+  app.post('/api/auth/admin-credentials', validate('body', adminCredentialCreateBody), (req, res) => {
+    if (!isOperatorRequest(req)) {
+      return res.status(401).json({ error: 'Operator authentication required.' });
+    }
+    try {
+      const { label, ttlDays } = req.validated!.body as { label: string; ttlDays: number };
+      const session = getSessionEntry(req.cookies?.[SESSION_COOKIE_NAME] as string | undefined);
+      const createdBy = session?.user?.email || 'operator';
+      const { record, token } = createAdminCredential(label, createdBy, ttlDays);
+      return res.status(201).json({
+        credential: record,
+        token,
+        warning: 'Store this token now — it is shown only once and cannot be recovered.',
+      });
+    } catch (err: any) {
+      return res.status(400).json({ error: err?.message || 'Failed to create credential.' });
+    }
+  });
 
-  app.delete(
-    '/api/auth/admin-credentials/:id',
-    validate('params', adminCredentialParams),
-    (req, res) => {
-      if (!isOperatorRequest(req)) {
-        return res.status(401).json({ error: 'Operator authentication required.' });
-      }
-      const { id } = req.validated!.params as { id: string };
-      const revoked = revokeAdminCredential(id);
-      if (!revoked) {
-        return res.status(404).json({ error: 'Credential not found.' });
-      }
-      return res.json({ revoked });
-    },
-  );
+  app.delete('/api/auth/admin-credentials/:id', validate('params', adminCredentialParams), (req, res) => {
+    if (!isOperatorRequest(req)) {
+      return res.status(401).json({ error: 'Operator authentication required.' });
+    }
+    const { id } = req.validated!.params as { id: string };
+    const revoked = revokeAdminCredential(id);
+    if (!revoked) {
+      return res.status(404).json({ error: 'Credential not found.' });
+    }
+    return res.json({ revoked });
+  });
 
   // Google Cloud Platform Overview & Telemetry (eternal-concept-516821-r3)
   app.get('/api/gcp/overview', async (req, res) => {
