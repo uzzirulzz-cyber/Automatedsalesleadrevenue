@@ -11,7 +11,7 @@ import type {
 import { appendAudit } from '../db/state.ts';
 import { loadDb, nowStamp, saveDb } from '../db/connection.ts';
 import { sendWhatsAppCloudMessage } from '../meta/index.ts';
-import { envTruthy } from './env.ts';
+import { envTruthy, emailSender } from './env.ts';
 
 const RESEND_API_BASE = 'https://api.resend.com';
 
@@ -56,12 +56,17 @@ export async function sendMessage(
   const timestamp = nowStamp();
   const messageId = newMessageId();
 
+  const from =
+    provider.channel === 'email'
+      ? emailSender(env.SENDER_FROM, input.from, provider.senderIdentity)
+      : (input.from ?? provider.senderIdentity ?? 'PlayBeat Digital');
+
   const message: CommunicationMessage = {
     id: messageId,
     conversationId: `CONV-PENDING-${messageId}`,
     channel: input.channel,
     direction: 'out',
-    from: input.from ?? provider.senderIdentity ?? 'PlayBeat Digital',
+    from: from ?? '',
     to: input.to,
     subject: input.subject,
     body: input.body,
@@ -85,7 +90,7 @@ export async function sendMessage(
   } else {
     switch (provider.channel) {
       case 'email': {
-        sendResult = await sendResendEmail(input, provider, env, idempotencyKey);
+        sendResult = await sendResendEmail(input, from, env, idempotencyKey);
         break;
       }
       case 'whatsapp': {
@@ -116,7 +121,7 @@ export async function sendMessage(
   appendAudit(
     state,
     'PlayBeat Communications',
-    `${sendResult.ok ? 'Sent' : 'Failed to send'} ${provider.channel} message to ${input.to} via ${provider.name}`,
+    `${sendResult.ok ? 'Sent' : 'Failed to send'} ${provider.channel} message ${messageId} via ${provider.name}`,
     sendResult.ok ? 'info' : 'warning',
   );
 
@@ -134,14 +139,17 @@ export function newConversationId(): string {
 
 async function sendResendEmail(
   input: SendMessageInput,
-  provider: CommunicationProvider,
+  from: string | undefined,
   env: Record<string, string | undefined>,
   idempotencyKey: string,
 ): Promise<{ ok: boolean; providerMessageId?: string; error?: string }> {
-  const apiKey = env['RESEND_API_KEY'];
+  const apiKey = env['RESEND_API_KEY']?.trim();
   if (!apiKey) {
     return { ok: false, error: 'RESEND_API_KEY is not configured in Settings > Secrets.' };
   }
+
+  if (!from)
+    return { ok: false, error: 'Configure SENDER_FROM or a valid sender identity before sending email.' };
 
   try {
     const res = await fetch(`${RESEND_API_BASE}/emails`, {
@@ -152,7 +160,7 @@ async function sendResendEmail(
         'Idempotency-Key': idempotencyKey,
       },
       body: JSON.stringify({
-        from: input.from ?? provider.senderIdentity ?? 'PlayBeat Digital <business@playbeat.digital>',
+        from,
         to: [input.to],
         subject: input.subject ?? '(no subject)',
         html: `<p>${input.body.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`,
@@ -180,7 +188,7 @@ async function sendWhatsApp(
   provider: CommunicationProvider,
   env: Record<string, string | undefined>,
 ): Promise<{ ok: boolean; providerMessageId?: string; error?: string }> {
-  const accessToken = env['META_ACCESS_TOKEN'];
+  const accessToken = env['META_ACCESS_TOKEN']?.trim();
   if (!accessToken) {
     return { ok: false, error: 'META_ACCESS_TOKEN is not configured in Settings > Secrets.' };
   }

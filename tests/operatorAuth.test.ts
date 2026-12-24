@@ -66,7 +66,7 @@ describe('operatorAuth — enforceOperatorAuth', () => {
   it('accepts a durable OAuth session cookie as an operator credential', async () => {
     process.env['OPERATOR_AUTH_MODE'] = 'required';
     const sid = 'test-session-cookie-1';
-    saveSessionEntry(sid, 'access-token', { email: 'ops@playbeat.digital', name: 'Ops' }, []);
+    saveSessionEntry(sid, 'access-token', { email: 'ops@example.org', name: 'Ops' }, []);
     try {
       const response = await request(app)
         .post('/api/leads')

@@ -125,10 +125,10 @@ export function makeEnv(db: FakeD1, overrides: Row = {}): any {
     DAILY_OUTREACH_CAP: '40',
     DAILY_NEW_LEADS_TARGET: '10',
     SENDER_CHANNEL: 'resend', // set, but no RESEND_API_KEY -> manual send path
-    SENDER_FROM: 'business@playbeat.digital',
+    SENDER_FROM: 'business@example.org',
     SENDER_NAME: 'PlayBeat Digital',
     SENDER_ADDRESS: 'PlayBeat Digital, Dubai, UAE',
-    OWNER_EMAIL: 'admin@playbeat.digital',
+    OWNER_EMAIL: 'admin@example.org',
     ...overrides,
   };
 }

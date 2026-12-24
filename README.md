@@ -149,31 +149,37 @@ GPU runtime. See the [architecture guide](docs/ARCHITECTURE.md) for the paths ch
 
 ## Quick Start
 
-```powershell
+Use Node 22.13 or newer in the Node 22 line and npm 10 or newer. In a clean
+checkout, open a terminal in the directory containing `package-lock.json`.
+Leave `.env` and `.env.local` absent. The first install needs registry access
+unless every dependency is cached.
+
+```sh
 npm ci
+npm run smoke:local
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000`. Express and Vite share one port. No provider accounts,
-`.env` file or external database are required. Local development grants the default
-organization's owner role on loopback. Do not expose that server to untrusted networks.
+The smoke check should print two passes, with `MOCK_MODE` unset and enabled.
+It stops both temporary servers. The last command starts your development
+server at [127.0.0.1:3000](http://127.0.0.1:3000). Stop it with Ctrl+C.
+Development grants local owner access by default. Keep the server on loopback.
 
-To verify a clean checkout before adding configuration, run `npm run smoke:local`
-and `npm test`. The smoke check starts the development entry point twice with
-temporary storage, first with default settings and then with `MOCK_MODE=true`.
-It exercises the browser entry module, health, workspace data and SQLite tenant
-identity. Mock mode allows simulated agent entry points. It does not start agents
-or emulate external APIs. D1-only features such as domain registration require
-a Worker binding. See [architecture](docs/ARCHITECTURE.md) for the runtime split.
+[Verify the workspace and run a sales workflow](docs/ONBOARDING.md) ·
+[Configure integrations](#configuration) · [Contributor checks](CONTRIBUTING.md)
 
-For production frontend build:
+### Production build and Docker
+
+For a local preview of the built frontend, use a separate PowerShell session.
 
 ```powershell
 npm run build
+$env:NODE_ENV = 'production'
+$env:PLAYBEAT_HOST = '127.0.0.1'
 npm start
 ```
 
-`npm start` is intended for the Node/Express server. Set `NODE_ENV=production` before starting it so Express serves `dist/` instead of Vite middleware.
+This serves `dist/` through Express. Close the session after stopping the server so the production settings do not affect development.
 
 To run the production server in Docker, configure a private `.env` from `.env.example` and run:
 
@@ -378,7 +384,7 @@ network metadata policies before enabling external reporting.
 
 ## Configuration
 
-Copy `.env.example` to `.env` and populate only the integrations you use. Never commit `.env`, private keys, access tokens, S3 credentials, or OAuth secrets.
+For local integrations, create a private `.env` with only the variables you need. Use `.env.example` as a reference. Its sample values can activate provider code paths. Never commit `.env`, private keys, access tokens, S3 credentials, or OAuth secrets.
 
 | Variable                                                                                                                                                                                               | Purpose                                                |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
@@ -407,7 +413,7 @@ In production, store secrets in the Cloudflare Worker secret store or the Node h
 
 ## Local Demo Mode vs Provider-Dependent Features
 
-The application runs in demo/local mode with no provider credentials: copy `.env.example` to `.env`, run `npm run dev`, and `npm test` passes against file-backed local state.
+Follow the [quick start](#quick-start) without a local environment file. Run `npm test` separately. Local mode uses file storage and SQLite. Setting `MOCK_MODE=true` allows simulated agent entry points. It does not start agents or emulate external APIs.
 
 ### Works without any provider credentials (local demo)
 
@@ -425,7 +431,7 @@ The application runs in demo/local mode with no provider credentials: copy `.env
 - Qatom fulfilment and storefront catalogue search — `QATOM_API_KEY`, `QATOM_FULFILMENT_TOKEN`, GitHub store token
 - Google OAuth/GCP — `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 - AWS S3-compatible storage — `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
-- Resend outreach email — `RESEND_API_KEY`, `OWNER_EMAIL`
+- Resend sales outreach — `SENDER_CHANNEL=resend`, `RESEND_API_KEY`, `SENDER_FROM`. Daily owner reports also need `OWNER_EMAIL`.
 - TRON Grid USDT verification — `TRONGRID_API_KEY`
 - NVIDIA / Gemini AI insights — `NVIDIA_API_KEY`, `GEMINI_API_KEY`
 
@@ -606,9 +612,11 @@ using the [operations runbook](RUNBOOK.md).
 See:
 
 - `CONTRIBUTING.md`: Development and pull-request requirements
-- `CHANGELOG.md`: Release history
+- [Changelog](CHANGELOG.md) for unreleased changes and regression tests
 - `RUNBOOK.md`: Secret rotation, deployment, rollback, monitoring, and incident procedures
 
-## License
+## Copyright
 
-This project is distributed under the Apache License 2.0. See [LICENSE](./LICENSE) for the full text.
+Copyright 2026 PLAYBEAT DIGITAL (PRIVATE) LIMITED
+
+Third-party components retain their own licenses. See the package manifests and lockfile for dependency details.

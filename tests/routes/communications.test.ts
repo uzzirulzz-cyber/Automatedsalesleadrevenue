@@ -33,6 +33,7 @@ describe('Communications route module (server/routes/communications.ts)', () => 
 
   it('GET /api/communications/providers probes configured email/WhatsApp providers', async () => {
     vi.stubEnv('RESEND_API_KEY', 'resend-route-key');
+    vi.stubEnv('SENDER_FROM', 'ops@example.org');
     vi.stubEnv('META_ACCESS_TOKEN', 'meta-route-token');
 
     const response = await request(app).get('/api/communications/providers');
@@ -197,6 +198,7 @@ describe('Communications route module (server/routes/communications.ts)', () => 
     emailProvider.operational = true;
     await saveDb(db);
     vi.stubEnv('RESEND_API_KEY', 'resend-route-key');
+    vi.stubEnv('SENDER_FROM', 'ops@example.org');
 
     const sent = await request(app)
       .post(`/api/communications/conversations/${conversationId}/messages`)
@@ -222,6 +224,7 @@ describe('Communications route module (server/routes/communications.ts)', () => 
 
   it('POST /api/communications/send validates input and sends a tracked email message', async () => {
     vi.stubEnv('RESEND_API_KEY', 'resend-route-key');
+    vi.stubEnv('SENDER_FROM', 'ops@example.org');
 
     const invalid = await request(app)
       .post('/api/communications/send')
@@ -254,7 +257,7 @@ describe('Communications route module (server/routes/communications.ts)', () => 
     });
     expect(sent.body.state.audits[0].actor).toBe('PlayBeat Communications');
     expect(sent.body.state.audits[0].action).toContain(
-      'Sent email message to ops@buyer.example via Email (Resend)',
+      `Sent email message ${sent.body.message.id} via Email (Resend)`,
     );
   }, 10_000);
 
@@ -281,6 +284,7 @@ describe('Communications route module (server/routes/communications.ts)', () => 
 
   it('GET /api/communications/history/:entityType/:entityId filters by entity and 400s on bad type', async () => {
     vi.stubEnv('RESEND_API_KEY', 'resend-route-key');
+    vi.stubEnv('SENDER_FROM', 'ops@example.org');
     // Customer history matches the string path param against customerId.
     const customerMessage = await request(app).post('/api/communications/send').send({
       channel: 'email',

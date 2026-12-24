@@ -4,8 +4,8 @@
 //   npx tsx scripts/tenant-ops.ts migrate
 //   npx tsx scripts/tenant-ops.ts health [--org default]
 //   npx tsx scripts/tenant-ops.ts create-org --name "Acme Ltd" --slug acme --currency USD
-//   npx tsx scripts/tenant-ops.ts invite --org acme --email rep@acme.example --role rep
-//   npx tsx scripts/tenant-ops.ts principal --org acme --email rep@acme.example --label crm-sync
+//   npx tsx scripts/tenant-ops.ts invite --org acme --email rep@example.com --role rep
+//   npx tsx scripts/tenant-ops.ts principal --org acme --email rep@example.com --label crm-sync
 //   npx tsx scripts/tenant-ops.ts members --org acme
 //   npx tsx scripts/tenant-ops.ts audit --org acme --limit 20
 //   npx tsx scripts/tenant-ops.ts backup --out backups/tenant-YYYYMMDD.sql

@@ -143,8 +143,8 @@ Available roles: Project Manager, Solution Architect, Frontend Developer, Backen
 Return JSON:
 {
   "team": [
-    {"role": "Project Manager", "name": "Sarah Chen", "email": "sarah@playbeat.digital", "allocationPct": 50},
-    {"role": "Solution Architect", "name": "Marcus Johnson", "email": "marcus@playbeat.digital", "allocationPct": 30}
+    {"role": "Project Manager", "name": "Sarah Chen", "email": "sarah@example.org", "allocationPct": 50},
+    {"role": "Solution Architect", "name": "Marcus Johnson", "email": "marcus@example.org", "allocationPct": 30}
   ]
 }`;
 

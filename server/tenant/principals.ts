@@ -1,4 +1,4 @@
-import crypto from 'node:crypto';
+import { issueAdminBearer } from '../auth/bearer.ts';
 import type { RelationalDb } from '../db/relational.ts';
 import { type Role } from './roles.ts';
 import { recordAudit } from './audit.ts';
@@ -8,7 +8,8 @@ export async function createPrincipal(
   db: RelationalDb,
   input: { userId: string; label?: string; token?: string; expiresAt?: string | null },
 ): Promise<{ principalId: string; token: string }> {
-  const token = input.token ?? `pbadm_${crypto.randomBytes(32).toString('hex')}`;
+  if (input.token !== undefined && !input.token.trim()) throw new Error('Empty principal credential.');
+  const token = input.token ?? issueAdminBearer();
   const principalId = id('prn');
   await db
     .prepare(
@@ -32,11 +33,12 @@ export interface PrincipalMatch {
   principalId: string;
 }
 
-export async function findPrincipal(db: RelationalDb, token: string): Promise<PrincipalMatch | null> {
+export async function findPrincipal(db: RelationalDb, bearer: string): Promise<PrincipalMatch | null> {
+  if (!bearer?.trim()) return null;
   const row = (
     await db
       .prepare('SELECT * FROM auth_principals WHERE credential_hash = ?')
-      .bind(hash(String(token || '')))
+      .bind(hash(bearer))
       .all<{ user_id: string; id: string; expires_at: string | null; revoked_at: string | null }>()
   ).results[0];
   if (!row || row.revoked_at) return null;

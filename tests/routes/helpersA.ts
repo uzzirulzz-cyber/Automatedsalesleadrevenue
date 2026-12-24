@@ -336,7 +336,7 @@ export const masterFetch: FetchHandler = (url, init) => {
     if (url.includes('pb%3Aadmin%3Achannels%3Av1')) {
       return {
         body: {
-          facebook: { connected: true, connectedEmail: 'ops@playbeat.digital', accountId: '123456789012345' },
+          facebook: { connected: true, connectedEmail: 'ops@example.org', accountId: '123456789012345' },
         },
       };
     }
@@ -362,7 +362,7 @@ export const masterFetch: FetchHandler = (url, init) => {
           orders: [
             {
               orderId: 'ORD-ROUTE-1',
-              customerEmail: 'buyer@playbeat.digital',
+              customerEmail: 'buyer@example.org',
               customerMobile: '+923001234567',
               paymentRail: 'USDT',
               manualChannel: 'Storefront',

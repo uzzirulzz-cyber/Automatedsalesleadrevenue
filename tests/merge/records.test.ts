@@ -41,7 +41,7 @@ describe('isProbeOrDummyRecord', () => {
     expect(
       isProbeOrDummyRecord([
         'Acme Industrial',
-        'ops@playbeat.digital',
+        'ops@example.org',
         '+923001234567',
         'Karachi',
         'Industrial Automation',

@@ -60,7 +60,7 @@ function googleFetchStub(opts: {
       if (opts.userinfoOk === false) return new Response('{"error": "invalid_token"}', { status: 500 });
       return new Response(
         JSON.stringify({
-          email: 'founder@playbeat.digital',
+          email: 'founder@example.org',
           name: 'PlayBeat Founder',
           picture: 'https://pic.example/me.png',
         }),
@@ -211,7 +211,7 @@ describe('routes/auth.ts — Google OAuth callback flow', () => {
     expect(status.status).toBe(200);
     expect(status.body.connected).toBe(true);
     expect(status.body.user).toEqual({
-      email: 'founder@playbeat.digital',
+      email: 'founder@example.org',
       name: 'PlayBeat Founder',
       picture: 'https://pic.example/me.png',
     });

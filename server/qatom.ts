@@ -8,12 +8,12 @@ const DEFAULT_QATOM_MCP_URL = 'https://mcp.m.todaq.net';
 const QATOM_PORTAL_URL = 'https://www.qatom.ai/';
 
 function getQatomEnv() {
-  const apiKey = (process.env['QATOM_FULFILMENT_TOKEN'] || process.env['QATOM_API_KEY'] || '').trim();
+  const apiKey = process.env.QATOM_FULFILMENT_TOKEN?.trim() || process.env.QATOM_API_KEY?.trim() || '';
   const keyHash = (process.env['QATOM_KEY_HASH'] || '').trim().toLowerCase();
   const apiBase = (process.env['QATOM_API_BASE'] || DEFAULT_QATOM_API_BASE).trim().replace(/\/+$/, '');
   const mcpUrl = (process.env['QATOM_MCP_URL'] || DEFAULT_QATOM_MCP_URL).trim().replace(/\/+$/, '');
-  const clientId = (process.env['QATOM_CLIENT_ID'] || '').trim();
-  const clientSecret = (process.env['QATOM_CLIENT_SECRET'] || '').trim();
+  const clientId = process.env.QATOM_CLIENT_ID?.trim() ?? '';
+  const clientSecret = process.env.QATOM_CLIENT_SECRET?.trim() ?? '';
 
   return {
     apiKey,

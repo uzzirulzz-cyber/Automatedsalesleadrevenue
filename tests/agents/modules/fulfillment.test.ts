@@ -133,9 +133,7 @@ describe('agent05-fulfillment (FulfillmentAgent)', () => {
   it('assigns a delivery team and builds the eight-milestone plan', async () => {
     const projectId = await seedProject(`PRJ-A${projectSeq++}`);
     nvidiaJsonOnce({
-      team: [
-        { role: 'Project Manager', name: 'Sarah Chen', email: 'sarah@playbeat.digital', allocationPct: 50 },
-      ],
+      team: [{ role: 'Project Manager', name: 'Sarah Chen', email: 'sarah@example.org', allocationPct: 50 }],
     });
     await runTask(agent, 'assign-delivery', { leadId: 1, projectId });
 

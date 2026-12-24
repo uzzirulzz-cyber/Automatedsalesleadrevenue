@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Maintenance notes
+
+Each entry links a change on main to the check that covers it.
+
+| Date       | Change                                                                     | Verification                                            |
+| ---------- | -------------------------------------------------------------------------- | ------------------------------------------------------- |
+| 2026-12-24 | Preserve provider currency in Polar prices and orders (`31e26a8`)          | [Currency display](tests/polarDisplay.test.ts)          |
+| 2026-12-24 | Export formula-like lead values as text (`465398b`)                        | [Spreadsheet exports](tests/leadCsv.test.ts)            |
+| 2026-12-24 | Check Worker login escaping and caching (`279d11e`)                        | [Login page](tests/loginPage.test.ts)                   |
+| 2026-12-24 | Restore domain registration and surface failed reads (`72551ed`)           | [Domain registration](tests/domainRegistration.test.ts) |
+| 2026-12-24 | Check credential-free startup and bind development to loopback (`33ab529`) | [Startup check](scripts/smoke-local.mjs)                |
+| 2026-12-24 | Keep domain verification values on the server (`8b30907`)                  | [Domain routes](tests/domainRoutes.test.ts)             |
+
 ### Added
 
 - Vitest and Supertest coverage for health and OAuth boundaries.

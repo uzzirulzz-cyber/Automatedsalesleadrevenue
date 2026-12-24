@@ -134,7 +134,7 @@ export const WalletTxModal: React.FC<{
   const [amount, setAmount] = useState('');
   const [destination, setDestination] = useState(
     kind === 'deposit'
-      ? 'PlayBeat Merchant E-Wallet (pay@playbeat.digital)'
+      ? 'PlayBeat Merchant E-Wallet'
       : kind === 'withdraw'
         ? 'PlayBeat Digital Corporate Settlement'
         : 'Internal Treasury Allocation',

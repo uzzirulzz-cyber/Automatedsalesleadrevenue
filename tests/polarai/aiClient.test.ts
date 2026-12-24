@@ -34,6 +34,22 @@ describe('AI insight & scoring client (server/ai.ts)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('uses the latest key and stops sending immediately when it is cleared', async () => {
+    const ai = await importAiWithEnv();
+    const fetchMock = vi.fn(async (_url: unknown, _init: RequestInit) =>
+      jsonResponse(200, { choices: [{ message: { content: 'ok' } }] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    for (const value of ['first', 'second']) {
+      vi.stubEnv('NVIDIA_API_KEY', ' ' + value + ' ');
+      await ai.callNvidia([{ role: 'user', content: 'hello' }]);
+      expect(fetchMock.mock.calls.at(-1)?.[1].headers).toMatchObject({ Authorization: 'Bearer ' + value });
+    }
+    vi.stubEnv('NVIDIA_API_KEY', '   ');
+    expect(await ai.callNvidia([])).toMatchObject({ statusCode: 503 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('sends the configured model, system prompt and JSON mode to NVIDIA', async () => {
     const ai = await importAiWithEnv({
       NVIDIA_API_KEY: 'nvidia-test-key',

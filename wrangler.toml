@@ -47,10 +47,9 @@ MONTHLY_TX_TARGET = "90"
 DAILY_OUTREACH_CAP = "40"
 DAILY_NEW_LEADS_TARGET = "10"
 SENDER_CHANNEL = "resend"
-SENDER_FROM = "sales@playbeat.digital"
+# Set SENDER_FROM and OWNER_EMAIL as Worker secrets before enabling email delivery.
 SENDER_NAME = "PlayBeat Digital"
 SENDER_ADDRESS = "PlayBeat Digital, Dubai, UAE"
-OWNER_EMAIL = "admin@playbeat.digital"
 # PLAYBEAT_PIN and ADMIN_TOKEN must be configured as Worker secrets, never [vars].
 NVIDIA_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
 

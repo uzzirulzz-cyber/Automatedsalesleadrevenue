@@ -194,7 +194,7 @@ describe('oauth helpers', () => {
         'sess-1',
         'token-abc',
         {
-          email: 'ops@playbeat.digital',
+          email: 'ops@example.org',
           name: 'Ops User',
           picture: 'https://example.com/avatar.png',
         },
@@ -205,7 +205,7 @@ describe('oauth helpers', () => {
       expect(entry!.accessToken).toBe('token-abc');
       expect(entry!.grantedScopes).toEqual(['openid', 'profile', 'cloud-platform']);
       expect(entry!.user).toEqual({
-        email: 'ops@playbeat.digital',
+        email: 'ops@example.org',
         name: 'Ops User',
         picture: 'https://example.com/avatar.png',
       });

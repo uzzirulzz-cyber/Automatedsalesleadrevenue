@@ -50,7 +50,7 @@ export const ADMIN_DECLARED_ASSETS: Array<Omit<MetaDeclaredAsset, 'verificationS
 ];
 
 export function getMetaEnvConfig(cfWhatsApp?: CloudflareWhatsAppStatus | null) {
-  const accessToken = (process.env['META_ACCESS_TOKEN'] || '').trim();
+  const accessToken = process.env.META_ACCESS_TOKEN?.trim() ?? '';
   const systemUserId = (process.env['META_SYSTEM_USER_ID'] || '61594692800841').trim();
   const businessId = (process.env['META_BUSINESS_ID'] || '').trim();
   const wabaId = (process.env['META_WABA_ID'] || cfWhatsApp?.wabaId || '').trim();

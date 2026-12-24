@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 
 /**
@@ -115,7 +116,7 @@ describe('worker: domain bearer bypass for /api/domains/:sourceId/events', () =>
       new Request(`${ORIGIN}/api/domains/src-1/events`, {
         method: 'POST',
         headers: {
-          Authorization: 'Bearer domain-secret-123',
+          Authorization: `Bearer ${randomUUID()}`,
           'x-domain-source': 'src-1',
           'content-type': 'application/json',
         },
@@ -145,7 +146,7 @@ describe('worker: domain bearer bypass for /api/domains/:sourceId/events', () =>
     const response = await worker.fetch(
       new Request(`${ORIGIN}/api/domains/src-1/events`, {
         method: 'POST',
-        headers: { Authorization: 'Bearer domain-secret-123' },
+        headers: { Authorization: `Bearer ${randomUUID()}` },
         body: JSON.stringify({ event_type: 'lead.created', source_domain: 'src-1' }),
       }),
       makeEnv(),

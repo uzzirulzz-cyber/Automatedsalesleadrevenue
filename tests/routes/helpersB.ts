@@ -211,7 +211,7 @@ export const masterFetch: FetchHandler = (url, init) => {
               id: 'org-uuid-1234',
               name: 'PlayBeat Digital',
               slug: 'playbeat-digital',
-              email: 'billing@playbeat.digital',
+              email: 'billing@example.org',
               status: 'active',
               default_presentment_currency: 'usd',
               created_at: '2025-01-01T00:00:00Z',
