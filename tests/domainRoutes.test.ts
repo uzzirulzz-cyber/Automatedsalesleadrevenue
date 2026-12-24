@@ -147,7 +147,7 @@ function makeFakeD1() {
 }
 
 const fakeD1 = makeFakeD1();
-const SECRET = 'domain-secret-1';
+const SECRET = crypto.randomUUID();
 
 describe('Domain registry & event ingestion routes', () => {
   let app: Express;
@@ -194,6 +194,14 @@ describe('Domain registry & event ingestion routes', () => {
     expect(response.status).toBe(201);
     expect(response.body.domain.source_id).toBe('playbeat-main');
     expect(response.body.domain.active).toBe(true);
+    expect(fakeD1.DB.__integrations[0].secret_hash).toMatch(/^[a-f0-9]{64}$/);
+    const listed = await request(app).get('/api/domains').expect(200);
+    const health = await request(app).get('/api/domains/health').expect(200);
+    for (const dto of [response.body.domain, listed.body.domains[0], health.body.domains[0]]) {
+      expect(dto.source_id).toBe('playbeat-main');
+      expect(dto).not.toHaveProperty('secret_hash');
+      expect(JSON.stringify(dto)).not.toContain(SECRET);
+    }
     expect(response.body.domain.permitted_event_types).toEqual([
       'lead.created',
       'order.created',
@@ -218,6 +226,7 @@ describe('Domain registry & event ingestion routes', () => {
     expect(updated.status).toBe(200);
     expect(updated.body.domain.name).toBe('Renamed');
     expect(updated.body.domain.active).toBe(false);
+    expect(updated.body.domain).not.toHaveProperty('secret_hash');
 
     const missing = await request(app)
       .patch('/api/domains/DOM-unknown')

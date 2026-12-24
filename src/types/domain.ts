@@ -9,7 +9,6 @@ export interface CrmDomainIntegration {
   business_identity?: string;
   active: boolean;
   permitted_event_types: DomainEventType[];
-  secret_hash?: string;
   health_status: import('./core.ts').DomainHealthStatus;
   last_successful_event?: string;
   lead_count: number;

@@ -80,7 +80,6 @@ function domainRowToIntegration(row: Record<string, unknown>): CrmDomainIntegrat
         return [];
       }
     })(),
-    secret_hash: row.secret_hash ? String(row.secret_hash) : undefined,
     health_status: (row.health_status as DomainHealthStatus) || 'pending',
     last_successful_event: row.last_successful_event ? String(row.last_successful_event) : undefined,
     lead_count: Number(row.lead_count || 0),
@@ -99,16 +98,19 @@ export async function getDomainIntegrations(db: D1DatabaseLike): Promise<CrmDoma
   return (results || []).map(domainRowToIntegration);
 }
 
+function findDomainRow(db: D1DatabaseLike, sourceId: string) {
+  return db
+    .prepare('SELECT * FROM crm_domain_integrations WHERE source_id = ?')
+    .bind(sourceId)
+    .first<Record<string, unknown>>();
+}
+
 export async function getDomainIntegration(
   db: D1DatabaseLike,
   sourceId: string,
 ): Promise<CrmDomainIntegration | null> {
-  const row = await db
-    .prepare('SELECT * FROM crm_domain_integrations WHERE source_id = ?')
-    .bind(sourceId)
-    .first<Record<string, unknown>>();
-  if (!row) return null;
-  return domainRowToIntegration(row);
+  const row = await findDomainRow(db, sourceId);
+  return row ? domainRowToIntegration(row) : null;
 }
 
 export async function createDomainIntegration(
@@ -261,18 +263,14 @@ export async function verifyDomainSecret(
   sourceId: string,
   secret: string,
 ): Promise<CrmDomainIntegration | null> {
-  const domain = await getDomainIntegration(db, sourceId);
-  if (!domain || !domain.active || !domain.secret_hash) return null;
-  const provided = crypto.createHash('sha256').update(secret).digest('hex');
-  // Timing-safe comparison to avoid leaking the stored hash.
-  const a = Buffer.from(provided, 'hex');
-  const b = Buffer.from(domain.secret_hash, 'hex');
-  if (a.length !== b.length) return null;
-  let difference = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    difference |= a[i] ^ b[i];
-  }
-  return difference === 0 ? domain : null;
+  // Only the authentication path reads the verifier. DTOs never contain it.
+  const row = await findDomainRow(db, sourceId);
+  if (!row || !row.active || typeof row.secret_hash !== 'string' || !/^[a-f0-9]{64}$/.test(row.secret_hash))
+    return null;
+  const provided = crypto.createHash('sha256').update(secret).digest();
+  return crypto.timingSafeEqual(provided, Buffer.from(row.secret_hash, 'hex'))
+    ? domainRowToIntegration(row)
+    : null;
 }
 
 export async function ingestDomainEvent(

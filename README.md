@@ -625,15 +625,10 @@ Apply migrations and validate D1 bindings in the target environment before accep
 
 ## Access
 
-### Production Login
-
-- **URL:** `https://org.playbeat.digital/pin`
-- **PIN:** `102201`
-
-### API Access
-
-- **Admin Token:** `admin-token-secret-change-in-production`
-- **Base URL:** `https://org.playbeat.digital`
+Configure `PLAYBEAT_PIN` in the Worker secret store and issue a distinct, high-entropy
+`ADMIN_TOKEN` only to authorized machine clients. Never put credentials in documentation
+or browser configuration. Rotate any previously shared values and revoke affected sessions
+using the [operations runbook](RUNBOOK.md).
 
 ## Operations
 

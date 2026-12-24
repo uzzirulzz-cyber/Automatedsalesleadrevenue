@@ -50,6 +50,7 @@ export function registerDomainRoutes(app: Express, ctx: RouteContext): void {
       return res.status(503).json({ error: 'Domain registry database unavailable.' });
     }
     try {
+      await initDomainIntegrationTables(db);
       const domains = await getDomainIntegrations(db);
       return res.json({ domains });
     } catch (error: any) {
