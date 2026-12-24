@@ -22,7 +22,7 @@ import { afterAll, vi } from 'vitest';
  */
 
 const previousNvidiaKey = process.env.NVIDIA_API_KEY;
-process.env.NVIDIA_API_KEY = 'nvidia-route-layer-key';
+process.env.NVIDIA_API_KEY = crypto.randomBytes(24).toString('hex');
 export const { getExpressApp } = await import('../../server.ts');
 
 afterAll(() => {
@@ -69,7 +69,7 @@ export const GRAPH_SYSTEM_USER = '61594692800841';
 export const WABA_ID = '98765432109876';
 export const DATASET_ID = '123456789012345';
 export const WA_PHONE_ID = '555444333222111';
-export const WEBHOOK_SECRET = 'test-app-secret';
+export const WEBHOOK_SECRET = crypto.randomBytes(24).toString('hex');
 
 /** HMAC-SHA256 `x-hub-signature-256` value over the exact raw request bytes,
  *  keyed by the stubbed META_APP_SECRET (mirrors the server's helper). */

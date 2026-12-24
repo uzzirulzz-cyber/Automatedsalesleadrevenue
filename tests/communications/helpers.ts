@@ -138,7 +138,7 @@ function waInboundPayload(overrides: Record<string, unknown> = {}) {
   };
 }
 
-const WEBHOOK_SECRET = 'test-app-secret';
+const WEBHOOK_SECRET = crypto.randomBytes(24).toString('hex');
 
 /** HMAC-SHA256 `x-hub-signature-256` value over the exact raw body bytes,
  *  keyed by the stubbed META_APP_SECRET (mirrors the server's own helper). */

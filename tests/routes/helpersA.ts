@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { vi } from 'vitest';
 
 /**
@@ -21,7 +22,7 @@ import { vi } from 'vitest';
 export const ACCT = 'accountroutetest01';
 export const ZONE_ID = 'zoneroutetest0001';
 export const RECORD_ID = 'recordroutetest001';
-export const CF_TOKEN = 'cf-route-token';
+export const CF_TOKEN = randomBytes(24).toString('hex');
 export const R2_HOST = 'r2-route-test.example';
 
 const zoneFixture = {

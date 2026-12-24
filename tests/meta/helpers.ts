@@ -8,7 +8,7 @@ import type { CloudflareWhatsAppStatus } from '../../src/types.ts';
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
-export const META_TOKEN = 'unit-meta-token';
+export const META_TOKEN = crypto.randomBytes(24).toString('hex');
 
 export function sha256Hex(value: string): string {
   return crypto.createHash('sha256').update(value.trim().toLowerCase(), 'utf8').digest('hex');

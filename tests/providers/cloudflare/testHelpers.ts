@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { vi } from 'vitest';
 
 /**
@@ -11,9 +12,9 @@ import { vi } from 'vitest';
 
 export const ACCOUNT = 'acct1234567890abcdef';
 export const ZONE_ID = 'zone1234567890abcdef';
-export const API_TOKEN = 'cf-token-test-123';
+export const API_TOKEN = randomBytes(24).toString('hex');
 export const R2_KEY_ID = 'r2-access-key-id';
-export const R2_SECRET = 'r2-secret-access-key';
+export const R2_SECRET = randomBytes(24).toString('hex');
 export const R2_ENDPOINT = 'https://playbeat.r2.cloudflarestorage.com';
 export const R2_HOST = 'playbeat.r2.cloudflarestorage.com';
 export const TRON_WALLET = 'TLjfbTbpKvD7v1XtnnqCb4KQ3Ya8PUM5vA';
