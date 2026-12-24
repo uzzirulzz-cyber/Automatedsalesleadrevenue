@@ -35,6 +35,9 @@ interface LeadPulseViewProps {
   onAiScoreLead: (id: number) => Promise<void>;
   onLaunchCampaign: () => void;
   scoringLeadId: number | null;
+  leadGeneration?: { region: string; industry: string; maxResults: number; minimumScore: number; requireEmail: boolean; requireWhatsApp: boolean };
+  onDiscoverLeads: (config: { region: string; industry: string; maxResults: number; minimumScore: number; requireEmail: boolean; requireWhatsApp: boolean }) => Promise<unknown>;
+  onSaveLeadGeneration: (config: { region: string; industry: string; maxResults: number; minimumScore: number; requireEmail: boolean; requireWhatsApp: boolean }) => Promise<void>;
 }
 
 const STAGES: Array<LeadStage | 'All'> = ['All', 'New', 'Contacted', 'Qualified', 'Proposal', 'Won', 'Lost'];
@@ -52,10 +55,16 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
   onAiScoreLead,
   onLaunchCampaign,
   scoringLeadId,
+  leadGeneration,
+  onDiscoverLeads,
+  onSaveLeadGeneration,
 }) => {
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<LeadStage | 'All'>('All');
   const [enriching, setEnriching] = useState(false);
+  const [discovering, setDiscovering] = useState(false);
+  const [savingDiscovery, setSavingDiscovery] = useState(false);
+  const [discoveryConfig, setDiscoveryConfig] = useState(leadGeneration ?? { region: 'Abbottabad, Pakistan', industry: 'Technology', maxResults: 20, minimumScore: 60, requireEmail: false, requireWhatsApp: false });
 
   const filteredLeads = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -195,6 +204,31 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
         </div>
       </div>
 
+      <section className="pb-card rounded-2xl p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-heading text-sm font-bold text-white">Lead generation controls</h2>
+            <p className="text-[11px] text-slate-400">Configure the market, source criteria and contact requirements before discovery.</p>
+          </div>
+          <span className="rounded-lg border border-sky-400/20 bg-sky-500/10 px-2 py-1 text-[10px] text-sky-200">Google Places source</span>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-[11px] text-slate-300">Target region<input value={discoveryConfig.region} onChange={(e) => setDiscoveryConfig({ ...discoveryConfig, region: e.target.value })} className="mt-1 w-full rounded-lg border border-sky-400/20 bg-[#08132c] px-3 py-2 text-xs text-white" placeholder="Country, city or region" /></label>
+          <label className="text-[11px] text-slate-300">Industry / business type<input value={discoveryConfig.industry} onChange={(e) => setDiscoveryConfig({ ...discoveryConfig, industry: e.target.value })} className="mt-1 w-full rounded-lg border border-sky-400/20 bg-[#08132c] px-3 py-2 text-xs text-white" placeholder="e.g. hotels, software firms" /></label>
+          <label className="text-[11px] text-slate-300">Maximum results<input type="number" min={1} max={100} value={discoveryConfig.maxResults} onChange={(e) => setDiscoveryConfig({ ...discoveryConfig, maxResults: Number(e.target.value) })} className="mt-1 w-full rounded-lg border border-sky-400/20 bg-[#08132c] px-3 py-2 text-xs text-white" /></label>
+          <label className="text-[11px] text-slate-300">Minimum lead score<input type="number" min={0} max={100} value={discoveryConfig.minimumScore} onChange={(e) => setDiscoveryConfig({ ...discoveryConfig, minimumScore: Number(e.target.value) })} className="mt-1 w-full rounded-lg border border-sky-400/20 bg-[#08132c] px-3 py-2 text-xs text-white" /></label>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-slate-300">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={discoveryConfig.requireEmail} onChange={(e) => setDiscoveryConfig({ ...discoveryConfig, requireEmail: e.target.checked })} />Require email before adding</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={discoveryConfig.requireWhatsApp} onChange={(e) => setDiscoveryConfig({ ...discoveryConfig, requireWhatsApp: e.target.checked })} />Require phone candidate before adding</label>
+          <div className="ml-auto flex gap-2">
+            <button type="button" disabled={savingDiscovery} onClick={async () => { setSavingDiscovery(true); try { await onSaveLeadGeneration(discoveryConfig); } finally { setSavingDiscovery(false); } }} className="rounded-lg border border-sky-400/25 px-3 py-2 text-xs font-semibold text-sky-200 disabled:opacity-50">{savingDiscovery ? 'Saving…' : 'Save settings'}</button>
+            <button type="button" disabled={discovering} onClick={async () => { setDiscovering(true); try { await onDiscoverLeads(discoveryConfig); } finally { setDiscovering(false); } }} className="rounded-lg bg-sky-500 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">{discovering ? 'Discovering…' : 'Find new businesses'}</button>
+          </div>
+        </div>
+        <p className="mt-2 text-[10px] text-amber-200/80">Contact details and business needs are never invented. Google Places provides business listings, websites and sometimes phone numbers; decision-maker email, WhatsApp availability and specific needs require verified enrichment.</p>
+      </section>
+
       {/* Summary Strip */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="pb-card rounded-2xl p-4">
@@ -263,6 +297,9 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
             <thead>
               <tr className="border-b border-sky-400/15 text-slate-400">
                 <th className="py-2.5">Lead / Company</th>
+                <th className="py-2.5">Email</th>
+                <th className="py-2.5">WhatsApp / Phone</th>
+                <th className="py-2.5">Location &amp; Need</th>
                 <th className="py-2.5">Country &amp; Sector</th>
                 <th className="py-2.5">Source / Status</th>
                 <th className="py-2.5">AI Score</th>
@@ -292,6 +329,19 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
                     <div className="text-[11px] text-slate-400">
                       {lead.company} · {lead.email}
                     </div>
+                  </td>
+                  <td className="py-3 pr-3">
+                    <div className="text-slate-200">{lead.email || 'Not found'}</div>
+                    <div className="text-[10px] text-amber-300">{lead.emailStatus || 'unknown'}</div>
+                  </td>
+                  <td className="py-3 pr-3">
+                    <div className="text-slate-200">{lead.whatsapp || lead.phone || 'Not found'}</div>
+                    <div className="text-[10px] text-amber-300">{lead.whatsappStatus || 'not verified'}</div>
+                  </td>
+                  <td className="max-w-56 py-3 pr-3">
+                    <div className="text-slate-200">{lead.city || lead.country}</div>
+                    <div className="line-clamp-2 text-[10px] text-slate-400">{lead.need || 'Business need not researched yet'}</div>
+                    {lead.needEvidence && <a href={lead.needEvidence} target="_blank" rel="noreferrer" className="text-[10px] text-sky-300">Need evidence</a>}
                   </td>
                   <td className="py-3 pr-3">
                     <div className="text-slate-200">{lead.country}</div>
@@ -383,7 +433,7 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
               ))}
               {filteredLeads.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-400">
+                  <td colSpan={10} className="py-10 text-center text-slate-400">
                     {cfEcosystem?.configured
                       ? 'No leads match your current filter.'
                       : 'No leads loaded. Add CLOUDFLARE_API_TOKEN & CLOUDFLARE_ACCOUNT_ID in Settings > Secrets, then click Sync Cloudflare CRM.'}
