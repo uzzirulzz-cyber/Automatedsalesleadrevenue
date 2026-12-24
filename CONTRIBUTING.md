@@ -2,25 +2,34 @@
 
 ## Setup
 
-```powershell
+Start in a clean checkout with Node 22.13+ in the 22.x line and npm 10+.
+Leave local environment files absent. See [first run](docs/ONBOARDING.md)
+for the expected results and help with startup.
+
+```sh
 npm ci
-Copy-Item .env.example .env
+npm run smoke:local
 npm run dev
 ```
 
-Do not commit `.env`, credentials, downloaded secret exports, or provider data.
+Stop the server with Ctrl+C. Never commit credentials, provider exports or personal documents.
 
 ## Development checks
 
-Run these before every pull request:
+Run the relevant test while working. For a regression, reproduce the failure
+and include its test with the fix. Before review, run the checks below.
 
-```powershell
-npm test
+```sh
+npm run typecheck
 npm run lint
+npm run format:check
 npm run test:coverage
 npm run build
 npm run audit:dependencies
 ```
+
+The audit needs registry access. GitHub Actions also runs migration validation,
+a Worker deployment dry run, the production dependency audit and a secret scan.
 
 ## Change expectations
 
@@ -32,13 +41,13 @@ npm run audit:dependencies
 - Use structured JSON logs and request IDs for server diagnostics.
 - Avoid adding secrets to `wrangler.toml`, workflow YAML, screenshots, or source comments.
 
-For a reproducible production-like local run, copy `.env.example` to `.env` and use `docker compose up --build`.
+For Docker only, follow the [production build and Docker instructions](README.md#production-build-and-docker). Compose reads a private `.env` file.
 
 ## Pull requests
 
 A pull request should include:
 
 1. A short problem statement and implementation summary.
-2. Test evidence.
+2. A regression test or reproduction steps, the tested commit, and a CI link when available.
 3. Any environment or migration requirements.
 4. Security and rollback considerations for provider or credential changes.
