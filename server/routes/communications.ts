@@ -12,7 +12,7 @@ import {
   COMMUNICATION_CHANNELS,
   parseSendConversationMessageInput,
   parseSendMessageInput,
-} from '../requestValidation.ts';
+} from '../requestValidation';
 import type { RouteContext } from './context.ts';
 
 /**

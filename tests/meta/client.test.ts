@@ -1,7 +1,11 @@
 // tests/meta/client.test.ts — meta env config + Conversions API + WhatsApp Cloud
 // messaging tests, extracted verbatim from tests/metaGcp.test.ts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getMetaEnvConfig, sendMetaConversionsEvent, sendWhatsAppCloudMessage } from '../../server/meta.ts';
+import {
+  getMetaEnvConfig,
+  sendMetaConversionsEvent,
+  sendWhatsAppCloudMessage,
+} from '../../server/meta/index.ts';
 import { META_TOKEN, makeCfWhatsApp, sha256Hex, stubMetaEnv, stubUrlFetch } from './helpers.ts';
 
 afterEach(() => {

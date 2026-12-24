@@ -1,6 +1,6 @@
 import type { Express } from 'express';
 import type { DomainHealthStatus } from '../../src/types.ts';
-import { parseDomainEventIngest, parseDomainIntegrationInput } from '../requestValidation.ts';
+import { parseDomainEventIngest, parseDomainIntegrationInput } from '../requestValidation';
 import {
   createDomainIntegration,
   deleteDomainIntegration,

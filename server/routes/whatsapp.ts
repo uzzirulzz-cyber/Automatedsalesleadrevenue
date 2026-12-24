@@ -1,6 +1,6 @@
 import type { Express } from 'express';
 import { loadDb, mutateWhatsAppMessage, saveDb } from '../db.ts';
-import { parseWhatsAppMessage } from '../requestValidation.ts';
+import { parseWhatsAppMessage } from '../requestValidation';
 import type { RouteContext } from './context.ts';
 
 /**

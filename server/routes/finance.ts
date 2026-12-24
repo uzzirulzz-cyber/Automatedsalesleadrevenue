@@ -1,6 +1,6 @@
 import type { Express } from 'express';
 import { mutatePointsAction, mutateTrade, mutateWalletTransaction } from '../db.ts';
-import { parsePointsAction, parseTrade, parseWalletTransaction } from '../requestValidation.ts';
+import { parsePointsAction, parseTrade, parseWalletTransaction } from '../requestValidation';
 import type { RouteContext } from './context.ts';
 
 /**

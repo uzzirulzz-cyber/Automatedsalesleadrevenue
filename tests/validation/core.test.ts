@@ -9,7 +9,7 @@ import {
   parseTrade,
   parseWalletTransaction,
   parseWhatsAppMessage,
-} from '../../server/requestValidation.ts';
+} from '../../server/requestValidation';
 
 describe('request validation', () => {
   it('accepts wallet transactions with a default destination and rejects numeric strings', () => {

@@ -3,7 +3,7 @@ import {
   parseDomainEventIngest,
   parseDomainIntegrationInput,
   parseInboundWebhookProviderId,
-} from '../../server/requestValidation.ts';
+} from '../../server/requestValidation';
 
 describe('requestValidation extended: inbound webhook provider id', () => {
   it('accepts and trims a provider id', () => {

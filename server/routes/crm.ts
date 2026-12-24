@@ -16,7 +16,7 @@ import {
   parseLeadUpdate,
   parsePositiveId,
   parseSettingsPatch,
-} from '../requestValidation.ts';
+} from '../requestValidation';
 import type { RouteContext } from './context.ts';
 
 /**

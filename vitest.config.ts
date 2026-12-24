@@ -26,6 +26,8 @@ export default defineConfig({
         'server/salesagent.ts',
         'server/cloudflare.ts',
         'server/communications.ts',
+        'server/meta/index.ts',
+        'server/requestValidation/index.ts',
         // Main entry point: conditional server boot only runs when executed directly,
         // not when imported by tests. The Express app is tested via server/app.ts.
         'server.ts',
@@ -41,7 +43,24 @@ export default defineConfig({
           lines: 85,
           branches: 70,
         },
-        'server/requestValidation.ts': {
+        // requestValidation was split into focused modules (same bar as before).
+        'server/requestValidation/types.ts': {
+          lines: 95,
+          branches: 90,
+        },
+        'server/requestValidation/crm.ts': {
+          lines: 95,
+          branches: 90,
+        },
+        'server/requestValidation/finance.ts': {
+          lines: 95,
+          branches: 90,
+        },
+        'server/requestValidation/messaging.ts': {
+          lines: 95,
+          branches: 90,
+        },
+        'server/requestValidation/domains.ts': {
           lines: 95,
           branches: 90,
         },

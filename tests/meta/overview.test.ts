@@ -1,7 +1,7 @@
 // tests/meta/overview.test.ts — getMetaOverview graph status / error-shape tests,
 // extracted verbatim from tests/metaGcp.test.ts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getMetaOverview } from '../../server/meta.ts';
+import { getMetaOverview } from '../../server/meta/index.ts';
 import { META_TOKEN, makeCfWhatsApp, stubMetaEnv, stubUrlFetch } from './helpers.ts';
 
 afterEach(() => {

@@ -10,7 +10,7 @@ import type {
 } from '../../src/types.ts';
 import { appendAudit } from '../db/state.ts';
 import { loadDb, nowStamp, saveDb } from '../db/connection.ts';
-import { sendWhatsAppCloudMessage } from '../meta.ts';
+import { sendWhatsAppCloudMessage } from '../meta/index.ts';
 import { envTruthy } from './env.ts';
 
 const RESEND_API_BASE = 'https://api.resend.com';

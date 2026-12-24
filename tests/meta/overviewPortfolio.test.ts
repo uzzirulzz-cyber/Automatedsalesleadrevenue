@@ -3,7 +3,7 @@
 // tests/meta/overview.test.ts; the original describe was split for the <500 LOC
 // per-file limit, preserving every it() once and in relative order.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getMetaOverview } from '../../server/meta.ts';
+import { getMetaOverview } from '../../server/meta/index.ts';
 import { META_TOKEN, makeCfWhatsApp, sha256Prefix, stubMetaEnv, stubUrlFetch } from './helpers.ts';
 
 afterEach(() => {

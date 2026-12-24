@@ -6,7 +6,7 @@ import {
   parseWhatsAppMessage,
   parsePointsAction,
   parseSettingsPatch,
-} from '../../server/requestValidation.ts';
+} from '../../server/requestValidation';
 
 describe('requestValidation extended: leads', () => {
   const LEAD_STRING_FIELDS = [

@@ -2,15 +2,12 @@
 // Uses Cloudflare D1 when a D1 handle is provided, otherwise falls back to a
 // JSON file under PLAYBEAT_DATA_DIR (dev / local mode).
 
-import fs from 'fs';
-import path from 'path';
 import type {
   CreateEvalInput,
   CreatePromptInput,
   CreateRolloutInput,
   CreateVersionInput,
   D1Db,
-  D1Prepared,
   Prompt,
   PromptEval,
   PromptRollout,
@@ -18,53 +15,8 @@ import type {
   PromptRolloutStatus,
   PromptVersion,
 } from './types.ts';
-
-const DATA_DIR = process.env.PLAYBEAT_DATA_DIR
-  ? path.resolve(process.env.PLAYBEAT_DATA_DIR)
-  : path.resolve(process.cwd(), '.data');
-const PROMPTS_FILE = path.join(DATA_DIR, 'ai-prompts.json');
-
-function nowIso(): string {
-  return new Date().toISOString();
-}
-
-function generateId(): string {
-  return `pr-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 9)}`;
-}
-
-function readJson<T>(fallback: T): T {
-  try {
-    return JSON.parse(fs.readFileSync(PROMPTS_FILE, 'utf8')) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJson(data: unknown): void {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${PROMPTS_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmp, PROMPTS_FILE);
-}
-
-interface JsonPromptsData {
-  prompts: Record<string, Prompt>;
-  versions: Record<string, PromptVersion[]>; // prompt_key -> versions
-  evals: PromptEval[];
-  rollouts: Record<string, PromptRollout>; // target -> rollout
-}
-
-function emptyJsonData(): JsonPromptsData {
-  return { prompts: {}, versions: {}, evals: [], rollouts: {} };
-}
-
-function stmtAll<T>(stmt: D1Prepared): Promise<T[]> {
-  return stmt.all<T>().then((res) => res.results ?? []);
-}
-
-function stmtFirst<T>(stmt: D1Prepared): Promise<T | null> {
-  return stmt.first<T>();
-}
+import { emptyJsonData, generateId, nowIso, readJson, stmtAll, stmtFirst, writeJson } from './storeIO.ts';
+import type { JsonPromptsData } from './storeIO.ts';
 
 export class PromptStore {
   private db: D1Db | null;

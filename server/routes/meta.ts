@@ -1,6 +1,6 @@
 import type { Express } from 'express';
 import { appendAudit, loadDb, saveDb } from '../db.ts';
-import { getMetaOverview, sendMetaConversionsEvent, sendWhatsAppCloudMessage } from '../meta.ts';
+import { getMetaOverview, sendMetaConversionsEvent, sendWhatsAppCloudMessage } from '../meta/index.ts';
 import { processInboundWebhook } from '../communications.ts';
 import { validate } from '../validation.ts';
 import { metaCapiEventBody, metaWhatsappSendBody } from '../schemas/meta.ts';

@@ -4,7 +4,7 @@ import {
   parseCommunicationChannel,
   parseSendMessageInput,
   parseSendConversationMessageInput,
-} from '../../server/requestValidation.ts';
+} from '../../server/requestValidation';
 
 describe('requestValidation extended: communication channels', () => {
   it('exposes the supported channels', () => {
