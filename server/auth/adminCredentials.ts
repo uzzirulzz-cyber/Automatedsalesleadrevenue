@@ -1,3 +1,4 @@
+import { issueAdminBearer } from './bearer.ts';
 // server/auth/adminCredentials.ts — rotatable, expiring operator credentials
 // (audit blocker B4).
 //
@@ -72,7 +73,7 @@ export function createAdminCredential(
   }
 
   const id = `adm_${crypto.randomBytes(8).toString('hex')}`;
-  const token = `pbadm_${crypto.randomBytes(32).toString('hex')}`;
+  const token = issueAdminBearer();
   const ttlMs = Math.max(1, Math.floor(ttlDays)) * 24 * 60 * 60 * 1000;
   const record: AdminCredentialRecord = {
     id,

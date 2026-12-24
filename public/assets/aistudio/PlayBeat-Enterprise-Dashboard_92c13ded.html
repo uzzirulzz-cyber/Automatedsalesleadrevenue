@@ -710,7 +710,7 @@ function toggleNotifs(e){ e.stopPropagation(); const ql=S.leads.find(l=>l.stage=
  .map(n=>'<div class="ai-row"><span style="color:'+n[0]+'">'+IC.check+'</span>'+n[1]+'</div>').join('')+
  '<div class="m-actions"><button class="btn ghost" onclick="closeModal()">Close</button></div>'); $('#notifCnt').textContent='0'; }
 function toggleUserMenu(e){ e.stopPropagation(); openModal(modalHead('Administrator','crm')+
- '<div class="ai-row"><div class="avatar" style="width:34px;height:34px"><img src="data:image/png;base64,'+AV_ADMIN+'"></div><div><b>Creed Bixby</b><br><small style="color:var(--mut)">Super Admin · creed.bixby@playbeat.digital</small></div></div>\n'+
+ '<div class="ai-row"><div class="avatar" style="width:34px;height:34px"><img src="data:image/png;base64,'+AV_ADMIN+'"></div><div><b>Creed Bixby</b><br><small style="color:var(--mut)">Super Admin · demo-admin@example.org</small></div></div>\n'+
  '<div class="form-note">RBAC roles enabled for this account: full platform administration, finance approvals, security audits.</div>\n'+
  '<div class="m-actions"><button class="btn blue" onclick="closeModal();go(\'security\')">Security &amp; Access</button><button class="btn ghost" onclick="closeModal()">Close</button></div>'); }
 

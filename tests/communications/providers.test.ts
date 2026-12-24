@@ -70,9 +70,21 @@ describe('resolveProviders', () => {
     expect(whatsapp.lastError).toContain('META_ACCESS_TOKEN');
   });
 
+  it('distinguishes an authenticated account from a configured email sender', async () => {
+    stubFetch([{ status: 200, body: { data: [] } }]);
+    const providers = await resolveProviders({ RESEND_API_KEY: 'mock' });
+    const email = providers.find((p) => p.id === 'email-resend')!;
+    expect(email.authenticated).toBe(true);
+    expect(email.operational).toBe(false);
+    expect(email.lastError).toContain('SENDER_FROM');
+  });
+
   it('marks the Resend email provider authenticated when the probe succeeds', async () => {
     const fetchMock = stubFetch([{ status: 200, body: { data: [] } }]);
-    const providers = await resolveProviders({ RESEND_API_KEY: 're_test_key' });
+    const providers = await resolveProviders({
+      RESEND_API_KEY: ' re_test_key ',
+      SENDER_FROM: 'sales@example.org',
+    });
 
     const email = providers.find((p) => p.id === 'email-resend')!;
     expect(email.configured).toBe(true);

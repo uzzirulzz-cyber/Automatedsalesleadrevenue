@@ -324,7 +324,7 @@ describe('server/neon.ts', () => {
   });
 
   it('creates the table, then round-trips state through INSERT/SELECT', async () => {
-    const url = 'postgres://user:pw@ep-unit.neon.tech/db?sslmode=require';
+    const url = 'postgres://ep-unit.example.com/db?sslmode=require';
     vi.stubEnv('DATABASE_URL', url);
     vi.resetModules();
     const neonMod = await import('../../server/neon.ts');

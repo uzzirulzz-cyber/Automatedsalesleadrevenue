@@ -1,6 +1,11 @@
 import request from 'supertest';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { createOrg } from '../../server/tenant/identity.ts';
+import {
+  bootstrapTenantFoundation,
+  createPrincipal,
+  findPrincipal,
+  createOrg,
+} from '../../server/tenant/identity.ts';
 import { ensureTenantState, tenantStateMeta } from '../../server/tenant/store.ts';
 import { listAudit } from '../../server/tenant/audit.ts';
 import { setupTenantHttp } from './httpFixture';
@@ -9,6 +14,22 @@ beforeAll(async () => {
   fixture = await setupTenantHttp();
 }, 120_000);
 describe('organization isolation', () => {
+  it('keeps unconfigured bootstrap owners separate and refuses blank credentials', async () => {
+    const { db } = fixture;
+    const first = await bootstrapTenantFoundation(db, { orgSlug: 'isolated-demo-one', adminToken: '   ' });
+    const second = await bootstrapTenantFoundation(db, { orgSlug: 'isolated-demo-two' });
+    expect(first.ownerId).not.toBe(second.ownerId);
+    const again = await bootstrapTenantFoundation(db, { orgSlug: 'isolated-demo-one' });
+    expect(again.ownerId).toBe(first.ownerId);
+    await expect(createPrincipal(db, { userId: first.ownerId, token: '   ' })).rejects.toThrow(
+      'Empty principal credential',
+    );
+    expect(await findPrincipal(db, ' ')).toBeNull();
+    const minted = await createPrincipal(db, { userId: first.ownerId });
+    expect(minted.token).toMatch(/^pbadm_[a-f0-9]{64}$/);
+    expect(await findPrincipal(db, minted.token)).toMatchObject({ userId: first.ownerId });
+  });
+
   it('initializes a tenant exactly once across simultaneous first requests', async () => {
     const { db } = fixture;
     const org = await createOrg(db, { name: 'Concurrent setup', slug: 'parallel-init' });

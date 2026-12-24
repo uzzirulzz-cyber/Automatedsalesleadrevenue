@@ -28,7 +28,7 @@ export const DEFAULT_COMMUNICATION_PROVIDERS: CommunicationProvider[] = [
     authenticated: false,
     approved: false,
     operational: false,
-    senderIdentity: 'business@playbeat.digital',
+    senderIdentity: undefined,
     webhookUrl: undefined,
     lastSuccessfulSync: undefined,
     lastError: undefined,

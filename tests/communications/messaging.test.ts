@@ -50,7 +50,7 @@ describe('sendMessage', () => {
       channel: 'email',
       direction: 'out',
       to: 'buyer@example.com',
-      from: 'business@playbeat.digital',
+      from: '',
       leadId: 7,
       conversationId: expect.stringMatching(/^CONV-PENDING-MSG-/),
     });
@@ -61,10 +61,43 @@ describe('sendMessage', () => {
 
     expect(result.state.audits[0]).toMatchObject({
       actor: 'PlayBeat Communications',
-      action: 'Failed to send email message to buyer@example.com via Email (Resend)',
+      action: `Failed to send email message ${result.message!.id} via Email (Resend)`,
       severity: 'warning',
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('blocks an absent or multiline sender before contacting Resend', async () => {
+    const network = stubBoobyTrappedFetch();
+    for (const sender of [undefined, '   ', 'sender@example.org\r\nBcc: other@example.org']) {
+      const result = await sendMessage(
+        { channel: 'email', providerId: 'email-resend', to: 'buyer@example.org', body: 'Test' },
+        { RESEND_API_KEY: 'mock', SENDER_FROM: sender },
+      );
+      expect(result.error).toContain('SENDER_FROM');
+      expect(result.message?.status).toBe('failed');
+      expect(result.state.audits[0].action).not.toContain('buyer@example.org');
+    }
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it('uses one configured sender for the delivery and the stored record', async () => {
+    const network = stubFetch([{ status: 200, body: { id: 'mail-1' } }]);
+    const result = await sendMessage(
+      {
+        channel: 'email',
+        providerId: 'email-resend',
+        to: 'buyer@example.org',
+        from: 'stale@example.com',
+        body: 'Test',
+      },
+      { RESEND_API_KEY: 'mock', SENDER_FROM: '  ops@example.org ' },
+    );
+    expect(result.message?.from).toBe('ops@example.org');
+    const init = network.mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(String(init.body)).from).toBe('ops@example.org');
+    expect(result.state.audits[0].action).toContain(result.message!.id);
+    expect(result.state.audits[0].action).not.toContain('buyer@example.org');
   });
 
   it('sends an email through Resend with the expected URL, headers and payload', async () => {
@@ -72,7 +105,7 @@ describe('sendMessage', () => {
     await seedCommunications((c) => {
       c.providers = [
         operationalProvider('email-resend', 'email', {
-          senderIdentity: 'PlayBeat Digital <business@playbeat.digital>',
+          senderIdentity: 'PlayBeat Digital <business@example.org>',
         }),
       ];
     });
@@ -108,14 +141,14 @@ describe('sendMessage', () => {
 
     const body = JSON.parse(init.body as string);
     expect(body).toEqual({
-      from: 'PlayBeat Digital <business@playbeat.digital>',
+      from: 'PlayBeat Digital <business@example.org>',
       to: ['buyer@example.com'],
       subject: 'Quote & <pricing>',
       html: '<p>Prices &amp; &lt;tags&gt; rise</p>',
       text: 'Prices & <tags> rise',
     });
 
-    expect(result.state.audits[0].action).toBe('Sent email message to buyer@example.com via Test (email)');
+    expect(result.state.audits[0].action).toBe(`Sent email message ${result.message!.id} via Test (email)`);
     // Message is persisted as sent.
     expect(result.state.communications.messages[0]).toMatchObject({
       id: result.message!.id,
@@ -127,9 +160,7 @@ describe('sendMessage', () => {
   it('uses provider sender identity and a "(no subject)" default when omitted', async () => {
     vi.stubEnv('RESEND_API_KEY', 're_live_key');
     await seedCommunications((c) => {
-      c.providers = [
-        operationalProvider('email-resend', 'email', { senderIdentity: 'ops@playbeat.digital' }),
-      ];
+      c.providers = [operationalProvider('email-resend', 'email', { senderIdentity: 'ops@example.org' })];
     });
     const fetchMock = stubFetch([{ status: 200, body: { id: 're_2' } }]);
 
@@ -138,18 +169,16 @@ describe('sendMessage', () => {
       { RESEND_API_KEY: 're_live_key' },
     );
     expect(result.error).toBeUndefined();
-    expect(result.message!.from).toBe('ops@playbeat.digital');
+    expect(result.message!.from).toBe('ops@example.org');
     const body = JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string);
-    expect(body.from).toBe('ops@playbeat.digital');
+    expect(body.from).toBe('ops@example.org');
     expect(body.subject).toBe('(no subject)');
   });
 
   it('prefers an explicit from address over the provider sender identity', async () => {
     vi.stubEnv('RESEND_API_KEY', 're_live_key');
     await seedCommunications((c) => {
-      c.providers = [
-        operationalProvider('email-resend', 'email', { senderIdentity: 'ops@playbeat.digital' }),
-      ];
+      c.providers = [operationalProvider('email-resend', 'email', { senderIdentity: 'ops@example.org' })];
     });
     const fetchMock = stubFetch([{ status: 200, body: { id: 're_3' } }]);
     await sendMessage(
@@ -157,13 +186,13 @@ describe('sendMessage', () => {
         channel: 'email',
         providerId: 'email-resend',
         to: 'x@y.com',
-        from: 'custom@playbeat.digital',
+        from: 'custom@example.org',
         body: 'Yo',
       },
       { RESEND_API_KEY: 're_live_key' },
     );
     const body = JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string);
-    expect(body.from).toBe('custom@playbeat.digital');
+    expect(body.from).toBe('custom@example.org');
   });
 
   it('surfaces the Resend API error message on a 4xx/5xx response', async () => {
@@ -175,7 +204,7 @@ describe('sendMessage', () => {
 
     const result = await sendMessage(
       { channel: 'email', providerId: 'email-resend', to: 'bad@example.com', body: 'Yo' },
-      { RESEND_API_KEY: 're_live_key' },
+      { RESEND_API_KEY: 're_live_key', SENDER_FROM: 'sender@example.org' },
     );
     expect(result.error).toBe('Recipient address rejected');
     expect(result.message!.status).toBe('failed');
@@ -191,7 +220,7 @@ describe('sendMessage', () => {
 
     const result = await sendMessage(
       { channel: 'email', providerId: 'email-resend', to: 'a@b.com', body: 'Yo' },
-      { RESEND_API_KEY: 're_live_key' },
+      { RESEND_API_KEY: 're_live_key', SENDER_FROM: 'sender@example.org' },
     );
     expect(result.error).toBe('Resend HTTP 503');
   });
@@ -205,7 +234,7 @@ describe('sendMessage', () => {
 
     const result = await sendMessage(
       { channel: 'email', providerId: 'email-resend', to: 'a@b.com', body: 'Yo' },
-      { RESEND_API_KEY: 're_live_key' },
+      { RESEND_API_KEY: 're_live_key', SENDER_FROM: 'sender@example.org' },
     );
     expect(result.error).toBe('socket hang up');
     expect(result.message!.status).toBe('failed');
@@ -415,7 +444,7 @@ describe('sendConversationMessage', () => {
         to: 'buyer@example.com',
         body: 'Following up',
       },
-      { RESEND_API_KEY: 're_live_key' },
+      { RESEND_API_KEY: 're_live_key', SENDER_FROM: 'sender@example.org' },
     );
 
     expect(result.error).toBeUndefined();

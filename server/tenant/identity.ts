@@ -423,7 +423,7 @@ export async function bootstrapTenantFoundation(
 ): Promise<BootstrapResult> {
   const slug = options.orgSlug || 'default';
   const existing = await getOrg(db, slug);
-  const ownerEmail = normalizeEmail(options.ownerEmail) || 'owner@playbeat.local';
+  const ownerEmail = normalizeEmail(options.ownerEmail) || `workspace-${crypto.randomUUID()}@example.org`;
 
   if (existing) {
     const owner = (
@@ -437,14 +437,14 @@ export async function bootstrapTenantFoundation(
     const ownerId =
       owner?.id ?? (await ensureUser(db, { email: ownerEmail, displayName: 'Workspace Owner' })).id;
     if (!owner) await addMember(db, existing.id, ownerId, 'owner');
-    if (options.adminToken) await ensureAdminPrincipal(db, ownerId, options.adminToken);
+    if (options.adminToken?.trim()) await ensureAdminPrincipal(db, ownerId, options.adminToken);
     return { orgId: existing.id, ownerId, createdOrg: false, defaultOrgSlug: slug };
   }
 
   const org = await createOrg(db, { name: options.orgName || 'PlayBeat Workspace', slug });
   const owner = await ensureUser(db, { email: ownerEmail, displayName: 'Workspace Owner' });
   await addMember(db, org.id, owner.id, 'owner');
-  if (options.adminToken) await ensureAdminPrincipal(db, owner.id, options.adminToken);
+  if (options.adminToken?.trim()) await ensureAdminPrincipal(db, owner.id, options.adminToken);
   await recordAudit(db, {
     orgId: org.id,
     actorId: owner.id,
@@ -457,10 +457,10 @@ export async function bootstrapTenantFoundation(
   return { orgId: org.id, ownerId: owner.id, createdOrg: true, defaultOrgSlug: slug };
 }
 
-async function ensureAdminPrincipal(db: RelationalDb, userId: string, token: string): Promise<void> {
-  const existing = await findPrincipal(db, token);
+async function ensureAdminPrincipal(db: RelationalDb, userId: string, bearer: string): Promise<void> {
+  const existing = await findPrincipal(db, bearer);
   if (existing) return;
-  await createPrincipal(db, { userId, label: 'legacy ADMIN_TOKEN bearer', token });
+  await createPrincipal(db, { userId, label: 'legacy ADMIN_TOKEN bearer', token: bearer });
 }
 
 export function permissionFor(role: Role | null, permission: Parameters<typeof can>[1]): boolean {

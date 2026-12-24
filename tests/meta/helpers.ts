@@ -83,7 +83,7 @@ export function makeCfWhatsApp(overrides: Partial<CloudflareWhatsAppStatus> = {}
     waPhoneNumberId: '',
     datasetId: '',
     metaAppConnected: true,
-    metaAppEmail: 'ops@playbeat.digital',
+    metaAppEmail: 'ops@example.org',
     metaDatasetId: '',
     d1ConversationsCount: 3,
     d1MessagesCount: 9,

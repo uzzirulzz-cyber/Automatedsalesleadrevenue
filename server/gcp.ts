@@ -106,9 +106,9 @@ export const GCP_RESTRICTED_APIS: GcpOverview['restrictedApisCatalog'] = [
 
 export function getGcpConfig() {
   const projectId = (process.env['GOOGLE_CLOUD_PROJECT_ID'] || DEFAULT_GCP_PROJECT_ID).trim();
-  const apiKey = (process.env['GOOGLE_CLOUD_API_KEY'] || '').trim();
-  const clientId = (process.env['GOOGLE_CLIENT_ID'] || '').trim();
-  const clientSecret = (process.env['GOOGLE_CLIENT_SECRET'] || '').trim();
+  const apiKey = process.env.GOOGLE_CLOUD_API_KEY?.trim() ?? '';
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim() ?? '';
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() ?? '';
   return {
     projectId,
     apiKey,

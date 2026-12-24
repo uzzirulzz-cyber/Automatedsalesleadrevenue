@@ -2,7 +2,6 @@ import type { AiInsightReport, EcosystemState, Lead } from '../src/types.ts';
 
 const NVIDIA_API_BASE = 'https://integrate.api.nvidia.com/v1/chat/completions';
 const NVIDIA_MODEL = (process.env['NVIDIA_MODEL'] || 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning').trim();
-const NVIDIA_API_KEY = (process.env['NVIDIA_API_KEY'] || '').trim();
 
 interface NvidiaMessage {
   role: 'system' | 'user';
@@ -49,7 +48,8 @@ export async function callNvidia(
     }
   }
 
-  if (!NVIDIA_API_KEY) {
+  const apiKey = process.env.NVIDIA_API_KEY?.trim();
+  if (!apiKey) {
     return { error: 'NVIDIA_API_KEY is not configured in Settings > Secrets.', statusCode: 503 };
   }
 
@@ -60,7 +60,7 @@ export async function callNvidia(
     const res = await fetch(NVIDIA_API_BASE, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${NVIDIA_API_KEY}`,
+        Authorization: `Bearer ${apiKey}`,
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },

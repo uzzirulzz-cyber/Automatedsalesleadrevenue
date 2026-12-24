@@ -9,14 +9,15 @@
  * Usage:
  *   node scripts/kimi-dashboard.js               # console report
  *   node scripts/kimi-dashboard.js --markdown    # markdown output (for email/Slack)
- *   node scripts/kimi-dashboard.js --email you@playbeat.digital   # send via Resend (needs RESEND_API_KEY)
+ *   node scripts/kimi-dashboard.js --email you@example.com   # send via Resend (needs RESEND_API_KEY and SENDER_FROM)
  *
  * Crontab:
- *   0 8 * * * node scripts/kimi-dashboard.js --email admin@playbeat.digital
+ *   0 8 * * * node scripts/kimi-dashboard.js --email admin@example.com
  *
  * Env:
  *   PB_API_BASE       default https://org.playbeat.digital
  *   PB_ADMIN_TOKEN    required
+ *   SENDER_FROM       verified sender for --email
  *   RESEND_API_KEY    optional — for --email
  *   PB_DAILY_REVENUE_TARGET  default 5000
  */
@@ -164,13 +165,15 @@ function renderMarkdown(r) {
 }
 
 async function sendEmail(html) {
-  const key = process.env.RESEND_API_KEY;
+  const key = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.SENDER_FROM?.trim();
+  if (!from || /[\r\n]/.test(from)) throw new Error('Configure SENDER_FROM before emailing reports.');
   if (!key) throw new Error('RESEND_API_KEY not set — cannot email');
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: 'PlayBeat Ops <business@playbeat.digital>',
+      from,
       to: [EMAIL_TO],
       subject: `PlayBeat Daily Status ${dayOf()} — ${money(0)} of ${money(TARGET)}`,
       text: html,

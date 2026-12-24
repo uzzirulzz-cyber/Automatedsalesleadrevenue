@@ -26,7 +26,7 @@ describe('adminCredentials', () => {
 
   it('mints a credential whose plaintext verifies and never persists', () => {
     const { record, token } = createAdminCredential('ops', 'test');
-    expect(token).toMatch(/^pbadm_/);
+    expect(token).toMatch(/^pbadm_[a-f0-9]{64}$/);
     expect(record.revokedAt).toBeNull();
     expect(record.expiresAt).toBeGreaterThan(record.createdAt);
     expect(JSON.stringify(listAdminCredentials())).not.toContain(token);

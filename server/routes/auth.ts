@@ -45,7 +45,7 @@ const STATE_COOKIE_OPTIONS = {
  */
 export function registerAuthRoutes(app: Express, _ctx: RouteContext): void {
   app.get('/api/auth/url', validate('query', authUrlQuery), async (req, res) => {
-    const clientId = (process.env['GOOGLE_CLIENT_ID'] || '').trim();
+    const { clientId } = getGcpConfig();
     if (!clientId) {
       return res.status(500).json({
         error: 'GOOGLE_CLIENT_ID is not configured in Settings > Secrets.',
@@ -110,8 +110,7 @@ export function registerAuthRoutes(app: Express, _ctx: RouteContext): void {
     }
 
     try {
-      const clientId = (process.env['GOOGLE_CLIENT_ID'] || '').trim();
-      const clientSecret = (process.env['GOOGLE_CLIENT_SECRET'] || '').trim();
+      const { clientId, clientSecret } = getGcpConfig();
       if (!clientId || !clientSecret) {
         throw new Error('Google OAuth secrets are not configured.');
       }

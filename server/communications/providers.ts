@@ -2,14 +2,14 @@
 // Extracted from server/communications.ts (Phase 1: module separation)
 
 import type { CommunicationProvider } from '../../src/types.ts';
-import { envTruthy } from './env.ts';
+import { envTruthy, emailSender } from './env.ts';
 import { nowStamp } from '../db/connection.ts';
 import { DEFAULT_COMMUNICATION_PROVIDERS } from '../db/state.ts';
 
-async function probeResend(apiKey: string): Promise<{ ok: boolean; error?: string }> {
+async function probeResend(bearer: string): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch('https://api.resend.com/domains', {
-      headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
+      headers: { Authorization: `Bearer ${bearer}`, Accept: 'application/json' },
     });
     if (res.ok) return { ok: true };
     const body = await res.json().catch(() => ({}));
@@ -22,10 +22,10 @@ async function probeResend(apiKey: string): Promise<{ ok: boolean; error?: strin
   }
 }
 
-async function probeMeta(accessToken: string): Promise<{ ok: boolean; error?: string }> {
+async function probeMeta(bearer: string): Promise<{ ok: boolean; error?: string }> {
   try {
     const res = await fetch('https://graph.facebook.com/v23.0/me?fields=id,name', {
-      headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+      headers: { Authorization: `Bearer ${bearer}`, Accept: 'application/json' },
     });
     if (res.ok) return { ok: true };
     const body = await res.json().catch(() => ({}));
@@ -60,12 +60,13 @@ export async function resolveProviderStatus(
 
   switch (provider.channel) {
     case 'email': {
-      const result = await probeResend(env['RESEND_API_KEY'] ?? '');
+      updated.senderIdentity = emailSender(env.SENDER_FROM, undefined, provider.senderIdentity);
+      const result = await probeResend(env['RESEND_API_KEY']?.trim() ?? '');
       if (result.ok) {
         updated.status = 'authenticated';
         updated.authenticated = true;
-        updated.operational = true;
-        updated.lastError = undefined;
+        updated.operational = Boolean(updated.senderIdentity);
+        updated.lastError = updated.operational ? undefined : 'Set SENDER_FROM before sending email.';
         updated.lastErrorAt = undefined;
       } else {
         updated.status = 'failed';
@@ -77,7 +78,7 @@ export async function resolveProviderStatus(
       return updated;
     }
     case 'whatsapp': {
-      const result = await probeMeta(env['META_ACCESS_TOKEN'] ?? '');
+      const result = await probeMeta(env['META_ACCESS_TOKEN']?.trim() ?? '');
       if (result.ok) {
         updated.status = 'authenticated';
         updated.authenticated = true;
