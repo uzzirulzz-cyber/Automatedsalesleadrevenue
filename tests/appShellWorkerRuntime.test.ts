@@ -37,6 +37,14 @@ describe('app shell under the Worker Assets runtime', () => {
     expect(health.body.ok).toBe(true);
   });
 
+  it('propagates safe request IDs and replaces malformed ones', async () => {
+    const forwarded = await request(app).get('/api/health').set('x-request-id', 'incident-42');
+    expect(forwarded.headers['x-request-id']).toBe('incident-42');
+
+    const replaced = await request(app).get('/api/health').set('x-request-id', 'id with spaces');
+    expect(replaced.headers['x-request-id']).toMatch(/^[a-f0-9-]{36}$/);
+  });
+
   it('registers no SPA handler of its own, leaving Assets to serve it', async () => {
     const root = await request(app).get('/');
     // Express has neither the Vite middleware nor a static/sendFile route, so an unmatched

@@ -7,21 +7,14 @@
 // loads only that organization's state document, and records authorization-relevant
 // actions in the audit trail.
 
-import type { Express, Request, Response } from 'express';
-import type { EcosystemState } from '../../src/types.ts';
+import type { Express, Request } from 'express';
 import { getRelationalDb, type RelationalDb } from '../db/relational.ts';
 import { buildReport } from '../salesagent/report.ts';
 import type { RouteContext } from '../routes/context.ts';
 import { recordAudit } from '../tenant/audit.ts';
-import { requirePermission, resolvePrincipal, type RequestPrincipal } from '../tenant/context.ts';
-import type { Permission } from '../tenant/roles.ts';
-import { loadTenantState, saveTenantState } from '../tenant/store.ts';
-import {
-  recordAdSpend,
-  recordAdsenseEarning,
-  recordFunnelEvent,
-  sanitizeFunnelPayload,
-} from './analytics.ts';
+import { recordFunnelEvent, sanitizeFunnelPayload } from './analytics.ts';
+import { registerAdRevenueRoutes } from './adRoutes.ts';
+import { createSalesFlowRunner, flowBody as bodyOf } from './routeExecution.ts';
 import { autoAssign, describeAssignmentRules } from './assignment.ts';
 import { seedDemoPipeline } from './demo.ts';
 import { captureLead, importLeads, recordOptOut } from './intake.ts';
@@ -31,7 +24,7 @@ import { approveQuote, createQuote, expireDueQuotes, reviseQuote, sendQuote } fr
 import { revenueSummary } from './revenue.ts';
 import { scoreLeadRules, stageForScore } from './scoring.ts';
 import { bindCheckout, handlePolarWebhook } from './webhooks.ts';
-import { dayOf, flow, normalizeCurrency } from './state.ts';
+import { dayOf, flow } from './state.ts';
 import {
   approveOutreachDraft,
   assignDeal,
@@ -44,11 +37,6 @@ import {
   setNextAction,
   upsertRep,
 } from './workflow.ts';
-
-interface RunResult {
-  status?: number;
-  body: unknown;
-}
 
 const actorOf = (body: unknown): string => {
   const value = (body as Record<string, unknown> | undefined)?.actor;
@@ -69,10 +57,6 @@ export function errorStatus(error: string): number {
     return 403;
   }
   return 400;
-}
-
-function origin(value: unknown): 'estimate' | 'api' | 'manual' {
-  return value === 'api' || value === 'estimate' ? (value as 'api' | 'manual') : 'manual';
 }
 
 export interface LedgerResult {
@@ -158,68 +142,9 @@ export async function markProviderEvent(
 export function registerSalesFlowRoutes(app: Express, ctx: RouteContext): void {
   const db = () => getRelationalDb(ctx.salesEnv);
 
-  /** Auth → RBAC → tenant state load → handler → state save → audit. */
-  const run = async (
-    req: Request,
-    res: Response,
-    permission: Permission | null,
-    handler: (
-      state: EcosystemState,
-      helpers: { db: RelationalDb; principal: RequestPrincipal },
-    ) => RunResult | Promise<RunResult>,
-    options: {
-      write?: boolean;
-      audit?: { action: string; targetType?: string; targetId?: string | number | null };
-    } = {},
-  ): Promise<unknown> => {
-    const database = db();
-    const resolved = await resolvePrincipal(database, req, { env: ctx.salesEnv });
-    if (!resolved.ok) return res.status(resolved.status).json({ error: resolved.error, code: resolved.code });
-    const principal = resolved.principal;
-
-    if (permission) {
-      const guard = await requirePermission(database, principal, permission, {
-        action: options.audit?.action,
-        targetType: options.audit?.targetType ?? permission,
-        targetId: options.audit?.targetId ?? null,
-      });
-      if (!guard.ok) return res.status(guard.status).json({ error: guard.error, code: guard.code });
-    }
-
-    const state = await loadTenantState(database, principal.orgId);
-    let result: RunResult;
-    try {
-      result = await handler(state, { db: database, principal });
-    } catch (error) {
-      await recordAudit(database, {
-        orgId: principal.orgId,
-        actorId: principal.userId,
-        actorRole: principal.role,
-        action: options.audit?.action ?? 'flow.request_failed',
-        targetType: options.audit?.targetType ?? 'flow',
-        targetId: options.audit?.targetId ?? null,
-        outcome: 'failed',
-      });
-      return res.status(500).json({ error: (error as Error).message });
-    }
-
-    if (options.write) await saveTenantState(database, principal.orgId, state);
-    if (options.audit) {
-      await recordAudit(database, {
-        orgId: principal.orgId,
-        actorId: principal.userId,
-        actorRole: principal.role,
-        action: options.audit.action,
-        targetType: options.audit.targetType,
-        targetId: options.audit.targetId ?? null,
-        outcome: 'success',
-      });
-    }
-    return res.status(result.status ?? 200).json(result.body);
-  };
+  const run = createSalesFlowRunner(ctx);
 
   const idOf = (value: unknown): number => Number(value);
-  const bodyOf = (req: Request): Record<string, unknown> => (req.body || {}) as Record<string, unknown>;
 
   // ---- Rep queue dashboard ---------------------------------------------------
   app.get('/api/flow/queue', async (req, res) =>
@@ -800,139 +725,7 @@ export function registerSalesFlowRoutes(app: Express, ctx: RouteContext): void {
     ),
   );
 
-  // ---- Ad revenue: publisher earnings and paid spend stay separate -----------------
-  app.get('/api/flow/ad-revenue', async (req, res) =>
-    run(req, res, 'ads.read', (state) => {
-      const store = flow(state);
-      return {
-        body: {
-          config: store.flowAdConfig,
-          adsenseEarnings: store.adsenseEarnings,
-          adSpend: store.adSpend,
-          note: 'AdSense publisher earnings and Google Ads spend are stored and reported separately.',
-        },
-      };
-    }),
-  );
-
-  app.patch('/api/flow/ad-revenue/config', async (req, res) =>
-    run(
-      req,
-      res,
-      'ads.update',
-      (state) => {
-        const body = bodyOf(req);
-        const config = flow(state).flowAdConfig;
-        const adsense = (body.adsense || {}) as Record<string, unknown>;
-        const googleAds = (body.googleAds || {}) as Record<string, unknown>;
-        const placement = (body.placement || {}) as Record<string, unknown>;
-        const origins = ['none', 'estimate', 'api', 'manual'];
-
-        if (typeof adsense.publisherId === 'string')
-          config.adsense.publisherId = adsense.publisherId.trim().slice(0, 60);
-        if (typeof adsense.siteId === 'string') config.adsense.siteId = adsense.siteId.trim().slice(0, 60);
-        if (typeof adsense.earningsSource === 'string' && origins.includes(adsense.earningsSource)) {
-          config.adsense.earningsSource = adsense.earningsSource as typeof config.adsense.earningsSource;
-        }
-        if (Number.isFinite(Number(adsense.reportDelayDays))) {
-          config.adsense.reportDelayDays = Math.max(
-            0,
-            Math.min(90, Math.round(Number(adsense.reportDelayDays))),
-          );
-        }
-        if (typeof googleAds.customerId === 'string')
-          config.googleAds.customerId = googleAds.customerId.trim().slice(0, 60);
-        if (googleAds.hasPaidCampaigns !== undefined)
-          config.googleAds.hasPaidCampaigns = Boolean(googleAds.hasPaidCampaigns);
-        if (typeof googleAds.spendSource === 'string' && origins.includes(googleAds.spendSource)) {
-          config.googleAds.spendSource = googleAds.spendSource as typeof config.googleAds.spendSource;
-        }
-        if (Number.isFinite(Number(googleAds.reportDelayDays))) {
-          config.googleAds.reportDelayDays = Math.max(
-            0,
-            Math.min(90, Math.round(Number(googleAds.reportDelayDays))),
-          );
-        }
-        if (Array.isArray(placement.publicPageAllowlist)) {
-          config.placement.publicPageAllowlist = placement.publicPageAllowlist
-            .filter((path): path is string => typeof path === 'string' && path.startsWith('/'))
-            .map((path) => path.slice(0, 120))
-            .slice(0, 40);
-        }
-        // Ads stay off: turning on live ad delivery is a separate, explicitly approved step.
-        config.adsense.enabled = false;
-        config.googleAds.enabled = false;
-        config.adsense.status =
-          config.adsense.publisherId || config.adsense.siteId ? 'connected' : 'disconnected';
-        config.googleAds.status = config.googleAds.customerId ? 'connected' : 'disconnected';
-        return {
-          body: {
-            config,
-            adsDisabled: true,
-            note: 'Ad slots remain disabled: activating live ads needs explicit approval.',
-          },
-        };
-      },
-      { write: true, audit: { action: 'ads.config_updated', targetType: 'ads_config' } },
-    ),
-  );
-
-  app.post('/api/flow/ad-revenue/adsense', async (req, res) =>
-    run(
-      req,
-      res,
-      'ads.record',
-      (state) => {
-        const body = bodyOf(req);
-        const day = typeof body.day === 'string' ? body.day.slice(0, 10) : '';
-        const revenue = Number(body.revenue);
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(day))
-          return { status: 400, body: { error: 'day must be YYYY-MM-DD.' } };
-        if (!Number.isFinite(revenue) || revenue < 0 || revenue > 1e9) {
-          return { status: 400, body: { error: 'revenue must be a non-negative number.' } };
-        }
-        const { snapshot, replaced } = recordAdsenseEarning(state, {
-          day,
-          revenue,
-          currency: normalizeCurrency(body.currency),
-          impressions: body.impressions === undefined ? undefined : Number(body.impressions),
-          clicks: body.clicks === undefined ? undefined : Number(body.clicks),
-          source: origin(body.source),
-          demo: Boolean(body.demo),
-        });
-        return { status: replaced ? 200 : 201, body: { snapshot, replaced } };
-      },
-      { write: true },
-    ),
-  );
-
-  app.post('/api/flow/ad-revenue/spend', async (req, res) =>
-    run(
-      req,
-      res,
-      'ads.record',
-      (state) => {
-        const body = bodyOf(req);
-        const day = typeof body.day === 'string' ? body.day.slice(0, 10) : '';
-        const spend = Number(body.spend);
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(day))
-          return { status: 400, body: { error: 'day must be YYYY-MM-DD.' } };
-        if (!Number.isFinite(spend) || spend < 0 || spend > 1e9) {
-          return { status: 400, body: { error: 'spend must be a non-negative number.' } };
-        }
-        const { snapshot, replaced } = recordAdSpend(state, {
-          day,
-          spend,
-          currency: normalizeCurrency(body.currency),
-          campaign: typeof body.campaign === 'string' ? body.campaign : undefined,
-          source: origin(body.source),
-          demo: Boolean(body.demo),
-        });
-        return { status: replaced ? 200 : 201, body: { snapshot, replaced } };
-      },
-      { write: true },
-    ),
-  );
+  registerAdRevenueRoutes(app, run);
 
   // ---- Existing sales-agent reuse --------------------------------------------------
   app.get('/api/flow/agent-report', async (req, res) =>

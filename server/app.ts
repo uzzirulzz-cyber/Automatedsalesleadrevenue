@@ -38,7 +38,10 @@ let appPromise: Promise<Express> | null = null;
 export async function getExpressApp(cfEnv: any = null): Promise<Express> {
   if (!appInstance) {
     if (!appPromise) {
-      appPromise = createApp(cfEnv);
+      appPromise = createApp(cfEnv).catch((error: unknown) => {
+        appPromise = null;
+        throw error;
+      });
     }
     appInstance = await appPromise;
   }
@@ -56,25 +59,25 @@ async function createApp(cfEnv: any = null): Promise<Express> {
     }),
   );
 
-  // pino-http is a Node-only dev logger; Cloudflare Workers handle logging natively.
-  if (process.env.CLOUDFLARE_WORKER !== 'true') {
+  app.use((req, res, next) => {
+    const incoming = req.get('x-request-id');
+    const requestId = incoming && /^[a-zA-Z0-9._-]{1,128}$/.test(incoming) ? incoming : crypto.randomUUID();
+    res.setHeader('x-request-id', requestId);
+    next();
+  });
+
+  // pino-http is Node-only. Workers emit structured errors through Workers Logs.
+  if (!cfEnv?.ASSETS && process.env.CLOUDFLARE_WORKER !== 'true') {
     const pinoHttp = (await import('pino-http')).default;
     app.use(
       pinoHttp({
-        // The middleware stays mounted in tests because it assigns x-request-id, but its
-        // per-request stdout writes race vitest's worker teardown and surface as
-        // EnvironmentTeardownError; silence them under test instead of dropping the layer.
         level: process.env.NODE_ENV === 'test' ? 'silent' : 'info',
         redact: {
           paths: ['req.url', 'req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
           censor: '[REDACTED]',
         },
-        genReqId(request, response) {
-          const existing = request.headers['x-request-id'];
-          const requestId =
-            typeof existing === 'string' && existing.length > 0 ? existing : crypto.randomUUID();
-          response.setHeader('x-request-id', requestId);
-          return requestId;
+        genReqId(_request, response) {
+          return String(response.getHeader('x-request-id'));
         },
       }),
     );
@@ -191,17 +194,20 @@ async function createApp(cfEnv: any = null): Promise<Express> {
   // for translating external service responses before they reach this layer.
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
     const error = err instanceof Error ? err : new Error('Unexpected server error');
-    // pino-http is intentionally disabled inside Cloudflare Workers; never
-    // dereference req.log unconditionally or the error handler itself will throw
-    // and Cloudflare will surface an opaque 1101 instead of the original failure.
-    if (typeof (req as any).log?.error === 'function') {
-      (req as any).log.error({ err: error, path: req.path }, 'Unhandled request error');
+    const context = {
+      event: 'http.request_failed',
+      requestId: res.getHeader('x-request-id'),
+      method: req.method,
+      status: 500,
+    };
+    if (typeof req.log?.error === 'function') {
+      req.log.error(isProd ? context : { ...context, err: error }, 'Unhandled request error');
     } else {
-      console.error('[HTTP] Unhandled request error:', {
-        message: error.message,
-        stack: error.stack,
-        path: req.path,
-      });
+      console.error('[HTTP] Unhandled request error', isProd ? context : { ...context, err: error });
+    }
+    if (res.headersSent) {
+      _next(err);
+      return;
     }
     res.status(500).json({
       error: {

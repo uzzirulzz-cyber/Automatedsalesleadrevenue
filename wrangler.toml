@@ -6,6 +6,10 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 routes = [{ pattern = "org.playbeat.digital", custom_domain = true }]
 
+[observability.logs]
+enabled = true
+invocation_logs = false
+
 [alias]
 "iconv-lite" = "./server/iconv-lite-worker.cjs"
 
