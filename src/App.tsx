@@ -406,7 +406,7 @@ export default function App() {
     }
   };
 
-  const handleSaveLeadGeneration = async (config: { region: string; industry: string; maxResults: number; minimumScore: number; requireEmail: boolean; requireWhatsApp: boolean }) => {
+  const handleSaveLeadGeneration = async (config: { region: string; industry: string; maxResults: number; requireEmail: boolean; requireWhatsApp: boolean }) => {
     try {
       const updated = await api.updateSettings({ leadGeneration: config });
       setState(updated);
@@ -417,7 +417,7 @@ export default function App() {
     }
   };
 
-  const handleDiscoverLeads = async (config: { region: string; industry: string; maxResults: number; minimumScore: number; requireEmail: boolean; requireWhatsApp: boolean }) => {
+  const handleDiscoverLeads = async (config: { region: string; industry: string; maxResults: number; requireEmail: boolean; requireWhatsApp: boolean }) => {
     try {
       const saved = await api.updateSettings({ leadGeneration: config });
       setState(saved);
