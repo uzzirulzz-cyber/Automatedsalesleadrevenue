@@ -5,6 +5,7 @@ import type {
   AdsenseSite,
   AdsenseMetric,
   AdsenseReport,
+  EcosystemState,
   Ga4Report,
   GoogleAdsenseGa4DomainMapping,
   GoogleAdsenseGa4SyncResult,
@@ -33,7 +34,8 @@ const ADSENSE_DOMAINS = [
 ];
 
 interface AdsenseGa4ViewProps {
-  _state: any;
+  /** Ecosystem state passed by the shell; unused by this view (kept for future wiring). */
+  _state: EcosystemState | null;
   onNotify: (kind: 'success' | 'error', text: string) => void;
   onRefresh: () => void;
 }

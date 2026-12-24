@@ -394,6 +394,32 @@ Copy `.env.example` to `.env` and populate only the integrations you use. Never 
 
 In production, store secrets in the Cloudflare Worker secret store or the Node hosting platform's secret manager. Public identifiers such as account IDs and project IDs are not secrets; private credentials are never included in `wrangler.toml`.
 
+## Local Demo Mode vs Provider-Dependent Features
+
+The application runs in demo/local mode with no provider credentials: copy `.env.example` to `.env`, run `npm run dev`, and `npm test` passes against file-backed local state.
+
+### Works without any provider credentials (local demo)
+
+- Lead and CRM management (create, update, enrich, delete leads; file-backed workspace state)
+- Wallet, campaigns, trades, points, and notifications
+- OAuth state and session handling
+- Health check (`GET /api/health`) and ecosystem state (`GET /api/state`)
+- Meta overview "unconfigured" shape and Qatom gateway status shape (report configuration state, no credentials exposed to the browser)
+
+### Requires provider credentials (reports unconfigured / no-op until configured)
+
+- Cloudflare DNS, R2, D1, zone monitoring — `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, R2 keys
+- Meta WhatsApp Cloud / Graph API / CAPI — `META_ACCESS_TOKEN`, `META_WABA_ID`, `META_WA_PHONE_NUMBER_ID`, etc.
+- Polar checkout and product publishing — `POLAR_ACCESS_TOKEN`, `POLAR_ORGANIZATION_ID`
+- Qatom fulfilment and storefront catalogue search — `QATOM_API_KEY`, `QATOM_FULFILMENT_TOKEN`, GitHub store token
+- Google OAuth/GCP — `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+- AWS S3-compatible storage — `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
+- Resend outreach email — `RESEND_API_KEY`, `OWNER_EMAIL`
+- TRON Grid USDT verification — `TRONGRID_API_KEY`
+- NVIDIA / Gemini AI insights — `NVIDIA_API_KEY`, `GEMINI_API_KEY`
+
+Provider-backed features return explicit configuration or connectivity state rather than failing or exposing credentials to the browser.
+
 ## Configuration Values
 
 ### Sales Agent Defaults (wrangler.toml vars)
