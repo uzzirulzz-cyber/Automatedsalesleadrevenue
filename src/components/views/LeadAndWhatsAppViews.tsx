@@ -35,9 +35,9 @@ interface LeadPulseViewProps {
   onAiScoreLead: (id: number) => Promise<void>;
   onLaunchCampaign: () => void;
   scoringLeadId: number | null;
-  leadGeneration?: { region: string; industry: string; maxResults: number; minimumScore: number; requireEmail: boolean; requireWhatsApp: boolean };
-  onDiscoverLeads: (config: { region: string; industry: string; maxResults: number; minimumScore: number; requireEmail: boolean; requireWhatsApp: boolean }) => Promise<unknown>;
-  onSaveLeadGeneration: (config: { region: string; industry: string; maxResults: number; minimumScore: number; requireEmail: boolean; requireWhatsApp: boolean }) => Promise<void>;
+  leadGeneration?: { region: string; industry: string; maxResults: number; requireEmail: boolean; requireWhatsApp: boolean };
+  onDiscoverLeads: (config: { region: string; industry: string; maxResults: number; requireEmail: boolean; requireWhatsApp: boolean }) => Promise<unknown>;
+  onSaveLeadGeneration: (config: { region: string; industry: string; maxResults: number; requireEmail: boolean; requireWhatsApp: boolean }) => Promise<void>;
 }
 
 const STAGES: Array<LeadStage | 'All'> = ['All', 'New', 'Contacted', 'Qualified', 'Proposal', 'Won', 'Lost'];
@@ -64,7 +64,7 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
   const [enriching, setEnriching] = useState(false);
   const [discovering, setDiscovering] = useState(false);
   const [savingDiscovery, setSavingDiscovery] = useState(false);
-  const [discoveryConfig, setDiscoveryConfig] = useState(leadGeneration ?? { region: 'Abbottabad, Pakistan', industry: 'Technology', maxResults: 20, minimumScore: 60, requireEmail: false, requireWhatsApp: false });
+  const [discoveryConfig, setDiscoveryConfig] = useState(leadGeneration ?? { region: 'Abbottabad, Pakistan', industry: 'Technology', maxResults: 20, requireEmail: false, requireWhatsApp: false });
 
   const filteredLeads = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -215,7 +215,7 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-[11px] text-slate-300">Target region<input value={discoveryConfig.region} onChange={(e) => setDiscoveryConfig({ ...discoveryConfig, region: e.target.value })} className="mt-1 w-full rounded-lg border border-sky-400/20 bg-[#08132c] px-3 py-2 text-xs text-white" placeholder="Country, city or region" /></label>
           <label className="text-[11px] text-slate-300">Industry / business type<input value={discoveryConfig.industry} onChange={(e) => setDiscoveryConfig({ ...discoveryConfig, industry: e.target.value })} className="mt-1 w-full rounded-lg border border-sky-400/20 bg-[#08132c] px-3 py-2 text-xs text-white" placeholder="e.g. hotels, software firms" /></label>
-          <label className="text-[11px] text-slate-300">Maximum results<input type="number" min={1} max={100} value={discoveryConfig.maxResults} onChange={(e) => setDiscoveryConfig({ ...discoveryConfig, maxResults: Number(e.target.value) })} className="mt-1 w-full rounded-lg border border-sky-400/20 bg-[#08132c] px-3 py-2 text-xs text-white" /></label>
+          <label className="text-[11px] text-slate-300">Maximum results<input type="number" min={1} max={20} value={discoveryConfig.maxResults} onChange={(e) => setDiscoveryConfig({ ...discoveryConfig, maxResults: Number(e.target.value) })} className="mt-1 w-full rounded-lg border border-sky-400/20 bg-[#08132c] px-3 py-2 text-xs text-white" /></label>
           <label className="text-[11px] text-slate-300">Minimum lead score<input type="number" min={0} max={100} value={discoveryConfig.minimumScore} onChange={(e) => setDiscoveryConfig({ ...discoveryConfig, minimumScore: Number(e.target.value) })} className="mt-1 w-full rounded-lg border border-sky-400/20 bg-[#08132c] px-3 py-2 text-xs text-white" /></label>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-slate-300">
