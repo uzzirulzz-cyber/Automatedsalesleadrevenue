@@ -393,6 +393,18 @@ package.json             NPM dependencies and scripts
 - `obtainAcceptance()` - Customer sign-off
 - `identifyRepeat()` - Finds repeat purchase opportunities
 
+## Browser error reporting
+
+Production builds can send uncaught JavaScript errors, unhandled promise rejections and page rendering failures to Sentry.
+Leave `VITE_SENTRY_DSN` blank to keep this off. To enable it, set the public browser project DSN
+at build time, rebuild, and check a controlled error in staging. Never put an API token in a Vite
+variable. This integration covers the browser only. Server and Worker diagnostics remain separate.
+
+The client keeps exception categories and bundle file names with line and column numbers. It drops
+raw messages, user context, breadcrumbs, request URLs and query strings before sending events.
+No session replay or performance tracing is configured. Review the project's IP retention and
+network metadata policies before enabling external reporting.
+
 ## Configuration
 
 Copy `.env.example` to `.env` and populate only the integrations you use. Never commit `.env`, private keys, access tokens, S3 credentials, or OAuth secrets.
