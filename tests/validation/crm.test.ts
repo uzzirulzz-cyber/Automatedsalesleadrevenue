@@ -21,6 +21,12 @@ describe('requestValidation extended: leads', () => {
     ['externalId', 256, ' ext-9 '],
     ['website', 2048, ' https://example.com '],
     ['source', 120, ' Referral '],
+    ['contactRole', 120, ' CTO '],
+    ['whatsapp', 50, ' +1 555 0100 '],
+    ['city', 160, ' Dubai '],
+    ['need', 1000, ' Website modernization '],
+    ['needEvidence', 2000, ' https://example.com/brief '],
+    ['sourceUrl', 2048, ' https://maps.google.com/example '],
   ] as const;
 
   it('accepts and trims every supported lead string field', () => {
@@ -51,6 +57,14 @@ describe('requestValidation extended: leads', () => {
       value: { enriched: true, whatsappVerified: false },
     });
     expect(parseLeadUpdate({ email: '   ' })).toEqual({ ok: true, value: { email: '' } });
+  });
+
+  it('validates email and WhatsApp contact verification states', () => {
+    expect(parseLeadUpdate({ emailStatus: 'verified', whatsappStatus: 'unverified' })).toEqual({ ok: true, value: { emailStatus: 'verified', whatsappStatus: 'unverified' } });
+    expect(parseLeadUpdate({ emailStatus: 'bounced' }).ok).toBe(true);
+    expect(parseLeadUpdate({ whatsappStatus: 'opted_out' }).ok).toBe(true);
+    expect(parseLeadUpdate({ emailStatus: 'guessed' }).ok).toBe(false);
+    expect(parseLeadUpdate({ whatsappStatus: 'active' }).ok).toBe(false);
   });
 
   it('rejects invalid lead payloads field by field', () => {
@@ -226,6 +240,13 @@ describe('requestValidation extended: settings patches', () => {
       ok: true,
       value: { twoFactorRequired: false, amlAutoScreening: true },
     });
+  });
+
+  it('accepts persisted lead generation preferences and rejects invalid limits', () => {
+    const leadGeneration = { region: 'Dubai, UAE', industry: 'Technology', maxResults: 20, requireEmail: false, requireWhatsApp: true };
+    expect(parseSettingsPatch({ leadGeneration })).toEqual({ ok: true, value: { leadGeneration } });
+    expect(parseSettingsPatch({ leadGeneration: { ...leadGeneration, maxResults: 21 } }).ok).toBe(false);
+    expect(parseSettingsPatch({ leadGeneration: { ...leadGeneration, requireEmail: 'yes' } }).ok).toBe(false);
   });
 
   it('rejects unsupported or malformed settings', () => {
