@@ -6,6 +6,8 @@ on:
 
 permissions:
   contents: read
+  # gitleaks-action lists PR commits via GET /pulls/{n}/commits on pull_request events.
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}

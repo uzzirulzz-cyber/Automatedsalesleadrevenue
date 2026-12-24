@@ -1,17 +1,32 @@
 # Gitleaks configuration — Globalplaybeat
 #
 # Purpose: the security test suite MUST contain deliberately forged tokens and
-# cookies to prove that authentication rejects them (tests/worker.test.ts,
-# forgedCookies block). These fixtures are fake credentials by design and are
-# not secrets. This allowlist is scoped as narrowly as possible: it does not
-# disable any rule and does not allowlist any path wholesale.
+# cookies to prove that authentication rejects them (tests/worker/sessions.test.ts,
+# forgedCookies block; historically tests/worker.test.ts before the suite split).
+# These fixtures are fake credentials by design and are not secrets. All
+# allowlists below are scoped as narrowly as possible: no rule is disabled and
+# no path is allowlisted wholesale.
 
 [extend]
 useDefault = true
 
 [[allowlists]]
-description = "Forged-cookie fixtures in tests/worker.test.ts assert auth rejection; fake by design"
+description = "Forged-cookie fixtures in tests/worker/sessions.test.ts assert auth rejection; fake by design. generic-api-key includes the trailing delimiter (';' etc.) in the match, so the delimiter is part of the pattern."
 regexTarget = "match"
 regexes = [
-  '''playbeat_access=(?:garbage-without-signature|123456[.]not-a-real-signature|1[.]2[.]3|NaN[.]deadbeef|123456[.]wrong|123456[.]fake|)$''',
+  '''playbeat_access=(?:garbage-without-signature|123456[.]not-a-real-signature|1[.]2[.]3|NaN[.]deadbeef|123456[.]wrong|123456[.]fake|)(?:['";]|$)''',
+]
+
+[[allowlists]]
+description = "Supabase publishable keys (sb_publishable_*) are client-safe by design and shipped in VITE_ public bundles; documented in the AI Studio migration asset."
+regexTarget = "secret"
+regexes = [
+  '''^sb_publishable_[A-Za-z0-9_-]+$''',
+]
+
+[[allowlists]]
+description = "False positive: generic-api-key matched across the newline between the two empty POLAR_* values in .env.example at commit 8dde96f and captured the env var NAME POLAR_ORGANIZATION_ID= as the secret. Not a credential."
+regexTarget = "secret"
+regexes = [
+  '''^POLAR_ORGANIZATION_ID=$''',
 ]

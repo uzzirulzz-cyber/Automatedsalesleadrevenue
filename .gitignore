@@ -16,3 +16,6 @@ sec*.txt
 *.pem
 *.key
 .neon
+test-reports/
+backups/
+worker-dist-check/

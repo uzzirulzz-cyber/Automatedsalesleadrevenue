@@ -21,8 +21,13 @@ import { registerStorefrontRoutes } from './routes/storefront.ts';
 import { registerQatomRoutes } from './routes/qatom.ts';
 import { registerDomainRoutes } from './routes/domains.ts';
 import { registerAdsenseRoutes } from './routes/adsense.ts';
+import { registerSalesFlowRoutes } from './salesflow/index.ts';
 import { enforceApiOrigin } from './originGuard.ts';
 import { enforceOperatorAuth } from './operatorAuth.ts';
+import { applyMigrations, getRelationalDb } from './db/relational.ts';
+import { ensureTenantState } from './tenant/store.ts';
+import { bootstrapTenantFoundation } from './tenant/identity.ts';
+import { registerTenantRoutes } from './tenant/routes.ts';
 
 export const PORT = Number(process.env.PORT) || 3000;
 export const isProd = process.env.NODE_ENV === 'production';
@@ -56,6 +61,10 @@ async function createApp(cfEnv: any = null): Promise<Express> {
     const pinoHttp = (await import('pino-http')).default;
     app.use(
       pinoHttp({
+        // The middleware stays mounted in tests because it assigns x-request-id, but its
+        // per-request stdout writes race vitest's worker teardown and surface as
+        // EnvironmentTeardownError; silence them under test instead of dropping the layer.
+        level: process.env.NODE_ENV === 'test' ? 'silent' : 'info',
         redact: {
           paths: ['req.url', 'req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
           censor: '[REDACTED]',
@@ -80,7 +89,8 @@ async function createApp(cfEnv: any = null): Promise<Express> {
           typeof req.url === 'string' &&
           (req.url.startsWith('/api/communications/webhooks') ||
             req.url.startsWith('/api/lp/webhooks/meta') ||
-            req.url.startsWith('/api/polar/webhook'))
+            req.url.startsWith('/api/polar/webhook') ||
+            req.url.startsWith('/api/flow/webhooks/'))
         ) {
           (req as any).rawBody = buf.toString('utf8');
         }
@@ -134,6 +144,30 @@ async function createApp(cfEnv: any = null): Promise<Express> {
 
   const ctx = createRouteContext(salesEnv);
 
+  // Enterprise control plane: organizations, users, roles, invitations, audit trail and
+  // tenant-scoped state. Migrations run here for the local SQLite path; D1 migrations are
+  // applied by wrangler and this call is a no-op when a D1 binding is present.
+  const tenantDb = getRelationalDb(salesEnv);
+  try {
+    await applyMigrations(tenantDb);
+    const foundation = await bootstrapTenantFoundation(tenantDb, {
+      ownerEmail: process.env.OWNER_EMAIL,
+      adminToken: process.env.ADMIN_TOKEN ? String(process.env.ADMIN_TOKEN) : undefined,
+    });
+    // Adopt the pre-existing single-workspace document as the default organization's state
+    // so current data and workflows keep working after isolation is switched on.
+    const { loadDb } = await import('./db.ts');
+    const legacy = await loadDb();
+    await ensureTenantState(tenantDb, foundation.orgId, JSON.stringify(legacy));
+  } catch (error) {
+    // A missing or un-migrated control plane must degrade the tenant features only. Letting
+    // this throw would stop the Worker (and the existing CRM screens) from booting at all.
+    console.error(
+      '[tenant] control plane unavailable; /api/tenant and /api/flow will return 503 until migrations are applied:',
+      (error as Error).message,
+    );
+  }
+
   // Domain route modules. Registration order preserves the original route
   // table of the former monolithic createApp().
   registerCoreRoutes(app, ctx);
@@ -150,6 +184,8 @@ async function createApp(cfEnv: any = null): Promise<Express> {
   registerQatomRoutes(app, ctx);
   registerDomainRoutes(app, ctx);
   registerAdsenseRoutes(app, ctx);
+  registerSalesFlowRoutes(app, ctx);
+  registerTenantRoutes(app, salesEnv);
 
   // Central JSON error boundary. Provider-specific handlers remain responsible
   // for translating external service responses before they reach this layer.

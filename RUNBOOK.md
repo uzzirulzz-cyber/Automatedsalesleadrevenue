@@ -101,3 +101,41 @@ Autonomous agents refuse to start unless `MOCK_MODE=true`. `GET /api/health`
 reports `mockMode` and `operatorAuth` flags for deployment smoke checks.
 
 Pre-production live verification steps: `docs/LIVE_INTEGRATION_CHECKLIST.md`.
+
+## Tenant isolation, roles and recovery
+
+Architecture, the RBAC matrix and the money rules live in
+`docs/ENTERPRISE_TENANCY.md`. Operational essentials:
+
+```bash
+# Apply control-plane migrations (additive, transactional, recorded in schema_migrations)
+npx tsx scripts/tenant-ops.ts migrate
+
+# Who is a member of an organization, and what did they do?
+npx tsx scripts/tenant-ops.ts members --org default
+npx tsx scripts/tenant-ops.ts audit  --org default --limit 20
+
+# Integration status: connected / stale / unavailable + provider retry counters
+npx tsx scripts/tenant-ops.ts health --org default
+
+# Backup and prove it restores
+npx tsx scripts/tenant-ops.ts backup --out backups/tenant-$(date +%Y%m%d).sql
+npx tsx scripts/tenant-ops.ts verify-restore --in backups/tenant-20260101.sql
+```
+
+Recovery order after a bad deploy or corrupt data: stop writes, restore the dump into a
+scratch database with `verify-restore`, confirm `integrity_check=ok` and the row counts,
+then point `PLAYBEAT_SQLITE_PATH` (or the D1 binding, via `wrangler d1 execute`) at the
+verified copy. `GET /api/tenant/integrations` and `/api/health` both report storage state.
+
+Incident notes:
+
+- A `403 tenant_denied` audit row means someone tried to select an organization they are
+  not a member of; a foreign record read returns `404` by design so existence is not leaked.
+- A `payment.replayed` audit row with `provider_events.attempt > 1` is expected behaviour
+  for provider retries — revenue is not double-counted, and the response is
+  `counted: false`.
+- `payment.recorded` with `delivery.disposition = "out_of_order"` means a stale provider
+  event arrived after a newer one; reconcile manually before accepting it.
+- Quota/seat changes, quote approvals and deal-term approvals are all server-enforced:
+  the UI mirrors `GET /api/tenant/me` rather than deciding anything itself.

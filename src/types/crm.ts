@@ -1,6 +1,7 @@
 // src/types/crm.ts — CRM core types: leads, transactions, campaigns, WhatsApp, audit, ecosystem state
 // Extracted from src/types.ts (Phase 1: module separation)
 import type { CommunicationState } from './communication.ts';
+import type { SalesFlowCollections } from './salesflow.ts';
 
 export interface MarketAsset {
   symbol: import('./core.ts').TradeAssetSymbol;
@@ -34,6 +35,19 @@ export interface Lead {
   createdAt: string;
   website?: string;
   source?: string;
+  // Lead-to-revenue workflow additions (all optional for stored documents).
+  utm?: import('./salesflow.ts').UtmParams;
+  consent?: import('./salesflow.ts').ConsentRecord;
+  optOut?: boolean;
+  repId?: string;
+  dealId?: number;
+  scoreSignals?: import('./salesflow.ts').ScoreSignal[];
+  scoreTier?: import('./salesflow.ts').LeadScoreResult['tier'];
+  scoreMethod?: import('./salesflow.ts').LeadScoreResult['method'];
+  demo?: boolean;
+  dedupeKey?: string;
+  lastActivityAt?: string;
+  currency?: string;
 }
 
 export interface Transaction {
@@ -136,7 +150,9 @@ export interface NotificationItem {
   read: boolean;
 }
 
-export interface EcosystemState {
+// The optional salesflow collections are absent on documents written before the
+// workflow existed; server/salesflow/state.ts materialises them on read.
+export interface EcosystemState extends SalesFlowCollections {
   wallet: {
     usd: number;
     assets: Record<import('./core.ts').AssetSymbol, number>;

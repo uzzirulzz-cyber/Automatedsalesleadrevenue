@@ -19,6 +19,8 @@ import {
   Inbox,
   Share2,
   Monitor,
+  ClipboardList,
+  TrendingUp,
 } from 'lucide-react';
 import type { NavPage } from '../types';
 
@@ -36,6 +38,8 @@ export const NAV_ITEMS: Array<{
   { id: 'wallet', label: 'Wallet & Payments', icon: Wallet },
   { id: 'points', label: 'Points & Rewards', icon: Award },
   { id: 'crm', label: 'CRM & Customers', icon: Users },
+  { id: 'salesworker', label: 'Sales Worker', icon: ClipboardList },
+  { id: 'revenueflow', label: 'Revenue Flow', icon: TrendingUp },
   { id: 'domainIntegrations', label: 'Domain Integrations', icon: Share2 },
   { id: 'storefront', label: 'Storefront & Qatom', icon: Store },
   { id: 'automation', label: 'Automation', icon: Workflow },

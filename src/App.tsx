@@ -20,6 +20,8 @@ import {
   SettingsView,
 } from './components/views/AutomationAnalyticsSecurityViews';
 import { AdsenseGa4View } from './components/views/AdsenseGa4View';
+import { RevenueFlowView } from './components/views/RevenueFlowView';
+import { SalesWorkerView } from './components/views/SalesWorkerView';
 import { DomainIntegrationsView } from './components/views/DomainIntegrationsView';
 import { BusinessIntelligenceView, TradeExchangeView } from './components/views/ExchangeAndBiViews';
 import { LeadPulseView, WhatsAppHubView } from './components/views/LeadAndWhatsAppViews';
@@ -732,6 +734,10 @@ export default function App() {
             />
           )}
 
+          {activePage === 'salesworker' && <SalesWorkerView onNotify={notify} />}
+
+          {activePage === 'revenueflow' && <RevenueFlowView onNotify={notify} />}
+
           {activePage === 'storefront' && (
             <StorefrontCommerceView onNotify={notify} onRefreshState={refreshAllState} />
           )}
@@ -814,6 +820,7 @@ export default function App() {
           editing={leadModal.editing}
           onClose={() => setLeadModal({ open: false, editing: null })}
           onSave={handleSaveLead}
+          onCaptured={refreshAllState}
         />
       )}
 

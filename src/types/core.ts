@@ -10,6 +10,8 @@ export type NavPage =
   | 'wallet'
   | 'points'
   | 'crm'
+  | 'salesworker'
+  | 'revenueflow'
   | 'storefront'
   | 'automation'
   | 'analytics'
