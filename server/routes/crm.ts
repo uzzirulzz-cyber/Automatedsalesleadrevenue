@@ -123,7 +123,7 @@ export function registerCrmRoutes(app: Express, ctx: RouteContext): void {
       if (known.has(key)) { skipped++; continue; }
       const phone = place.nationalPhoneNumber?.trim() || '';
       if (requireEmail || (requireWhatsApp && !phone)) { skipped++; continue; }
-      await mutateCreateLead({ name: company, company, email: '', phone, whatsapp: '', emailStatus: 'unknown', whatsappStatus: 'unknown', country: region, city: place.formattedAddress || '', industry, stage: 'New', score: 0, dealValue: 0, enriched: false, whatsappVerified: false, notes: 'Business listing discovered. Decision-maker, email, WhatsApp availability, and specific business need require verification.', need: '', needEvidence: '', website: place.websiteUri || '', source: 'Google Places', sourceUrl: place.googleMapsUri || '', externalId: place.id || '' });
+      await mutateCreateLead({ name: 'Contact not identified', company, email: '', phone, whatsapp: '', emailStatus: 'unknown', whatsappStatus: 'unknown', country: region, city: place.formattedAddress || '', industry, stage: 'New', score: 0, dealValue: 0, enriched: false, whatsappVerified: false, notes: 'Business listing discovered. Decision-maker, email, WhatsApp availability, and specific business need require verification.', need: '', needEvidence: '', website: place.websiteUri || '', source: 'Google Places', sourceUrl: place.googleMapsUri || '', externalId: place.id || '' });
       known.add(key);
       added++;
     }
