@@ -886,7 +886,12 @@ describe('Polar route module (server/routes/polar.ts)', () => {
       .post('/api/polar/checkout')
       .send({ productId: 'prod-uuid-1234', customerEmail: 'not-an-email' });
     expect(badEmail.status).toBe(400);
-    expect(badEmail.body.error).toBe('Invalid customer email format.');
+    expect(badEmail.body.error).toBe('Invalid request.');
+    expect(
+      badEmail.body.issues.some(
+        (i: { path: string; message: string }) => i.path === 'customerEmail' && /email/i.test(i.message),
+      ),
+    ).toBe(true);
 
     const unconfirmed = await request(app)
       .post('/api/polar/checkout')
@@ -962,7 +967,9 @@ describe('AI route module (server/routes/ai.ts)', () => {
   it('POST /api/ai/score-lead/:id validates the id, 404s unknown leads and scores seeded leads', async () => {
     const badId = await request(app).post('/api/ai/score-lead/abc');
     expect(badId.status).toBe(400);
-    expect(badId.body.error).toBe('Lead ID must be a positive integer.');
+    expect(badId.body.error).toBe('Invalid request.');
+    expect(badId.body.issues.some((i: { path: string }) => i.path === 'id')).toBe(true);
+    expect(badId.body.issues.some((i: { message: string }) => /pattern|integer/i.test(i.message))).toBe(true);
 
     const unknown = await request(app).post('/api/ai/score-lead/999999');
     expect(unknown.status).toBe(404);

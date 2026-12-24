@@ -722,15 +722,17 @@ describe('requestValidation extended: send conversation message input', () => {
 
 describe('requestValidation extended: trade total boundaries', () => {
   it('rejects trades whose total exceeds 1 trillion', () => {
-    expect(
-      parseTrade({ side: 'buy', symbol: 'BTC', quantity: 1_000_000, unitPrice: 1_000_001 }),
-    ).toEqual({ ok: false, error: expect.any(String) });
+    expect(parseTrade({ side: 'buy', symbol: 'BTC', quantity: 1_000_000, unitPrice: 1_000_001 })).toEqual({
+      ok: false,
+      error: expect.any(String),
+    });
   });
 
   it('rejects trades whose rounded total is below 0.01', () => {
-    expect(
-      parseTrade({ side: 'buy', symbol: 'BTC', quantity: 0.0000001, unitPrice: 0.0000001 }),
-    ).toEqual({ ok: false, error: expect.any(String) });
+    expect(parseTrade({ side: 'buy', symbol: 'BTC', quantity: 0.0000001, unitPrice: 0.0000001 })).toEqual({
+      ok: false,
+      error: expect.any(String),
+    });
   });
 });
 
@@ -815,9 +817,7 @@ describe('requestValidation extended: domain integration input', () => {
   });
 
   it('trims name but validates source_id as-is', () => {
-    expect(
-      parseDomainIntegrationInput({ source_id: '  my-site  ', name: 'x' }).ok,
-    ).toBe(false);
+    expect(parseDomainIntegrationInput({ source_id: '  my-site  ', name: 'x' }).ok).toBe(false);
     const result = parseDomainIntegrationInput({
       source_id: 'my-site',
       name: '  My Site  ',
@@ -843,9 +843,7 @@ describe('requestValidation extended: domain integration input', () => {
 
   it('rejects invalid source_ids', () => {
     expect(parseDomainIntegrationInput({ source_id: '', name: 'x' }).ok).toBe(false);
-    expect(
-      parseDomainIntegrationInput({ source_id: 'x'.repeat(65), name: 'x' }).ok,
-    ).toBe(false);
+    expect(parseDomainIntegrationInput({ source_id: 'x'.repeat(65), name: 'x' }).ok).toBe(false);
     expect(parseDomainIntegrationInput({ source_id: '-my-site', name: 'x' }).ok).toBe(false);
     expect(parseDomainIntegrationInput({ source_id: 'my-site-', name: 'x' }).ok).toBe(false);
     expect(parseDomainIntegrationInput({ source_id: 'my__site', name: 'x' }).ok).toBe(false);
@@ -857,9 +855,7 @@ describe('requestValidation extended: domain integration input', () => {
 
   it('rejects invalid names', () => {
     expect(parseDomainIntegrationInput({ source_id: 'my-site', name: '' }).ok).toBe(false);
-    expect(
-      parseDomainIntegrationInput({ source_id: 'my-site', name: 'x'.repeat(121) }).ok,
-    ).toBe(false);
+    expect(parseDomainIntegrationInput({ source_id: 'my-site', name: 'x'.repeat(121) }).ok).toBe(false);
     expect(parseDomainIntegrationInput({ source_id: 'my-site', name: 42 }).ok).toBe(false);
   });
 
@@ -873,42 +869,30 @@ describe('requestValidation extended: domain integration input', () => {
   });
 
   it('accepts valid permitted_event_types and rejects unknown ones', () => {
-    expect(
-      parseDomainIntegrationInput({ ...base, permitted_event_types: ['payment.completed'] }).ok,
-    ).toBe(true);
-    expect(
-      parseDomainIntegrationInput({ ...base, permitted_event_types: ['bogus.event'] }).ok,
-    ).toBe(false);
-    expect(
-      parseDomainIntegrationInput({ ...base, permitted_event_types: 'lead.created' }).ok,
-    ).toBe(false);
+    expect(parseDomainIntegrationInput({ ...base, permitted_event_types: ['payment.completed'] }).ok).toBe(
+      true,
+    );
+    expect(parseDomainIntegrationInput({ ...base, permitted_event_types: ['bogus.event'] }).ok).toBe(false);
+    expect(parseDomainIntegrationInput({ ...base, permitted_event_types: 'lead.created' }).ok).toBe(false);
   });
 
   it('rejects secret longer than 256 characters', () => {
-    expect(
-      parseDomainIntegrationInput({ ...base, secret: 'x'.repeat(257) }).ok,
-    ).toBe(false);
+    expect(parseDomainIntegrationInput({ ...base, secret: 'x'.repeat(257) }).ok).toBe(false);
   });
 
   it('accepts and trims optional business_identity', () => {
-    expect(
-      parseDomainIntegrationInput({ ...base, business_identity: '  Acme Corp  ' }),
-    ).toEqual({
+    expect(parseDomainIntegrationInput({ ...base, business_identity: '  Acme Corp  ' })).toEqual({
       ok: true,
       value: { ...base, business_identity: 'Acme Corp' },
     });
   });
 
   it('rejects business_identity over 200 characters', () => {
-    expect(
-      parseDomainIntegrationInput({ ...base, business_identity: 'x'.repeat(201) }).ok,
-    ).toBe(false);
+    expect(parseDomainIntegrationInput({ ...base, business_identity: 'x'.repeat(201) }).ok).toBe(false);
   });
 
   it('rejects source_site over 500 characters', () => {
-    expect(
-      parseDomainEventIngest({ ...base, source_site: 'x'.repeat(501) }).ok,
-    ).toBe(false);
+    expect(parseDomainEventIngest({ ...base, source_site: 'x'.repeat(501) }).ok).toBe(false);
   });
 });
 
@@ -936,7 +920,10 @@ describe('requestValidation extended: domain event ingest input', () => {
       expect(result.value.event_id).toBe('evt-550e8400');
       expect(result.value.event_type).toBe('order.created');
       expect(result.value.source_domain).toBe('examplecom');
-      expect(typeof new Date(result.value.occurred_at).getTime()).toBe('number');
+      expect(typeof result.value.occurred_at).toBe('string');
+      if (result.value.occurred_at !== undefined) {
+        expect(typeof new Date(result.value.occurred_at).getTime()).toBe('number');
+      }
       expect(result.value.payload).toBeUndefined();
     }
   });
@@ -950,16 +937,12 @@ describe('requestValidation extended: domain event ingest input', () => {
   });
 
   it('rejects missing or invalid event_id', () => {
-    expect(parseDomainEventIngest({ event_type: 'lead.created', source_domain: 'x.com' }).ok).toBe(
-      false,
-    );
+    expect(parseDomainEventIngest({ event_type: 'lead.created', source_domain: 'x.com' }).ok).toBe(false);
     expect(
-      parseDomainEventIngest({ event_id: '', event_type: 'lead.created', source_domain: 'x.com' })
-        .ok,
+      parseDomainEventIngest({ event_id: '', event_type: 'lead.created', source_domain: 'x.com' }).ok,
     ).toBe(false);
     expect(
-      parseDomainEventIngest({ event_id: 42, event_type: 'lead.created', source_domain: 'x.com' })
-        .ok,
+      parseDomainEventIngest({ event_id: 42, event_type: 'lead.created', source_domain: 'x.com' }).ok,
     ).toBe(false);
     expect(
       parseDomainEventIngest({
@@ -971,40 +954,22 @@ describe('requestValidation extended: domain event ingest input', () => {
   });
 
   it('rejects unsupported event types', () => {
-    expect(
-      parseDomainEventIngest({ ...base, event_type: 'invalid_event' }).ok,
-    ).toBe(false);
-    expect(
-      parseDomainEventIngest({ ...base, event_type: '' }).ok,
-    ).toBe(false);
+    expect(parseDomainEventIngest({ ...base, event_type: 'invalid_event' }).ok).toBe(false);
+    expect(parseDomainEventIngest({ ...base, event_type: '' }).ok).toBe(false);
   });
 
   it('rejects missing or invalid source_domain', () => {
-    expect(
-      parseDomainEventIngest({ ...base, source_domain: undefined }).ok,
-    ).toBe(false);
-    expect(
-      parseDomainEventIngest({ ...base, source_domain: 'exa mple.com' }).ok,
-    ).toBe(false);
-    expect(
-      parseDomainEventIngest({ ...base, source_domain: '-example.com' }).ok,
-    ).toBe(false);
-    expect(
-      parseDomainEventIngest({ ...base, source_domain: 42 }).ok,
-    ).toBe(false);
+    expect(parseDomainEventIngest({ ...base, source_domain: undefined }).ok).toBe(false);
+    expect(parseDomainEventIngest({ ...base, source_domain: 'exa mple.com' }).ok).toBe(false);
+    expect(parseDomainEventIngest({ ...base, source_domain: '-example.com' }).ok).toBe(false);
+    expect(parseDomainEventIngest({ ...base, source_domain: 42 }).ok).toBe(false);
   });
 
   it('accepts any bounded string occurred_at and defaults when omitted', () => {
-    expect(
-      parseDomainEventIngest({ ...base, occurred_at: '2026-06-15T12:30:00Z' }).ok,
-    ).toBe(true);
-    expect(
-      parseDomainEventIngest({ ...base, occurred_at: 'not-a-date' }).ok,
-    ).toBe(true);
+    expect(parseDomainEventIngest({ ...base, occurred_at: '2026-06-15T12:30:00Z' }).ok).toBe(true);
+    expect(parseDomainEventIngest({ ...base, occurred_at: 'not-a-date' }).ok).toBe(true);
     expect(parseDomainEventIngest({ ...base, occurred_at: '' }).ok).toBe(false);
-    expect(
-      parseDomainEventIngest({ ...base, occurred_at: 'x'.repeat(65) }).ok,
-    ).toBe(false);
+    expect(parseDomainEventIngest({ ...base, occurred_at: 'x'.repeat(65) }).ok).toBe(false);
     expect(parseDomainEventIngest({ ...base, occurred_at: 42 }).ok).toBe(false);
   });
 
@@ -1017,15 +982,9 @@ describe('requestValidation extended: domain event ingest input', () => {
         source_site: '  https://example.com/page  ',
       }).ok,
     ).toBe(true);
-    expect(
-      parseDomainEventIngest({ ...base, customer_id: 'x'.repeat(129) }).ok,
-    ).toBe(false);
-    expect(
-      parseDomainEventIngest({ ...base, lead_id: 'x'.repeat(129) }).ok,
-    ).toBe(false);
-    expect(
-      parseDomainEventIngest({ ...base, source_site: 'x'.repeat(501) }).ok,
-    ).toBe(false);
+    expect(parseDomainEventIngest({ ...base, customer_id: 'x'.repeat(129) }).ok).toBe(false);
+    expect(parseDomainEventIngest({ ...base, lead_id: 'x'.repeat(129) }).ok).toBe(false);
+    expect(parseDomainEventIngest({ ...base, source_site: 'x'.repeat(501) }).ok).toBe(false);
   });
 
   it('rejects invalid payload', () => {

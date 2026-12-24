@@ -312,19 +312,22 @@ describe('Express business routes (file-backed workspace)', () => {
 
     const shortMessage = await request(app).post('/api/qatom/feedback').send({ message: 'ab' });
     expect(shortMessage.status).toBe(400);
-    expect(shortMessage.body.error.code).toBe('wrong_input');
+    expect(shortMessage.body.error).toBe('Invalid request.');
+    expect(shortMessage.body.issues.some((i: { path: string }) => i.path === 'message')).toBe(true);
 
     const outOfRange = await request(app)
       .post('/api/qatom/feedback')
       .send({ message: 'Great service', rating: 9 });
     expect(outOfRange.status).toBe(400);
-    expect(outOfRange.body.error.code).toBe('bad_value');
+    expect(outOfRange.body.error).toBe('Invalid request.');
+    expect(outOfRange.body.issues.some((i: { path: string }) => i.path === 'rating')).toBe(true);
 
     const fractionalString = await request(app)
       .post('/api/qatom/feedback')
       .send({ message: 'Great service', rating: '4.5' });
     expect(fractionalString.status).toBe(400);
-    expect(fractionalString.body.error.code).toBe('bad_value');
+    expect(fractionalString.body.error).toBe('Invalid request.');
+    expect(fractionalString.body.issues.some((i: { path: string }) => i.path === 'rating')).toBe(true);
   }, 10_000);
 
   it('requires a configured Bearer token on qatom fulfilment endpoints', async () => {

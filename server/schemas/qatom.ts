@@ -4,8 +4,9 @@ export const qatomCatalogSearchInput = z
   .object({
     query: z.string().max(500).optional(),
     kind: z.enum(['digital', 'services', 'livetv']).optional().default('digital'),
-    max_price_usd: z.number().positive().optional(),
-    limit: z.number().int().min(1).max(25).optional().default(8),
+    // Coerced because these arrive as strings on the GET query variant.
+    max_price_usd: z.coerce.number().positive().optional(),
+    limit: z.coerce.number().int().min(1).max(25).optional().default(8),
   })
   .strict();
 

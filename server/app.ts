@@ -21,6 +21,7 @@ import { registerStorefrontRoutes } from './routes/storefront.ts';
 import { registerQatomRoutes } from './routes/qatom.ts';
 import { registerDomainRoutes } from './routes/domains.ts';
 import { registerAdsenseRoutes } from './routes/adsense.ts';
+import { enforceApiOrigin } from './originGuard.ts';
 
 export const PORT = Number(process.env.PORT) || 3000;
 export const isProd = process.env.NODE_ENV === 'production';
@@ -95,6 +96,11 @@ async function createApp(cfEnv: any = null): Promise<Express> {
       skip: (request) => request.path === '/health',
     }),
   );
+
+  // CSRF hardening: reject cross-site browser requests (Origin/Referer) on
+  // mutating /api routes. Non-browser clients (no Origin header) and the
+  // signature-verified webhook endpoints pass through.
+  app.use('/api', enforceApiOrigin);
 
   // Sales agent: D1-backed when running as a Worker (bindings passed in via env),
   // file-backed/local otherwise. Tables + routes are registered before the

@@ -1,11 +1,9 @@
 import type { NextFunction, Request as ExpressRequest, Response } from 'express';
 import { ZodError, type ZodSchema } from 'zod';
 
-declare global {
-  namespace Express {
-    interface Request {
-      validated?: Record<string, unknown>;
-    }
+declare module 'express-serve-static-core' {
+  interface Request {
+    validated?: Record<string, unknown>;
   }
 }
 

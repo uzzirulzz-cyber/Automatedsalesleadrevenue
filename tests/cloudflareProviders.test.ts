@@ -1580,13 +1580,17 @@ describe('routes/auth.ts — Google OAuth callback flow', () => {
     const typoCb = await request(app).get('/api/auth/url?callbackPath=/api/callbacl');
     expect(typoCb.body.redirectUri).toBe(`${APP_URL}/api/callbacl`);
 
-    // Unknown paths fall back to the default callback.
+    // Unknown paths are rejected by the zod query schema (strict enum).
     const unknown = await request(app).get('/api/auth/url?callbackPath=/evil/callback');
-    expect(unknown.body.redirectUri).toBe(`${APP_URL}/auth/callback`);
+    expect(unknown.status).toBe(400);
+    expect(unknown.body.error).toBe('Invalid request.');
+    expect(unknown.body.issues.some((i: { path: string }) => i.path === 'callbackPath')).toBe(true);
 
-    // Non-string scopeMode falls back to identity.
+    // Non-string scopeMode values are rejected by the zod query schema.
     const weirdScope = await request(app).get('/api/auth/url?scopeMode[]=gcp');
-    expect(weirdScope.body.scope).toBe('openid email profile');
+    expect(weirdScope.status).toBe(400);
+    expect(weirdScope.body.error).toBe('Invalid request.');
+    expect(weirdScope.body.issues.some((i: { path: string }) => i.path === 'scopeMode')).toBe(true);
   });
 
   it('/api/auth/status reports disconnected without a session cookie', async () => {

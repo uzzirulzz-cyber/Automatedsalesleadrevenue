@@ -1,13 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type {
-  AdsenseAccount,
-  AdsenseMetric,
-  AdsenseReport,
-  AdsenseSite,
-  Ga4Metric,
-  Ga4Report,
-  GoogleAdsenseGa4SyncResult,
-} from '../src/types.ts';
+import type { AdsenseAccount, AdsenseSite } from '../src/types.ts';
 import {
   createAdsenseSite,
   generateAdsenseReport,
@@ -65,9 +57,7 @@ describe('listAdsenseAccounts', () => {
     stubUrlFetch({
       '/accounts': {
         payload: {
-          accounts: [
-            { id: '123', name: 'My Account', status: 'ACTIVE', timezone: 'UTC', currency: 'USD' },
-          ],
+          accounts: [{ id: '123', name: 'My Account', status: 'ACTIVE', timezone: 'UTC', currency: 'USD' }],
         },
       },
     });
@@ -80,7 +70,7 @@ describe('listAdsenseAccounts', () => {
         status: 'ACTIVE',
         timezone: 'UTC',
         currency: 'USD',
-      } as AdsenseAccount,
+      } as unknown as AdsenseAccount,
     ]);
   });
 
@@ -129,7 +119,7 @@ describe('listAdsenseSites', () => {
         domain: 'example.com',
         state: 'APPROVED',
         platformHost: 'www.example.com',
-      } as AdsenseSite,
+      } as unknown as AdsenseSite,
     ]);
   });
 
@@ -197,8 +187,13 @@ describe('generateAdsenseReport', () => {
             {
               dimensionValues: [{ value: '2024-01-01' }, { value: 'example.com' }],
               metricValues: [
-                { value: '100' }, { value: '20' }, { value: '5' }, { value: '1000' },
-                { value: '0.05' }, { value: '0.50' }, { value: '5.00' },
+                { value: '100' },
+                { value: '20' },
+                { value: '5' },
+                { value: '1000' },
+                { value: '0.05' },
+                { value: '0.50' },
+                { value: '5.00' },
               ],
             },
           ],
@@ -270,17 +265,31 @@ describe('runGa4Report', () => {
             {
               dimensionValues: [{ value: '2024-01-01' }, { value: 'example.com' }],
               metricValues: [
-                { value: '100' }, { value: '200' }, { value: '150' },
-                { value: '300' }, { value: '120' }, { value: '0.45' },
-                { value: '10' }, { value: '5000000' },
+                { value: '100' },
+                { value: '200' },
+                { value: '150' },
+                { value: '300' },
+                { value: '120' },
+                { value: '0.45' },
+                { value: '10' },
+                { value: '5000000' },
               ],
             },
           ],
-          totals: [{ metricValues: [
-            { value: '1000' }, { value: '2000' }, { value: '1500' },
-            { value: '3000' }, { value: '1200' }, { value: '0.45' },
-            { value: '100' }, { value: '50000000' },
-          ] }],
+          totals: [
+            {
+              metricValues: [
+                { value: '1000' },
+                { value: '2000' },
+                { value: '1500' },
+                { value: '3000' },
+                { value: '1200' },
+                { value: '0.45' },
+                { value: '100' },
+                { value: '50000000' },
+              ],
+            },
+          ],
         },
       },
     });
@@ -325,23 +334,45 @@ describe('syncDomainAdsenseGa4', () => {
     stubUrlFetch({
       '/accounts/acc-1/reports:generate': {
         payload: {
-          totals: [{ value: '100' }, { value: '200' }, { value: '50' }, { value: '1000' },
-            { value: '0.05' }, { value: '0.50' }, { value: '5.00' }],
+          totals: [
+            { value: '100' },
+            { value: '200' },
+            { value: '50' },
+            { value: '1000' },
+            { value: '0.05' },
+            { value: '0.50' },
+            { value: '5.00' },
+          ],
           rows: [],
         },
       },
       '/properties/prop-1:runReport': {
         payload: {
-          metricHeaders: [{ name: 'sessions' }, { name: 'totalUsers' },
-            { name: 'newUsers' }, { name: 'screenPageViews' },
-            { name: 'averageSessionDuration' }, { name: 'bounceRate' },
-            { name: 'conversions' }, { name: 'totalRevenue' }],
+          metricHeaders: [
+            { name: 'sessions' },
+            { name: 'totalUsers' },
+            { name: 'newUsers' },
+            { name: 'screenPageViews' },
+            { name: 'averageSessionDuration' },
+            { name: 'bounceRate' },
+            { name: 'conversions' },
+            { name: 'totalRevenue' },
+          ],
           rows: [],
-          totals: [{ metricValues: [
-            { value: '1000' }, { value: '2000' }, { value: '1500' },
-            { value: '3000' }, { value: '1200' }, { value: '0.45' },
-            { value: '100' }, { value: '50000000' },
-          ] }],
+          totals: [
+            {
+              metricValues: [
+                { value: '1000' },
+                { value: '2000' },
+                { value: '1500' },
+                { value: '3000' },
+                { value: '1200' },
+                { value: '0.45' },
+                { value: '100' },
+                { value: '50000000' },
+              ],
+            },
+          ],
         },
       },
     });
@@ -382,16 +413,31 @@ describe('syncDomainAdsenseGa4', () => {
     stubUrlFetch({
       '/properties/prop-1:runReport': {
         payload: {
-          metricHeaders: [{ name: 'sessions' }, { name: 'totalUsers' },
-            { name: 'newUsers' }, { name: 'screenPageViews' },
-            { name: 'averageSessionDuration' }, { name: 'bounceRate' },
-            { name: 'conversions' }, { name: 'totalRevenue' }],
+          metricHeaders: [
+            { name: 'sessions' },
+            { name: 'totalUsers' },
+            { name: 'newUsers' },
+            { name: 'screenPageViews' },
+            { name: 'averageSessionDuration' },
+            { name: 'bounceRate' },
+            { name: 'conversions' },
+            { name: 'totalRevenue' },
+          ],
           rows: [],
-          totals: [{ metricValues: [
-            { value: '500' }, { value: '1000' }, { value: '750' },
-            { value: '1500' }, { value: '600' }, { value: '0.40' },
-            { value: '50' }, { value: '25000000' },
-          ] }],
+          totals: [
+            {
+              metricValues: [
+                { value: '500' },
+                { value: '1000' },
+                { value: '750' },
+                { value: '1500' },
+                { value: '600' },
+                { value: '0.40' },
+                { value: '50' },
+                { value: '25000000' },
+              ],
+            },
+          ],
         },
       },
     });
@@ -423,9 +469,9 @@ describe('syncDomainAdsenseGa4', () => {
   });
 
   it('throws when session has no access token', async () => {
-    await expect(
-      syncDomainAdsenseGa4({ accessToken: '' } as any, 'example.com', {}),
-    ).rejects.toThrow('Google OAuth not connected');
+    await expect(syncDomainAdsenseGa4({ accessToken: '' } as any, 'example.com', {})).rejects.toThrow(
+      'Google OAuth not connected',
+    );
   });
 });
 

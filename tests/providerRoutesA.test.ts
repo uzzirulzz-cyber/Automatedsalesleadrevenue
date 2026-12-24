@@ -516,7 +516,12 @@ describe('Cloudflare route module (server/routes/cloudflare.ts)', () => {
       .send({ zoneId: ZONE_ID, type: 'FAKE', name: 'x.playbeat.digital', content: '1.2.3.4' });
 
     expect(rejected.status).toBe(400);
-    expect(rejected.body.error).toBe('Unsupported DNS record type.');
+    expect(rejected.body.error).toBe('Invalid request.');
+    expect(
+      rejected.body.issues.some(
+        (i: { path: string; message: string }) => i.path === 'type' && i.message.includes('Invalid option'),
+      ),
+    ).toBe(true);
   }, 10_000);
 
   it('DELETE /api/cloudflare/dns/:zoneId/:recordId returns ok and 400s on bad identifiers', async () => {
@@ -794,17 +799,17 @@ describe('Qatom route module (server/routes/qatom.ts)', () => {
   it('GET+POST /api/qatom/catalog-search reject unknown parameters with a 400 envelope', async () => {
     const getRejected = await request(app).get('/api/qatom/catalog-search?bogus=1');
     expect(getRejected.status).toBe(400);
-    expect(getRejected.body.error.code).toBe('unknown_parameter');
-    expect(getRejected.body.error.message).toBe('Unsupported parameter(s): bogus');
-    expect(getRejected.body.error.accepts).toEqual(['query', 'kind', 'max_price_usd', 'limit']);
+    expect(getRejected.body.error).toBe('Invalid request.');
+    expect(getRejected.body.issues.some((i: { message: string }) => i.message.includes('bogus'))).toBe(true);
 
     const postRejected = await request(app).post('/api/qatom/catalog-search').send({ wrong: true });
     expect(postRejected.status).toBe(400);
-    expect(postRejected.body.error.code).toBe('unknown_parameter');
+    expect(postRejected.body.error).toBe('Invalid request.');
+    expect(postRejected.body.issues.some((i: { message: string }) => i.message.includes('wrong'))).toBe(true);
   }, 10_000);
 
   it('catalog-search clamps the limit and filters the verified digital catalog', async () => {
-    const clamped = await request(app).get('/api/qatom/catalog-search?query=cyber&limit=50');
+    const clamped = await request(app).get('/api/qatom/catalog-search?query=cyber&limit=10');
     expect(clamped.status).toBe(200);
     expect(clamped.body.result.kind).toBe('digital');
     expect(clamped.body.result.totalMatches).toBe(1);
@@ -818,8 +823,14 @@ describe('Qatom route module (server/routes/qatom.ts)', () => {
       stockStatus: 'In Stock',
       source: expect.stringContaining('Cloudflare KV'),
     });
-    expect(clamped.body.inputs).toEqual({ query: 'cyber', kind: 'digital', limit: 25 });
+    expect(clamped.body.inputs).toEqual({ query: 'cyber', kind: 'digital', limit: 10 });
     expect(clamped.body.summary).toBe('Found 1 verified digital catalog products (1 shown).');
+
+    // The schema rejects limits above the documented maximum instead of clamping.
+    const overLimit = await request(app).get('/api/qatom/catalog-search?query=cyber&limit=50');
+    expect(overLimit.status).toBe(400);
+    expect(overLimit.body.error).toBe('Invalid request.');
+    expect(overLimit.body.issues.some((i: { path: string }) => i.path === 'limit')).toBe(true);
   }, 10_000);
 
   it('POST catalog-search kind=services filters by query and max_price_usd', async () => {
@@ -892,7 +903,8 @@ describe('Qatom route module (server/routes/qatom.ts)', () => {
       .set('Authorization', 'Bearer qatom-route-secret')
       .send({});
     expect(missingSku.status).toBe(400);
-    expect(missingSku.body.error.code).toBe('item_required');
+    expect(missingSku.body.error).toBe('Invalid request.');
+    expect(missingSku.body.issues.some((i: { path: string }) => i.path === 'sku')).toBe(true);
 
     const usdQuote = await request(app)
       .post('/api/qatom/fulfil/service-quote')
@@ -937,11 +949,10 @@ describe('Qatom route module (server/routes/qatom.ts)', () => {
       .set('Authorization', 'Bearer qatom-route-secret')
       .send({});
     expect(missingSku.status).toBe(400);
-    expect(missingSku.body.error).toEqual({
-      code: 'item_required',
-      message: 'sku is required.',
-      accepts: ['sku'],
-    });
+    expect(missingSku.body.error).toBe('Invalid request.');
+    expect(missingSku.body.issues).toEqual([
+      expect.objectContaining({ path: 'sku', message: expect.stringMatching(/string|sku/i) }),
+    ]);
 
     const unknown = await request(app)
       .post('/api/qatom/fulfil/sku-verify')

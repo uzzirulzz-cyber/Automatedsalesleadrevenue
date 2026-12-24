@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { positiveIdParam } from './common.ts';
 
 export const cloudflareDomainQuery = z
   .object({
@@ -38,6 +37,13 @@ export const cloudflareZoneIdBody = z
 export const cloudflareBucketBody = z
   .object({
     name: z.string().min(1, 'name is required.').max(63),
+  })
+  .strict();
+
+/** Snapshot uploads accept an optional bucket name and otherwise use the default bucket. */
+export const cloudflareSnapshotBody = z
+  .object({
+    name: z.string().min(1, 'name is required.').max(63).optional(),
   })
   .strict();
 
