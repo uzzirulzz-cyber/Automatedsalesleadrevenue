@@ -13,6 +13,14 @@ export interface WorkspaceSettings {
   baseQualifiedCount: number;
   baseActiveCampaigns: number;
   baseRevenue30d: number;
+  leadGeneration?: {
+    region: string;
+    industry: string;
+    maxResults: number;
+    minimumScore: number;
+    requireEmail: boolean;
+    requireWhatsApp: boolean;
+  };
 }
 
 export interface WorkspaceSettings {
