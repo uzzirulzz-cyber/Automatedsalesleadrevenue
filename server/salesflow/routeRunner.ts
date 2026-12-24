@@ -1,0 +1,77 @@
+import type { Request, Response } from 'express';
+import type { EcosystemState } from '../../src/types.ts';
+import type { RelationalDb } from '../db/relational.ts';
+import type { RouteContext } from '../routes/context.ts';
+import { recordAudit } from '../tenant/audit.ts';
+import { requirePermission, resolvePrincipal, type RequestPrincipal } from '../tenant/context.ts';
+import type { Permission } from '../tenant/roles.ts';
+import { loadTenantState, saveTenantState } from '../tenant/store.ts';
+
+interface RunResult {
+  status?: number;
+  body: unknown;
+}
+
+export type FlowRouteRunner = ReturnType<typeof createFlowRouteRunner>;
+
+export function createFlowRouteRunner(ctx: RouteContext, db: () => RelationalDb) {
+  /** Auth → RBAC → tenant state load → handler → state save → audit. */
+  return async (
+    req: Request,
+    res: Response,
+    permission: Permission | null,
+    handler: (
+      state: EcosystemState,
+      helpers: { db: RelationalDb; principal: RequestPrincipal },
+    ) => RunResult | Promise<RunResult>,
+    options: {
+      write?: boolean;
+      audit?: { action: string; targetType?: string; targetId?: string | number | null };
+    } = {},
+  ): Promise<unknown> => {
+    const database = db();
+    const resolved = await resolvePrincipal(database, req, { env: ctx.salesEnv });
+    if (!resolved.ok) return res.status(resolved.status).json({ error: resolved.error, code: resolved.code });
+    const principal = resolved.principal;
+
+    if (permission) {
+      const guard = await requirePermission(database, principal, permission, {
+        action: options.audit?.action,
+        targetType: options.audit?.targetType ?? permission,
+        targetId: options.audit?.targetId ?? null,
+      });
+      if (!guard.ok) return res.status(guard.status).json({ error: guard.error, code: guard.code });
+    }
+
+    const state = await loadTenantState(database, principal.orgId);
+    let result: RunResult;
+    try {
+      result = await handler(state, { db: database, principal });
+    } catch (error) {
+      await recordAudit(database, {
+        orgId: principal.orgId,
+        actorId: principal.userId,
+        actorRole: principal.role,
+        action: options.audit?.action ?? 'flow.request_failed',
+        targetType: options.audit?.targetType ?? 'flow',
+        targetId: options.audit?.targetId ?? null,
+        outcome: 'failed',
+      });
+      return res.status(500).json({ error: (error as Error).message });
+    }
+
+    if (options.write) await saveTenantState(database, principal.orgId, state);
+    if (options.audit) {
+      await recordAudit(database, {
+        orgId: principal.orgId,
+        actorId: principal.userId,
+        actorRole: principal.role,
+        action: options.audit.action,
+        targetType: options.audit.targetType,
+        targetId: options.audit.targetId ?? null,
+        outcome: 'success',
+      });
+    }
+    return res.status(result.status ?? 200).json(result.body);
+  };
+}
