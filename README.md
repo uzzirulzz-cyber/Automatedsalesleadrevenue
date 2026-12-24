@@ -2,6 +2,8 @@
 
 A production-oriented full-stack sales, CRM, commerce, automation, wallet, and cloud-operations platform built with React 19, Vite 8, Express 4, Cloudflare Workers, and Cloudflare D1/R2.
 
+[Architecture and trust boundaries](docs/ARCHITECTURE.md) · [Local setup](#quick-start) · [Operations](RUNBOOK.md)
+
 ## Overview
 
 PlayBeat connects local ecosystem state with external business services and provides dashboards for:
@@ -86,17 +88,8 @@ The application is usable with demo/local state when provider credentials are ab
 
 ### AI / Integrations
 
-#### NVIDIA Technologies
-
-| Technology                     | Version | Purpose                                                                  |
-| ------------------------------ | ------- | ------------------------------------------------------------------------ |
-| NVIDIA Gemini API              | v1beta1 | AI insights, lead scoring, draft content generation, executive reporting |
-| NVIDIA Inference API           | Latest  | LLM inference for autonomous agent reasoning and conversation            |
-| NVIDIA NIM                     | Latest  | Pre-trained model deployment and management                              |
-| NVIDIA Triton Inference Server | Latest  | High-throughput model serving, ensemble routing                          |
-| NVIDIA TensorRT-LLM            | Latest  | Optimized LLM inference for production                                   |
-| vLLM                           | Latest  | High-throughput LLM serving cluster                                      |
-| CUDA-Q                         | Latest  | Quantum circuit simulation and optimization for complex problem solving  |
+Provider integrations depend on operator configuration. Local setup requires no
+GPU runtime. See the [architecture guide](docs/ARCHITECTURE.md) for the paths checked in CI.
 
 #### Cloud & Infrastructure
 
@@ -146,38 +139,9 @@ The application is usable with demo/local state when provider credentials are ab
 | ESLint     | Code linting         |
 | TypeScript | Static type checking |
 
-### NVIDIA GPU Infrastructure
-
-The PlayBeat AI Sales Force operates on NVIDIA GPU infrastructure for high-performance AI inference:
-
-| Component                      | Version | Purpose                                     |
-| ------------------------------ | ------- | ------------------------------------------- |
-| NVIDIA CUDA                    | 12.x    | GPU parallel computing platform             |
-| NVIDIA TensorRT-LLM            | Latest  | Optimized LLM inference                     |
-| NVIDIA Triton Inference Server | Latest  | Model serving and orchestration             |
-| NVIDIA NIM                     | Latest  | Pre-trained model deployment                |
-| vLLM                           | Latest  | High-throughput LLM serving                 |
-| CUDA-Q                         | Latest  | Quantum circuit simulation and optimization |
-
-**GPU Compute Features:**
-
-- Dynamic inference scheduling across multiple models
-- Model routing based on task requirements
-- Automatic memory management for concurrent agent execution
-- GPU health monitoring and workload redistribution
-- Fallback to CPU for graceful degradation
-
-**AI Models Deployed:**
-
-- Business research and opportunity identification
-- Lead qualification and scoring
-- Commercial reasoning and negotiation
-- Document and quotation generation
-- Customer communication and engagement
-
 ## Requirements
 
-- Node.js 22 or later
+- Node.js 22.13 or later in the Node 22 line (CI uses Node 22)
 - npm 10 or later
 - Git
 - Cloudflare credentials only for deployment and live Cloudflare features
@@ -190,7 +154,17 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. The development server runs Express and Vite together.
+Open `http://127.0.0.1:3000`. Express and Vite share one port. No provider accounts,
+`.env` file or external database are required. Local development grants the default
+organization's owner role on loopback. Do not expose that server to untrusted networks.
+
+To verify a clean checkout before adding configuration, run `npm run smoke:local`
+and `npm test`. The smoke check starts the development entry point twice with
+temporary storage, first with default settings and then with `MOCK_MODE=true`.
+It exercises the browser entry module, health, workspace data and SQLite tenant
+identity. Mock mode allows simulated agent entry points. It does not start agents
+or emulate external APIs. D1-only features such as domain registration require
+a Worker binding. See [architecture](docs/ARCHITECTURE.md) for the runtime split.
 
 For production frontend build:
 
@@ -601,7 +575,7 @@ External provider behavior should be covered through focused mocks or contract f
 
 ## Continuous Integration
 
-GitHub Actions runs independent test/coverage, typecheck, production build, and dependency-audit jobs on pushes and pull requests. A failing check does not block the other jobs from reporting their results. Dependabot checks npm packages and GitHub Actions weekly.
+GitHub Actions runs independent test/coverage, typecheck/lint/format, clean startup/build, and dependency-audit/secret-scan jobs on pushes and pull requests. A failing check does not block the other jobs from reporting their results. Dependabot checks npm packages and GitHub Actions weekly.
 
 ## Cloudflare Deployment
 

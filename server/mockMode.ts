@@ -7,6 +7,7 @@
 // operator explicitly sets MOCK_MODE=true.
 
 export function isMockMode(): boolean {
+  if (process.env.NODE_ENV === 'production' || process.env.CLOUDFLARE_WORKER === 'true') return false;
   return (process.env['MOCK_MODE'] || '').trim().toLowerCase() === 'true';
 }
 

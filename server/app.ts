@@ -29,7 +29,7 @@ import { ensureTenantState } from './tenant/store.ts';
 import { bootstrapTenantFoundation } from './tenant/identity.ts';
 import { registerTenantRoutes } from './tenant/routes.ts';
 
-export const PORT = Number(process.env.PORT) || 3000;
+export const PORT = process.env.PORT === '0' ? 0 : Number(process.env.PORT) || 3000;
 export const isProd = process.env.NODE_ENV === 'production';
 
 let appInstance: Express | null = null;
@@ -259,8 +259,13 @@ export async function startLocalServer(): Promise<Express> {
   // and durable scheduling are implemented and independently tested.
   console.log('[Server] Autonomous agents remain disabled pending production-safe integrations.');
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`PLAYBEAT GLOBAL ECOSYSTEM server running on http://0.0.0.0:${PORT}`);
+  // The development tenant fallback grants owner access. Keep it on loopback by default.
+  const host = process.env.PLAYBEAT_HOST?.trim() || (isProd ? '0.0.0.0' : '127.0.0.1');
+  const server = app.listen(PORT, host, () => {
+    const bound = server.address();
+    if (bound && typeof bound === 'object') {
+      console.log(`PLAYBEAT GLOBAL ECOSYSTEM server running on http://${host}:${bound.port}`);
+    }
   });
 
   // Graceful shutdown

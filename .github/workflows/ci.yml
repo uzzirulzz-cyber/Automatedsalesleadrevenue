@@ -93,6 +93,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Boot the development server without provider accounts
+        run: npm run smoke:local
+
       - name: Production build (blocking)
         run: npm run build
 
