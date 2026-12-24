@@ -8,7 +8,7 @@ import {
   createLead,
   scoreLead,
   setupSalesAgentGlobalFetch,
-} from './shared';
+} from './shared/index.ts';
 import request from 'supertest';
 
 describe('sales agent routes (fake D1)', () => {

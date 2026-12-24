@@ -1,6 +1,13 @@
 // tests/salesagent/queue.test.ts — queue view + morning/evening outreach cycle tests.
 import { describe, expect, it } from 'vitest';
-import { freshApp, auth, createLead, scoreLead, seedLeadRow, setupSalesAgentGlobalFetch } from './shared';
+import {
+  freshApp,
+  auth,
+  createLead,
+  scoreLead,
+  seedLeadRow,
+  setupSalesAgentGlobalFetch,
+} from './shared/index.ts';
 import request from 'supertest';
 
 describe('sales agent routes (fake D1)', () => {

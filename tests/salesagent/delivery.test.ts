@@ -1,6 +1,6 @@
 // tests/salesagent/delivery.test.ts — delivery status update tests.
 import { describe, expect, it } from 'vitest';
-import { freshApp, auth, seedLeadRow, setupSalesAgentGlobalFetch } from './shared';
+import { freshApp, auth, seedLeadRow, setupSalesAgentGlobalFetch } from './shared/index.ts';
 import request from 'supertest';
 
 describe('sales agent routes (fake D1)', () => {

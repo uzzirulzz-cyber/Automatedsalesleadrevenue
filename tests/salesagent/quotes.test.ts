@@ -1,6 +1,6 @@
 // tests/salesagent/quotes.test.ts — quote issuance, pricing rules, floors tests.
 import { describe, expect, it } from 'vitest';
-import { freshApp, auth, createLead, issueQuote, setupSalesAgentGlobalFetch } from './shared';
+import { freshApp, auth, createLead, issueQuote, setupSalesAgentGlobalFetch } from './shared/index.ts';
 import request from 'supertest';
 
 describe('sales agent routes (fake D1)', () => {

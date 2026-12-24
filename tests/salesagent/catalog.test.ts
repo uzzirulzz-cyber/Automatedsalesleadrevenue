@@ -1,6 +1,13 @@
 // tests/salesagent/catalog.test.ts — catalog serving + remote catalog load tests.
 import { describe, expect, it, vi } from 'vitest';
-import { freshApp, auth, remote, issueQuote, setupSalesAgentGlobalFetch, fetchCalls } from './shared';
+import {
+  freshApp,
+  auth,
+  remote,
+  issueQuote,
+  setupSalesAgentGlobalFetch,
+  fetchCalls,
+} from './shared/index.ts';
 import express from 'express';
 import request from 'supertest';
 
@@ -23,8 +30,8 @@ describe('sales agent routes (fake D1)', () => {
     // reset module cache so the remote catalog load is re-executed
     vi.resetModules();
     const mod = await import('../../server/salesagent.ts');
-    const db = new (await import('./shared')).FakeD1();
-    const env = (await import('./shared')).makeEnv(db);
+    const db = new (await import('./shared/index.ts')).FakeD1();
+    const env = (await import('./shared/index.ts')).makeEnv(db);
     const app = express();
     app.use(express.json());
     await mod.initSalesAgentTables(env);

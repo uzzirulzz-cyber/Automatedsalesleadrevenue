@@ -1,6 +1,6 @@
 // tests/salesagent/health.test.ts — health endpoint + auth guard tests.
 import { describe, expect, it } from 'vitest';
-import { freshApp, ADMIN_TOKEN, setupSalesAgentGlobalFetch } from './shared';
+import { freshApp, ADMIN_TOKEN, setupSalesAgentGlobalFetch } from './shared/index.ts';
 import request from 'supertest';
 
 describe('sales agent routes (fake D1)', () => {
@@ -14,7 +14,7 @@ describe('sales agent routes (fake D1)', () => {
     expect(res.body.ok).toBe(true);
     expect(typeof res.body.ts).toBe('string');
     // first app bootstrap fetches the (stubbed, failing) remote catalog -> embedded fallback
-    const { fetchCalls } = await import('./shared');
+    const { fetchCalls } = await import('./shared/index.ts');
     expect(fetchCalls.some((u: string) => u.includes('raw.githubusercontent.com'))).toBe(true);
   });
 

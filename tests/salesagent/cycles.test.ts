@@ -9,7 +9,7 @@ import {
   setupSalesAgentGlobalFetch,
   today,
   fetchCalls,
-} from './shared';
+} from './shared/index.ts';
 import request from 'supertest';
 
 describe('sales agent routes (fake D1)', () => {

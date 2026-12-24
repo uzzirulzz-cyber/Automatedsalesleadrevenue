@@ -1,6 +1,6 @@
 // tests/salesagent/replies.test.ts — reply logging + mark-handled tests.
 import { describe, expect, it } from 'vitest';
-import { freshApp, auth, createLead, setupSalesAgentGlobalFetch } from './shared';
+import { freshApp, auth, createLead, setupSalesAgentGlobalFetch } from './shared/index.ts';
 import request from 'supertest';
 
 describe('sales agent routes (fake D1)', () => {

@@ -9,7 +9,7 @@ import {
   setupSalesAgentGlobalFetch,
   USDT_ADDRESS,
   USDT_TRC20_CONTRACT,
-} from './shared';
+} from './shared/index.ts';
 import request from 'supertest';
 
 describe('sales agent routes (fake D1)', () => {
