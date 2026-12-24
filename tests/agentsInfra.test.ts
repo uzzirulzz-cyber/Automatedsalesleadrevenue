@@ -1638,12 +1638,16 @@ describe('agents/orchestration.ts', () => {
     expect(mods.index.getAgentInstance(A1)).not.toBe(first[0]);
   });
 
-  it('re-exports the orchestration controls from the same module graph', async () => {
+  it('re-exports the orchestration controls, with startOrchestration mock-gated (B6)', async () => {
     const mods = await load();
-    expect(mods.index.startOrchestration).toBe(mods.orchestration.startOrchestration);
+    // stop/getOrchestrationStatus are re-exported verbatim…
     expect(mods.index.stopOrchestration).toBe(mods.orchestration.stopOrchestration);
     expect(mods.index.getOrchestrationStatus).toBe(mods.orchestration.getOrchestrationStatus);
+    // …while startOrchestration is a guard wrapper that refuses to start the
+    // simulated agent flows unless MOCK_MODE=true.
     expect(typeof mods.index.startOrchestration).toBe('function');
+    expect(mods.index.startOrchestration).not.toBe(mods.orchestration.startOrchestration);
+    await expect(mods.index.startOrchestration()).rejects.toThrow(/MOCK_MODE/);
   });
 
   it('AGENT_IDS lists the five agents in pipeline order', async () => {

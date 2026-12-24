@@ -42,6 +42,27 @@ function sha256Hmac(secret: string, payload: string): string {
 }
 
 /**
+ * Replay-window enforcement (audit blocker B5): Meta message timestamps older
+ * than the window (default 10 minutes, META_WEBHOOK_REPLAY_WINDOW_MINUTES)
+ * are rejected so a captured webhook payload cannot be replayed later.
+ * Message-id deduplication inside state remains the second line of defense.
+ */
+const DEFAULT_REPLAY_WINDOW_MINUTES = 10;
+
+function replayWindowMs(env: Record<string, string | undefined>): number {
+  const raw = Number(env['META_WEBHOOK_REPLAY_WINDOW_MINUTES']);
+  const minutes =
+    Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : DEFAULT_REPLAY_WINDOW_MINUTES;
+  return minutes * 60 * 1000;
+}
+
+function isStaleTimestamp(timestampSeconds: unknown, windowMs: number): boolean {
+  const seconds = Number(timestampSeconds);
+  if (!Number.isFinite(seconds) || seconds <= 0) return false; // unparseable → rely on id dedupe
+  return Date.now() - seconds * 1000 > windowMs;
+}
+
+/**
  * Fail-closed Meta-style webhook signature verification. Every inbound
  * webhook must present a valid `x-hub-signature-256: sha256=<hex>` HMAC over
  * the raw request body, keyed by META_APP_SECRET. If no secret is configured
@@ -136,6 +157,10 @@ async function processWhatsAppInbound(
 
   if (!from || !textBody) {
     return { state, error: 'WhatsApp message missing sender or body.' };
+  }
+
+  if (isStaleTimestamp(timestamp, replayWindowMs(env))) {
+    return { state, error: 'Webhook rejected: message timestamp outside the replay window.' };
   }
 
   const existing = state.communications.messages.find((m) => m.providerMessageId === messageId);

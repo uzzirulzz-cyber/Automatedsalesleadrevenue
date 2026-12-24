@@ -16,7 +16,13 @@ import {
 } from '../oauthHelpers.ts';
 import { getGcpConfig, getGcpOverview } from '../gcp.ts';
 import { validate } from '../validation.ts';
-import { authUrlQuery } from '../schemas/auth.ts';
+import { adminCredentialCreateBody, adminCredentialParams, authUrlQuery } from '../schemas/auth.ts';
+import { isOperatorRequest, operatorAuthEnabled } from '../operatorAuth.ts';
+import {
+  createAdminCredential,
+  listAdminCredentials,
+  revokeAdminCredential,
+} from '../auth/adminCredentials.ts';
 import type { RouteContext } from './context.ts';
 
 const BASE_COOKIE_OPTIONS = {
@@ -207,6 +213,57 @@ export function registerAuthRoutes(app: Express, _ctx: RouteContext): void {
     res.clearCookie(SESSION_COOKIE_NAME, BASE_COOKIE_OPTIONS);
     return res.json({ ok: true });
   });
+
+  // Rotatable, expiring operator credentials (audit blocker B4).
+  // These routes are exempt from the generic operator-auth middleware (they
+  // live under /auth), but each handler re-checks operator status itself and
+  // fails closed — including when auth mode is off (dev), so credential
+  // minting is never accidentally anonymous.
+  app.get('/api/auth/admin-credentials', (req, res) => {
+    if (!isOperatorRequest(req)) {
+      return res.status(401).json({ error: 'Operator authentication required.' });
+    }
+    return res.json({ credentials: listAdminCredentials(), operatorAuth: operatorAuthEnabled() });
+  });
+
+  app.post(
+    '/api/auth/admin-credentials',
+    validate('body', adminCredentialCreateBody),
+    (req, res) => {
+      if (!isOperatorRequest(req)) {
+        return res.status(401).json({ error: 'Operator authentication required.' });
+      }
+      try {
+        const { label, ttlDays } = req.validated!.body as { label: string; ttlDays: number };
+        const session = getSessionEntry(req.cookies?.[SESSION_COOKIE_NAME] as string | undefined);
+        const createdBy = session?.user?.email || 'operator';
+        const { record, token } = createAdminCredential(label, createdBy, ttlDays);
+        return res.status(201).json({
+          credential: record,
+          token,
+          warning: 'Store this token now — it is shown only once and cannot be recovered.',
+        });
+      } catch (err: any) {
+        return res.status(400).json({ error: err?.message || 'Failed to create credential.' });
+      }
+    },
+  );
+
+  app.delete(
+    '/api/auth/admin-credentials/:id',
+    validate('params', adminCredentialParams),
+    (req, res) => {
+      if (!isOperatorRequest(req)) {
+        return res.status(401).json({ error: 'Operator authentication required.' });
+      }
+      const { id } = req.validated!.params as { id: string };
+      const revoked = revokeAdminCredential(id);
+      if (!revoked) {
+        return res.status(404).json({ error: 'Credential not found.' });
+      }
+      return res.json({ revoked });
+    },
+  );
 
   // Google Cloud Platform Overview & Telemetry (eternal-concept-516821-r3)
   app.get('/api/gcp/overview', async (req, res) => {

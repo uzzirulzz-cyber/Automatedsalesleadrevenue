@@ -27,6 +27,7 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const WEBHOOK_PREFIXES = [
   '/communications/webhooks', // mounted under /api — req.path is relative
   '/lp/webhooks/meta',
+  '/polar/webhook', // HMAC fail-closed (B5)
 ];
 
 // /auth/logout performs its own allowlisted origin check (server/routes/auth.ts).

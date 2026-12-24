@@ -22,6 +22,7 @@ import { registerQatomRoutes } from './routes/qatom.ts';
 import { registerDomainRoutes } from './routes/domains.ts';
 import { registerAdsenseRoutes } from './routes/adsense.ts';
 import { enforceApiOrigin } from './originGuard.ts';
+import { enforceOperatorAuth } from './operatorAuth.ts';
 
 export const PORT = Number(process.env.PORT) || 3000;
 export const isProd = process.env.NODE_ENV === 'production';
@@ -77,7 +78,7 @@ async function createApp(cfEnv: any = null): Promise<Express> {
       verify: (req, _res, buf) => {
         if (
           typeof req.url === 'string' &&
-          (req.url.startsWith('/api/communications/webhooks') || req.url.startsWith('/api/lp/webhooks/meta'))
+          (req.url.startsWith('/api/communications/webhooks') || req.url.startsWith('/api/lp/webhooks/meta') || req.url.startsWith('/api/polar/webhook'))
         ) {
           (req as any).rawBody = buf.toString('utf8');
         }
@@ -101,6 +102,10 @@ async function createApp(cfEnv: any = null): Promise<Express> {
   // mutating /api routes. Non-browser clients (no Origin header) and the
   // signature-verified webhook endpoints pass through.
   app.use('/api', enforceApiOrigin);
+
+  // B2: authenticate mutating /api routes on Node/Vercel/Docker deployments
+  // (the Worker entrypoint gates everything behind the site-PIN layer).
+  app.use('/api', enforceOperatorAuth);
 
   // Sales agent: D1-backed when running as a Worker (bindings passed in via env),
   // file-backed/local otherwise. Tables + routes are registered before the

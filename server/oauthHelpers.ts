@@ -1,9 +1,14 @@
 import crypto from 'node:crypto';
 
+import {
+  deleteDurableSession,
+  getDurableSession,
+  saveDurableSession,
+} from './auth/sessionStore.ts';
+
 const STATE_TTL_MS = 10 * 60 * 1000;
 const MAX_PENDING_STATES = 1000;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_SESSIONS = 5000;
 
 interface PendingStateEntry {
   nonceHash: string;
@@ -17,20 +22,20 @@ export interface OAuthUserProfile {
   picture?: string;
 }
 
-interface SessionEntry {
+export interface SessionEntry {
   accessToken: string;
   grantedScopes: string[];
   user: OAuthUserProfile | null;
   expiresAt: number;
 }
 
+export type { DurableSessionEntry } from './auth/sessionStore.ts';
+
 const globalStore = globalThis as typeof globalThis & {
   __oauthPendingStates?: Map<string, PendingStateEntry>;
-  __oauthSessions?: Map<string, SessionEntry>;
 };
 
 const pendingStates = (globalStore.__oauthPendingStates ??= new Map());
-const sessions = (globalStore.__oauthSessions ??= new Map());
 
 export const STATE_COOKIE_NAME = 'oauth_state_nonce';
 export const SESSION_COOKIE_NAME = 'oauth_session';
@@ -102,36 +107,22 @@ export function saveSessionEntry(
   user: OAuthUserProfile | null,
   grantedScopes: string[] = [],
 ): void {
-  const now = Date.now();
-  for (const [key, entry] of sessions.entries()) {
-    if (entry.expiresAt <= now) sessions.delete(key);
-  }
-  while (sessions.size >= MAX_SESSIONS) {
-    const oldestKey = sessions.keys().next().value;
-    if (!oldestKey) break;
-    sessions.delete(oldestKey);
-  }
-  sessions.set(sessionId, {
-    accessToken,
-    grantedScopes,
-    user,
-    expiresAt: now + SESSION_TTL_MS,
-  });
+  saveDurableSession(sessionId, accessToken, user, grantedScopes, SESSION_TTL_MS);
 }
 
 export function getSessionEntry(sessionId: string | undefined): SessionEntry | null {
-  if (!sessionId) return null;
-  const entry = sessions.get(sessionId);
+  const entry = getDurableSession(sessionId);
   if (!entry) return null;
-  if (entry.expiresAt <= Date.now()) {
-    sessions.delete(sessionId);
-    return null;
-  }
-  return entry;
+  return {
+    accessToken: entry.accessToken,
+    grantedScopes: entry.grantedScopes,
+    user: entry.user,
+    expiresAt: entry.expiresAt,
+  };
 }
 
 export function deleteSessionToken(sessionId: string | undefined): void {
-  if (sessionId) sessions.delete(sessionId);
+  deleteDurableSession(sessionId);
 }
 
 export function renderOAuthCallbackHtml(success: boolean, errorMessage?: string): string {

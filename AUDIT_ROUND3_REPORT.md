@@ -18,6 +18,6 @@ Date: 2026-12-24 · Verdict: **CONDITIONALLY READY**
 4. **S4** test suite aligned to the Zod envelope with stronger issue-path assertions; 27 new tests (`originGuard`, `domainRoutes` w/ in-memory D1).
 
 ## Remaining blockers (must fix before non-Worker production traffic)
-B1 push branch (needs repo credentials) · B2 per-route auth for Node/Vercel/Docker mutating routes · B3 durable session store · B4 rotate ADMIN_TOKEN/PLAYBEAT_PIN to per-principal expiring credentials · B5 Polar webhook HMAC + Meta replay window · B6 mock-functionality decisions · B7 live integration verification with real credentials.
+~~B1 push branch~~ **resolved** (merged to `main`). · ~~B2 per-route auth~~ **resolved Round 4** (`server/operatorAuth.ts`) · ~~B3 durable session store~~ **resolved Round 4** (`server/auth/sessionStore.ts`) · ~~B4 rotatable expiring admin credentials~~ **resolved Round 4** (`server/auth/adminCredentials.ts` + `/api/auth/admin-credentials`) · ~~B5 Polar webhook HMAC + Meta replay window~~ **resolved Round 4** (`server/polarWebhook.ts`, replay window in `communications/webhook.ts`) · ~~B6 mock-functionality decisions~~ **resolved Round 4** (`server/mockMode.ts`, agents hard-gated) · B7 **open — live verification requires real credentials**: see `docs/LIVE_INTEGRATION_CHECKLIST.md`.
 
 Full detail: `PlayBeat_CRM_Enterprise_Audit_Report_R3.docx` / `.pdf` delivered with this audit.

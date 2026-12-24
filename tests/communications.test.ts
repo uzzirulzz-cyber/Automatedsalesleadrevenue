@@ -117,6 +117,9 @@ async function seedCommunications(patch: (communications: CommunicationState) =>
   await saveDb(state);
 }
 
+// Fresh epoch-seconds timestamp so payloads stay inside the webhook replay window.
+const NOW_SECONDS = String(Math.floor(Date.now() / 1000));
+
 function waInboundPayload(overrides: Record<string, unknown> = {}) {
   return {
     object: 'whatsapp_business_account',
@@ -132,7 +135,7 @@ function waInboundPayload(overrides: Record<string, unknown> = {}) {
                 {
                   from: '923001234567',
                   id: 'wamid.TEST1',
-                  timestamp: '1700000000',
+                  timestamp: NOW_SECONDS,
                   type: 'text',
                   text: { body: 'Hello from WhatsApp' },
                 },
@@ -941,7 +944,7 @@ describe('processInboundWebhook', () => {
       body: 'Hello from WhatsApp',
       status: 'delivered',
       providerMessageId: 'wamid.TEST1',
-      timestamp: '1700000000',
+      timestamp: NOW_SECONDS,
     });
     expect(result.conversation).toMatchObject({
       channel: 'whatsapp',
@@ -949,7 +952,7 @@ describe('processInboundWebhook', () => {
       participantPhone: '923001234567',
       unreadCount: 1,
       status: 'open',
-      lastMessageAt: '1700000000',
+      lastMessageAt: NOW_SECONDS,
     });
     expect(result.conversation!.id).toMatch(/^CONV-/);
     expect(result.message!.conversationId).toBe(result.conversation!.id);
@@ -1000,7 +1003,7 @@ describe('processInboundWebhook', () => {
     expect(result.error).toBeUndefined();
     expect(result.conversation!.id).toBe('CONV-1');
     expect(result.conversation!.unreadCount).toBe(3);
-    expect(result.conversation!.lastMessageAt).toBe('1700000000');
+    expect(result.conversation!.lastMessageAt).toBe(NOW_SECONDS);
     const saved = await loadDb();
     expect(saved.communications.conversations).toHaveLength(1);
     expect(saved.communications.messages).toHaveLength(1);
@@ -1193,5 +1196,51 @@ describe('getCommunicationHistory', () => {
     const history = await getCommunicationHistory('lead', 12345);
     expect(history.messages).toEqual([]);
     expect(history.conversations).toEqual([]);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Meta webhook replay window (audit blocker B5)                       */
+/* ------------------------------------------------------------------ */
+
+describe('processInboundWebhook — replay window', () => {
+  it('rejects a message whose timestamp is older than the replay window', async () => {
+    const staleSeconds = String(Math.floor(Date.now() / 1000) - 60 * 60); // 1h old
+    const body = waInboundPayload();
+    const entry = body.entry[0] as Record<string, unknown>;
+    const change = (entry.changes as Array<Record<string, unknown>>)[0];
+    const value = change.value as Record<string, unknown>;
+    (value.messages as Array<Record<string, unknown>>)[0]['timestamp'] = staleSeconds;
+    (value.messages as Array<Record<string, unknown>>)[0]['id'] = 'wamid.STALE';
+
+    const result = await processInboundWebhook(signedWebhookInput('whatsapp-meta', body), webhookEnv());
+    expect(result.error).toBe('Webhook rejected: message timestamp outside the replay window.');
+    expect(result.message).toBeUndefined();
+  });
+
+  it('accepts a message just inside a widened replay window', async () => {
+    const twoHoursAgo = String(Math.floor(Date.now() / 1000) - 2 * 60 * 60);
+    const body = waInboundPayload();
+    const entry = body.entry[0] as Record<string, unknown>;
+    const change = (entry.changes as Array<Record<string, unknown>>)[0];
+    const value = change.value as Record<string, unknown>;
+    (value.messages as Array<Record<string, unknown>>)[0]['timestamp'] = twoHoursAgo;
+    (value.messages as Array<Record<string, unknown>>)[0]['id'] = 'wamid.WIDE';
+
+    const result = await processInboundWebhook(
+      signedWebhookInput('whatsapp-meta', body),
+      webhookEnv({ META_WEBHOOK_REPLAY_WINDOW_MINUTES: '180' }),
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.message?.providerMessageId).toBe('wamid.WIDE');
+  });
+
+  it('still deduplicates identical message ids (second line of defense)', async () => {
+    const body = waInboundPayload();
+    const first = await processInboundWebhook(signedWebhookInput('whatsapp-meta', body), webhookEnv());
+    expect(first.message).toBeDefined();
+    const second = await processInboundWebhook(signedWebhookInput('whatsapp-meta', body), webhookEnv());
+    expect(second.error).toBeUndefined();
+    expect(second.message).toBeUndefined(); // duplicate: no new message persisted
   });
 });

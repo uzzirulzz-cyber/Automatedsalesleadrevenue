@@ -993,6 +993,8 @@ describe('Core routes (server/routes/core.ts)', () => {
       ok: true,
       dbReady: true,
       storage: 'configured-workspace-adapter',
+      mockMode: false,
+      operatorAuth: false,
       timestamp: expect.any(String),
     });
   }, 10_000);

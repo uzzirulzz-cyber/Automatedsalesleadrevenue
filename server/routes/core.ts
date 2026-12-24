@@ -1,6 +1,8 @@
 import type { Express } from 'express';
 import type { TradeAssetSymbol } from '../../src/types.ts';
 import { loadDb, resetDb } from '../db.ts';
+import { isMockMode } from '../mockMode.ts';
+import { operatorAuthEnabled } from '../operatorAuth.ts';
 import type { RouteContext } from './context.ts';
 
 /**
@@ -28,6 +30,8 @@ export function registerCoreRoutes(app: Express, ctx: RouteContext): void {
         timestamp: new Date().toISOString(),
         dbReady: true,
         storage: ctx.salesEnv?.DB?.prepare ? 'cloudflare-d1' : 'configured-workspace-adapter',
+        mockMode: isMockMode(),
+        operatorAuth: operatorAuthEnabled(),
       });
     } catch (error) {
       reqLogHealthError(error);

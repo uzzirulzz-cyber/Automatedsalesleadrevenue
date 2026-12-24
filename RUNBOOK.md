@@ -56,3 +56,47 @@ Every response should include an `x-request-id` header. Include that value when 
 ## Monitoring
 
 For production, configure Cloudflare logs or an external log service for structured JSON output. Add alerts for 5xx percentage, rate-limit spikes, OAuth failures, D1/D1 migration errors, and external provider outages.
+
+## Operator Authentication & Credentials (Round 4)
+
+Non-Worker deployments (Node, Docker, Vercel) now authenticate every mutating
+`/api` request (B2). Accepted credentials:
+
+1. **Google OAuth session cookie** — sessions are persisted durably under
+   `PLAYBEAT_DATA_DIR/oauth-sessions.json` (B3) and survive restarts.
+2. **`Authorization: Bearer <token>`** — either a minted admin credential (B4)
+   or the legacy `ADMIN_TOKEN` (still works, plan to retire it).
+
+Enforcement mode:
+- `OPERATOR_AUTH_MODE=required` → always enforce (recommended for staging too)
+- unset → enforce only when `NODE_ENV=production` (default production behavior)
+- `OPERATOR_AUTH_MODE=off` → escape hatch, never in production
+- Cloudflare Worker deployments remain gated by the site-PIN layer in `worker.ts`.
+
+### Minting / rotating admin credentials
+
+```
+curl -X POST https://playbeat.digital/api/auth/admin-credentials \
+  -H "Authorization: Bearer $LEGACY_ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"label":"ci-runner","ttlDays":30}'
+```
+
+The plaintext token is returned exactly once (only its SHA-256 hash is
+stored). Revoke with `DELETE /api/auth/admin-credentials/:id`; list with `GET
+/api/auth/admin-credentials`. Expired and revoked credentials fail closed.
+
+### Webhooks
+
+- Polar deliveries land on `/api/polar/webhook` and must carry the
+  `webhook-secret` HMAC-SHA256 header keyed by `POLAR_WEBHOOK_SECRET`; duplicate
+  event ids within 15 minutes are rejected.
+- Meta/WhatsApp messages older than `META_WEBHOOK_REPLAY_WINDOW_MINUTES`
+  (default 10) are rejected as replays.
+
+### Mock mode
+
+Autonomous agents refuse to start unless `MOCK_MODE=true`. `GET /api/health`
+reports `mockMode` and `operatorAuth` flags for deployment smoke checks.
+
+Pre-production live verification steps: `docs/LIVE_INTEGRATION_CHECKLIST.md`.
