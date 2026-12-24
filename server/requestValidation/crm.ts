@@ -219,7 +219,7 @@ export function parseSettingsPatch(input: unknown): RequestValidation<Partial<Wo
     if (!isRecord(input.leadGeneration)) return invalid('leadGeneration must be an object.');
     const config = input.leadGeneration;
     if (!isBoundedString(config.region, 120, false) || !isBoundedString(config.industry, 120, false)) return invalid('Lead generation region and industry are required.');
-    if (!isFiniteNumberBetween(config.maxResults, 1, 100)) return invalid('Lead generation maxResults must be between 1 and 100.');
+    if (!isFiniteNumberBetween(config.maxResults, 1, 20)) return invalid('Lead generation maxResults must be between 1 and 20.');
     if (typeof config.requireEmail !== 'boolean' || typeof config.requireWhatsApp !== 'boolean') return invalid('Lead generation contact requirements must be boolean.');
     settings.leadGeneration = { region: config.region.trim(), industry: config.industry.trim(), maxResults: Math.round(config.maxResults), requireEmail: config.requireEmail, requireWhatsApp: config.requireWhatsApp };
   }
