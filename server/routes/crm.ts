@@ -102,7 +102,7 @@ export function registerCrmRoutes(app: Express, ctx: RouteContext): void {
     const maxResults = Number(req.body?.maxResults ?? 20);
     const requireEmail = req.body?.requireEmail === true;
     const requireWhatsApp = req.body?.requireWhatsApp === true;
-    if (!region || !industry || !Number.isInteger(maxResults) || maxResults < 1 || maxResults > 20) return res.status(400).json({ error: 'Provide a region, industry, and maxResults between 1 and 100.' });
+    if (!region || !industry || !Number.isInteger(maxResults) || maxResults < 1 || maxResults > 20) return res.status(400).json({ error: 'Provide a region, industry, and maxResults between 1 and 20.' });
     const apiKey = process.env.GOOGLE_PLACES_API_KEY || process.env.GOOGLE_MAPS_API_KEY;
     if (!apiKey) return res.status(503).json({ error: 'Lead discovery is not connected. Add GOOGLE_PLACES_API_KEY to the server environment, then retry.' });
     const response = await fetch('https://places.googleapis.com/v1/places:searchText', {
