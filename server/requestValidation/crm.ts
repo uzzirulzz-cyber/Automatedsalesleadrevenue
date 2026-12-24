@@ -46,6 +46,12 @@ function parseLeadFields(input: unknown, requireName: boolean): RequestValidatio
     ['externalId', 256],
     ['website', 2048],
     ['source', 120],
+    ['contactRole', 120],
+    ['whatsapp', 50],
+    ['city', 160],
+    ['need', 1000],
+    ['needEvidence', 2000],
+    ['sourceUrl', 2048],
   ];
   const lead: Partial<Lead> = {};
 
@@ -80,6 +86,14 @@ function parseLeadFields(input: unknown, requireName: boolean): RequestValidatio
     }
     lead.dealValue = input.dealValue;
   }
+  for (const field of ['emailStatus', 'whatsappStatus'] as const) {
+    const allowed = field === 'emailStatus' ? ['unknown', 'unverified', 'verified', 'bounced'] : ['unknown', 'unverified', 'verified', 'opted_out'];
+    if (input[field] !== undefined) {
+      if (typeof input[field] !== 'string' || !allowed.includes(input[field] as string)) return invalid(`${field} is invalid.`);
+      Object.assign(lead, { [field]: input[field] });
+    }
+  }
+
   for (const field of ['enriched', 'whatsappVerified'] as const) {
     if (input[field] !== undefined) {
       if (typeof input[field] !== 'boolean') return invalid(`${field} must be a boolean.`);
@@ -200,6 +214,15 @@ export function parseSettingsPatch(input: unknown): RequestValidation<Partial<Wo
       if (typeof input[field] !== 'boolean') return invalid(`${field} must be a boolean.`);
       settings[field] = input[field];
     }
+  }
+  if (input.leadGeneration !== undefined) {
+    if (!isRecord(input.leadGeneration)) return invalid('leadGeneration must be an object.');
+    const config = input.leadGeneration;
+    if (!isBoundedString(config.region, 120, false) || !isBoundedString(config.industry, 120, false)) return invalid('Lead generation region and industry are required.');
+    if (!isFiniteNumberBetween(config.maxResults, 1, 100)) return invalid('Lead generation maxResults must be between 1 and 100.');
+    if (!isFiniteNumberBetween(config.minimumScore, 0, 100)) return invalid('Lead generation minimumScore must be between 0 and 100.');
+    if (typeof config.requireEmail !== 'boolean' || typeof config.requireWhatsApp !== 'boolean') return invalid('Lead generation contact requirements must be boolean.');
+    settings.leadGeneration = { region: config.region.trim(), industry: config.industry.trim(), maxResults: Math.round(config.maxResults), minimumScore: Math.round(config.minimumScore), requireEmail: config.requireEmail, requireWhatsApp: config.requireWhatsApp };
   }
   if (Object.keys(settings).length === 0) {
     return invalid('At least one supported setting is required.');
