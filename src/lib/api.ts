@@ -85,6 +85,11 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  discoverLeads: (payload: { region: string; industry: string; maxResults: number; requireEmail: boolean; requireWhatsApp: boolean }) =>
+    request<{ state: EcosystemState; added: number; skipped: number; discovered: number }>('/api/leads/discover', {
+      method: 'POST', body: JSON.stringify(payload),
+    }),
+
   createLead: (payload: Partial<Lead>) =>
     request<{ state: EcosystemState; lead: Lead }>('/api/leads', {
       method: 'POST',
