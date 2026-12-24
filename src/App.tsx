@@ -343,7 +343,7 @@ export default function App() {
             )}
 
             {activePage === 'domainIntegrations' && (
-              <DomainIntegrationsView state={state} onNotify={notify} onRefresh={refreshAllState} />
+              <DomainIntegrationsView settings={state.settings} onNotify={notify} />
             )}
 
             {activePage === 'security' && (

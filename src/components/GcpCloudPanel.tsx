@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/errorMessage';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
@@ -37,8 +38,8 @@ export const GcpCloudPanel: React.FC<GcpCloudPanelProps> = ({
     try {
       const data = await api.getGcpOverview();
       setOverview(data);
-    } catch (err: any) {
-      onNotify?.('error', err?.message || 'Unable to query Google Cloud telemetry.');
+    } catch (err: unknown) {
+      onNotify?.('error', errorMessage(err, 'Unable to query Google Cloud telemetry.'));
     } finally {
       setLoading(false);
     }

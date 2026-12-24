@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errorMessage';
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, ShieldAlert } from 'lucide-react';
 import type { CommunicationProvider } from '../../types';
@@ -18,8 +19,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
       setLoading(true);
       const res = await api.getCommunicationProviders();
       setProviders(res.providers);
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Unable to load provider settings.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Unable to load provider settings.'));
     } finally {
       setLoading(false);
     }
@@ -35,8 +36,8 @@ export const CommunicationSettingsView: React.FC<CommunicationSettingsViewProps>
       const res = await api.testCommunicationProvider(provider.id);
       setProviders((current) => current.map((p) => (p.id === provider.id ? res.provider : p)));
       onNotify('success', `${provider.name} is now ${STATUS_LABELS[res.provider.status]}.`);
-    } catch (err: any) {
-      onNotify('error', err?.message || `Unable to test ${provider.name}.`);
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, `Unable to test ${provider.name}.`));
     } finally {
       setTesting((prev) => {
         const next = new Set(prev);

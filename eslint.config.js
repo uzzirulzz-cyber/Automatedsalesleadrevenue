@@ -49,6 +49,10 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/**/*.tsx'],
+    rules: { '@typescript-eslint/no-explicit-any': 'error' },
+  },
+  {
     // Test scaffolding: fake runtime classes legitimately alias `this`.
     files: ['tests/**/*.ts'],
     rules: {

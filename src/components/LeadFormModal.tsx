@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/errorMessage';
 import React, { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { api, type FlowLeadCaptureResult } from '../lib/api';
@@ -90,9 +91,9 @@ export const LeadFormModal: React.FC<{
         demo: isDemo,
       });
       if (onCaptured) await onCaptured();
-    } catch (err: any) {
+    } catch (err: unknown) {
       // Backend rejection (validation, consent) is surfaced inline — never a fake success.
-      setCaptureError(err?.message || 'Lead capture failed.');
+      setCaptureError(errorMessage(err, 'Lead capture failed.'));
     } finally {
       setBusy(false);
     }

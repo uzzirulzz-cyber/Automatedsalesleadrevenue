@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/errorMessage';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
@@ -53,8 +54,8 @@ export const PolarGatewayPanel: React.FC<PolarGatewayPanelProps> = ({ onNotify, 
     try {
       const data = await api.getPolarOverview();
       setOverview(data);
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Unable to verify Polar gateway entities.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Unable to verify Polar gateway entities.'));
     } finally {
       setLoading(false);
     }
@@ -92,8 +93,8 @@ export const PolarGatewayPanel: React.FC<PolarGatewayPanelProps> = ({ onNotify, 
       setShowCreateForm(false);
       await onRefreshState();
       onNotify('success', `Published & verified "${res.product.name}" via api.polar.sh/v1/products.`);
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Failed to publish product to Polar.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Failed to publish product to Polar.'));
     } finally {
       setBusyAction(null);
     }
@@ -112,8 +113,8 @@ export const PolarGatewayPanel: React.FC<PolarGatewayPanelProps> = ({ onNotify, 
       });
       await onRefreshState();
       onNotify('success', `Verified Polar checkout created for "${product.name}".`);
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Unable to create Polar checkout.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Unable to create Polar checkout.'));
     } finally {
       setBusyAction(null);
     }

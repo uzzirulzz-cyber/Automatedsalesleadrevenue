@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../lib/errorMessage';
 // src/components/views/salesworker/OutreachPanel.tsx — outreach drafts per lead.
 // Drafts are recorded only: sending lives behind the approved /api/sales rails, and
 // mark-sent stays server-gated on approval + consent (errors render inline).
@@ -35,8 +36,8 @@ export const OutreachPanel: React.FC<{ item: QueueRow; onDone: () => Promise<voi
     try {
       const res = await api.getFlowDrafts();
       setDrafts(res.drafts.filter((d) => d.leadId === item.leadId).sort((a, b) => b.id - a.id));
-    } catch (err: any) {
-      setError(err?.message || 'Unable to load drafts.');
+    } catch (err: unknown) {
+      setError(errorMessage(err, 'Unable to load drafts.'));
     }
   }, [item.leadId]);
 
@@ -53,8 +54,8 @@ export const OutreachPanel: React.FC<{ item: QueueRow; onDone: () => Promise<voi
       await load();
       await onDone();
       setNote(res?.warning || res?.note || successNote || 'Saved.');
-    } catch (err: any) {
-      setError(err?.message || 'Request failed.');
+    } catch (err: unknown) {
+      setError(errorMessage(err, 'Request failed.'));
     } finally {
       setBusy(false);
     }

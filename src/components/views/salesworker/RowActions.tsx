@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../lib/errorMessage';
 // src/components/views/salesworker/RowActions.tsx — per-row deal actions.
 // Every mutation reports backend errors inline (403 approval gates included);
 // nothing is optimistically marked as success.
@@ -59,8 +60,8 @@ export const RowActions: React.FC<RowActionsProps> = ({ item, reps, onDone }) =>
       await refreshQuote();
       await onDone();
       setNote(successNote || 'Saved.');
-    } catch (err: any) {
-      setError(err?.message || 'Request failed.');
+    } catch (err: unknown) {
+      setError(errorMessage(err, 'Request failed.'));
     } finally {
       setBusy(false);
     }

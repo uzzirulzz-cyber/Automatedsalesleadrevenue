@@ -1,26 +1,14 @@
+import { errorMessage } from '../../lib/errorMessage';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Clock, Copy, Plus, RefreshCw, Trash2, Users } from 'lucide-react';
+import { ArrowRight, Clock, Copy, RefreshCw, Trash2, Users } from 'lucide-react';
 import type {
   CrmDomainIntegration,
   CrmIntegrationEvent,
-  DomainEventType,
+  WorkspaceSettings,
   DomainHealthStatus,
 } from '../../types';
+import { DomainRegistrationForm } from './DomainRegistrationForm';
 import { api } from '../../lib/api';
-
-const DOMAIN_EVENT_TYPES: DomainEventType[] = [
-  'lead.created',
-  'lead.updated',
-  'customer.registered',
-  'customer.updated',
-  'enquiry.created',
-  'quote.requested',
-  'order.created',
-  'payment.completed',
-  'payment.failed',
-  'refund.created',
-  'message.received',
-];
 
 const HEALTH_LABEL: Record<DomainHealthStatus, string> = {
   pending: 'Pending',
@@ -37,96 +25,71 @@ const HEALTH_COLOR: Record<DomainHealthStatus, string> = {
 };
 
 interface DomainIntegrationsViewProps {
-  state: any;
+  settings: WorkspaceSettings;
   onNotify: (kind: 'success' | 'error', text: string) => void;
-  onRefresh: () => void;
 }
 
-export function DomainIntegrationsView({ state, onNotify, onRefresh }: DomainIntegrationsViewProps) {
+export function DomainIntegrationsView({ settings, onNotify }: DomainIntegrationsViewProps) {
   const [domains, setDomains] = useState<CrmDomainIntegration[]>([]);
   const [events, setEvents] = useState<CrmIntegrationEvent[]>([]);
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [registering, setRegistering] = useState(false);
-  const [form] = useState({
-    source_id: '',
-    name: '',
-    business_identity: '',
-    secret: '',
-    active: true,
-    permitted_event_types: [
-      'lead.created',
-      'enquiry.created',
-      'order.created',
-      'payment.completed',
-    ] as DomainEventType[],
-  });
-  const refreshRef = useRef(onRefresh);
-
-  useEffect(() => {
-    refreshRef.current = onRefresh;
-  }, [onRefresh]);
-
+  const protectedId = 'id' in settings ? settings.id : undefined;
+  const [loading, setLoading] = useState(true);
+  const [failure, setFailure] = useState('');
+  const latest = useRef(0);
+  const latestEvents = useRef(0);
+  const [eventsStatus, setEventsStatus] = useState<'loading' | 'ready' | 'error'>('ready');
   const fetchDomains = useCallback(async () => {
+    const request = ++latest.current;
     setLoading(true);
     try {
-      const [health, listed] = await Promise.all([
-        api.getDomainHealth().catch(() => ({ domains: [] as any[] })),
-        api.getDomains().catch(() => ({ domains: [] as CrmDomainIntegration[] })),
-      ]);
-      setDomains(listed.domains || health.domains || []);
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Unable to load domain integrations.');
+      const listed = await api.getDomains();
+      if (request === latest.current) {
+        setDomains(listed.domains);
+        setFailure('');
+      }
+    } catch (err: unknown) {
+      if (request === latest.current) setFailure(errorMessage(err, 'Unable to load domain integrations.'));
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
-  }, [onNotify]);
-
+  }, []);
   useEffect(() => {
-    fetchDomains();
+    void fetchDomains();
+    return () => {
+      latest.current++;
+      latestEvents.current++;
+    };
   }, [fetchDomains]);
 
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setRegistering(true);
-    try {
-      const created = await api.createDomain({
-        source_id: form.source_id.trim(),
-        name: form.name.trim(),
-        business_identity: form.business_identity.trim() || undefined,
-        active: form.active,
-        permitted_event_types: form.permitted_event_types,
-        secret: form.secret.trim() || undefined,
-      });
-      setDomains((prev) => [...prev, created.domain]);
-      onNotify('success', `Registered domain integration: ${created.domain.name}.`);
-      (e.target as HTMLFormElement).reset();
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Failed to register domain integration.');
-    } finally {
-      setRegistering(false);
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Remove this domain integration and its event history?')) return;
+  const handleDelete = async ({ id, source_id }: CrmDomainIntegration) => {
+    if (!window.confirm('Remove this domain integration?')) return;
     try {
       await api.deleteDomain(id);
+      latest.current++;
+      setLoading(false);
       setDomains((prev) => prev.filter((d) => d.id !== id));
-      if (selectedDomain === id) setSelectedDomain(null);
+      setSelectedDomain((current) => (current === source_id ? null : current));
       onNotify('success', 'Domain integration removed.');
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Failed to remove domain integration.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Failed to remove domain integration.'));
     }
   };
 
   const handleFetchEvents = async (sourceId: string) => {
+    const request = ++latestEvents.current;
+    setEventsStatus('loading');
+    setEvents([]);
     setSelectedDomain(sourceId);
     try {
       const data = await api.getDomainEvents(sourceId);
-      setEvents(data.events || []);
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Unable to load domain events.');
+      if (request !== latestEvents.current) return;
+      setEvents(data.events);
+      setEventsStatus('ready');
+    } catch (err: unknown) {
+      if (request !== latestEvents.current) return;
+      setEventsStatus('error');
+      onNotify('error', errorMessage(err, 'Unable to load domain events.'));
       setEvents([]);
     }
   };
@@ -162,225 +125,139 @@ export function DomainIntegrationsView({ state, onNotify, onRefresh }: DomainInt
         </div>
       </div>
 
-      {/* Summary cards */}
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-        <SummaryCard
-          label="Registered Domains"
-          value={domains.length}
-          subtext={`${connectedCount} connected`}
-          color="text-sky-400"
-        />
-        <SummaryCard label="Total Leads" value={totalLeads} color="text-emerald-400" />
-        <SummaryCard label="Total Customers" value={totalCustomers} color="text-blue-400" />
-        <SummaryCard label="Total Orders" value={totalOrders} color="text-violet-400" />
-        <SummaryCard
-          label="Attributed Revenue"
-          value={`$${totalRevenue.toLocaleString()}`}
-          color="text-amber-400"
-        />
-      </div>
+      {failure && (
+        <p role="alert" className="text-rose-300">
+          {failure} {domains.length > 0 && 'Showing the last successful result.'}
+        </p>
+      )}
+      {loading && <p role="status">Loading domain registry...</p>}
+      {!loading && (!failure || domains.length > 0) && (
+        <>
+          {/* Summary cards */}
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+            <SummaryCard
+              label="Registered Domains"
+              value={domains.length}
+              subtext={`${connectedCount} connected`}
+              color="text-sky-400"
+            />
+            <SummaryCard label="Total Leads" value={totalLeads} color="text-emerald-400" />
+            <SummaryCard label="Total Customers" value={totalCustomers} color="text-blue-400" />
+            <SummaryCard label="Total Orders" value={totalOrders} color="text-violet-400" />
+            <SummaryCard
+              label="Attributed Revenue"
+              value={`$${totalRevenue.toLocaleString()}`}
+              color="text-amber-400"
+            />
+          </div>
 
-      {/* Domain registry table */}
-      <div className="bg-[#0b1322]/60 border border-white/10 rounded-xl p-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
-          <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider">Domain registry</h3>
-          <button
-            onClick={() => setSelectedDomain(null)}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#1a3552] text-xs text-sky-300 ring-1 ring-sky-300/20 hover:bg-[#1a3552]/80"
-          >
-            <Users className="h-3 w-3" /> All domains
-          </button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse">
-            <thead>
-              <tr className="text-left border-b border-white/10 text-xs text-slate-500 uppercase">
-                <th className="pb-3 font-medium">Domain</th>
-                <th className="pb-3 font-medium">Source ID</th>
-                <th className="pb-3 font-medium">Health</th>
-                <th className="pb-3 font-medium text-right">Leads</th>
-                <th className="pb-3 font-medium text-right">Customers</th>
-                <th className="pb-3 font-medium text-right">Orders</th>
-                <th className="pb-3 font-medium text-right">Revenue</th>
-                <th className="pb-3 font-medium">Last event</th>
-                <th className="pb-3 font-medium text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {domains.map((d) => (
-                <tr key={d.id} className="border-b border-white/5 hover:bg-white/5 transition-colors group">
-                  <td className="py-3">
-                    <div className="flex items-center gap-2">
-                      <div className="h-2 w-2 rounded-full" />
-                      <span className="font-medium text-slate-200">{d.name}</span>
-                    </div>
-                    <p className="text-xs text-slate-500">{d.business_identity || '—'}</p>
-                  </td>
-                  <td className="py-3 text-slate-400 font-mono">{d.source_id}</td>
-                  <td className="py-3">
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border ${HEALTH_COLOR[d.health_status]}`}
+          {/* Domain registry table */}
+          <div className="bg-[#0b1322]/60 border border-white/10 rounded-xl p-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+              <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider">
+                Domain registry
+              </h3>
+              <button
+                onClick={() => setSelectedDomain(null)}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#1a3552] text-xs text-sky-300 ring-1 ring-sky-300/20 hover:bg-[#1a3552]/80"
+              >
+                <Users className="h-3 w-3" /> All domains
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm border-collapse">
+                <thead>
+                  <tr className="text-left border-b border-white/10 text-xs text-slate-500 uppercase">
+                    <th className="pb-3 font-medium">Domain</th>
+                    <th className="pb-3 font-medium">Source ID</th>
+                    <th className="pb-3 font-medium">Health</th>
+                    <th className="pb-3 font-medium text-right">Leads</th>
+                    <th className="pb-3 font-medium text-right">Customers</th>
+                    <th className="pb-3 font-medium text-right">Orders</th>
+                    <th className="pb-3 font-medium text-right">Revenue</th>
+                    <th className="pb-3 font-medium">Last event</th>
+                    <th className="pb-3 font-medium text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {domains.map((d) => (
+                    <tr
+                      key={d.id}
+                      className="border-b border-white/5 hover:bg-white/5 transition-colors group"
                     >
-                      {HEALTH_LABEL[d.health_status]}
-                    </span>
-                  </td>
-                  <td className="py-3 text-right text-slate-300">{d.lead_count}</td>
-                  <td className="py-3 text-right text-slate-300">{d.customer_count}</td>
-                  <td className="py-3 text-right text-slate-300">{d.order_count}</td>
-                  <td className="py-3 text-right text-slate-300">
-                    $${d.attributed_revenue.toLocaleString()}
-                  </td>
-                  <td className="py-3 text-slate-500 text-xs">
-                    {d.last_successful_event ? (
-                      <span title={d.last_successful_event}>
-                        {new Date(d.last_successful_event).toLocaleDateString()}
-                      </span>
-                    ) : (
-                      <span className="italic">—</span>
-                    )}
-                  </td>
-                  <td className="py-3 text-right">
-                    <button
-                      onClick={() => handleFetchEvents(d.source_id)}
-                      className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs text-sky-400 hover:bg-white/5"
-                      title="View events"
-                    >
-                      <ArrowRight className="h-3 w-3" />
-                    </button>
-                    {d.id !== state?.settings?.id && (
-                      <button
-                        onClick={() => handleDelete(d.id)}
-                        className="ml-2 flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs text-rose-400 hover:bg-rose-500/10"
-                        title="Remove domain"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {domains.length === 0 && (
-                <tr>
-                  <td colSpan={9} className="py-8 text-center text-slate-500">
-                    No domain integrations registered yet. Add a domain below to begin CRM ingestion.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Register a new domain */}
-      <div className="bg-[#0b1322]/60 border border-white/10 rounded-xl p-5">
-        <div className="flex items-center gap-2 mb-4">
-          <Plus className="h-4 w-4 text-sky-400" />
-          <h3 className="text-sm font-semibold text-slate-300">Register a new website domain</h3>
-        </div>
-        <form onSubmit={handleRegister} className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="col-span-4 md:col-span-2">
-            <label className="block text-xs font-medium text-slate-400 mb-1">Source ID</label>
-            <input
-              name="source_id"
-              placeholder="e.g. creedbixby"
-              className="w-full px-3 py-2 rounded-lg bg-[#030912]/60 border border-white/10 text-sm text-slate-200 focus:ring-1 focus:ring-sky-400 outline-none"
-              value={form.source_id}
-              onChange={(e) => {
-                form.source_id = e.target.value;
-              }}
-            />
-          </div>
-          <div className="col-span-4 md:col-span-2">
-            <label className="block text-xs font-medium text-slate-400 mb-1">Name</label>
-            <input
-              name="name"
-              placeholder="e.g. Creed Bixby"
-              className="w-full px-3 py-2 rounded-lg bg-[#030912]/60 border border-white/10 text-sm text-slate-200 focus:ring-1 focus:ring-sky-400 outline-none"
-              value={form.name}
-              onChange={(e) => {
-                form.name = e.target.value;
-              }}
-            />
-          </div>
-          <div className="md:col-span-2">
-            <label className="block text-xs font-medium text-slate-400 mb-1">Business identity</label>
-            <input
-              name="business_identity"
-              placeholder="e.g. Creed Bixby Ltd"
-              className="w-full px-3 py-2 rounded-lg bg-[#030912]/60 border border-white/10 text-sm text-slate-200 focus:ring-1 focus:ring-sky-400 outline-none"
-              value={form.business_identity}
-              onChange={(e) => {
-                form.business_identity = e.target.value;
-              }}
-            />
-          </div>
-          <div className="md:col-span-2">
-            <label className="block text-xs font-medium text-slate-400 mb-1">Domain secret</label>
-            <input
-              name="secret"
-              type="password"
-              placeholder="Bearer secret for event ingestion"
-              className="w-full px-3 py-2 rounded-lg bg-[#030912]/60 border border-white/10 text-sm text-slate-200 focus:ring-1 focus:ring-sky-400 outline-none"
-              value={form.secret}
-              onChange={(e) => {
-                form.secret = e.target.value;
-              }}
-            />
-            <p className="text-[10px] text-slate-500 mt-1">
-              Server-side only. Domains present this bearer secret when posting events.
-            </p>
-          </div>
-          <div className="md:col-span-4 flex items-end gap-2">
-            <label className="flex items-center gap-2 cursor-pointer text-sm text-slate-300">
-              <input
-                type="checkbox"
-                checked={form.active}
-                onChange={(e) => {
-                  form.active = e.target.checked;
-                }}
-                className="rounded bg-[#030912] border border-white/20 text-sky-400 focus:ring-sky-400"
-              />
-              Active
-            </label>
-          </div>
-          <div className="md:col-span-4">
-            <label className="block text-xs font-medium text-slate-400 mb-1">Permitted event types</label>
-            <div className="flex flex-wrap gap-2">
-              {DOMAIN_EVENT_TYPES.map((t) => {
-                const selected = form.permitted_event_types.includes(t);
-                return (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => {
-                      form.permitted_event_types = selected
-                        ? form.permitted_event_types.filter((x) => x !== t)
-                        : [...form.permitted_event_types, t];
-                    }}
-                    className={`rounded-lg px-2.5 py-1.5 text-xs border transition-colors ${
-                      selected
-                        ? 'bg-sky-500/20 border-sky-500 text-sky-300'
-                        : 'bg-[#030912]/60 border-white/10 text-slate-400 hover:border-white/30'
-                    }`}
-                  >
-                    {t}
-                  </button>
-                );
-              })}
+                      <td className="py-3">
+                        <div className="flex items-center gap-2">
+                          <div className="h-2 w-2 rounded-full" />
+                          <span className="font-medium text-slate-200">{d.name}</span>
+                        </div>
+                        <p className="text-xs text-slate-500">{d.business_identity || '—'}</p>
+                      </td>
+                      <td className="py-3 text-slate-400 font-mono">{d.source_id}</td>
+                      <td className="py-3">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border ${HEALTH_COLOR[d.health_status]}`}
+                        >
+                          {HEALTH_LABEL[d.health_status]}
+                        </span>
+                      </td>
+                      <td className="py-3 text-right text-slate-300">{d.lead_count}</td>
+                      <td className="py-3 text-right text-slate-300">{d.customer_count}</td>
+                      <td className="py-3 text-right text-slate-300">{d.order_count}</td>
+                      <td className="py-3 text-right text-slate-300">
+                        ${d.attributed_revenue.toLocaleString()}
+                      </td>
+                      <td className="py-3 text-slate-500 text-xs">
+                        {d.last_successful_event ? (
+                          <span title={d.last_successful_event}>
+                            {new Date(d.last_successful_event).toLocaleDateString()}
+                          </span>
+                        ) : (
+                          <span className="italic">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 text-right">
+                        <button
+                          onClick={() => handleFetchEvents(d.source_id)}
+                          className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs text-sky-400 hover:bg-white/5"
+                          title="View events"
+                        >
+                          <ArrowRight className="h-3 w-3" />
+                        </button>
+                        {d.id !== protectedId && (
+                          <button
+                            onClick={() => handleDelete(d)}
+                            className="ml-2 flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs text-rose-400 hover:bg-rose-500/10"
+                            title="Remove domain"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {domains.length === 0 && (
+                    <tr>
+                      <td colSpan={9} className="py-8 text-center text-slate-500">
+                        No domain integrations registered yet. Add a domain below to begin CRM ingestion.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
-          <div className="md:col-span-4 flex justify-end">
-            <button
-              type="submit"
-              disabled={registering || !form.source_id || !form.name || !form.secret}
-              className="px-5 py-2.5 rounded-lg bg-sky-500 text-slate-900 font-semibold text-sm disabled:opacity-50 hover:bg-sky-400"
-            >
-              Register domain
-            </button>
-          </div>
-        </form>
-      </div>
-
+        </>
+      )}
+      {/* Register a new domain */}
+      <DomainRegistrationForm
+        disabled={loading || !!failure}
+        onNotify={onNotify}
+        onCreated={(domain) => {
+          latest.current++;
+          setLoading(false);
+          setDomains((prev) => [...prev.filter((d) => d.id !== domain.id), domain]);
+        }}
+      />
       {/* Domain events detail */}
       {selectedDomain && (
         <div className="bg-[#0b1322]/60 border border-white/10 rounded-xl p-5">
@@ -406,7 +283,15 @@ export function DomainIntegrationsView({ state, onNotify, onRefresh }: DomainInt
                 </tr>
               </thead>
               <tbody>
-                {domainEvents.length === 0 ? (
+                {eventsStatus !== 'ready' ? (
+                  <tr>
+                    <td colSpan={5} className="py-3 text-center">
+                      {eventsStatus === 'loading'
+                        ? 'Loading events...'
+                        : 'Unable to load events. Select the domain to retry.'}
+                    </td>
+                  </tr>
+                ) : domainEvents.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-slate-500">
                       No events received yet. Have the domain POST to{' '}
@@ -453,7 +338,7 @@ export function DomainIntegrationsView({ state, onNotify, onRefresh }: DomainInt
                           }}
                           className="text-xs text-sky-400 hover:text-sky-300 underline"
                         >
-                          View payload
+                          Copy payload
                         </button>
                       </td>
                     </tr>

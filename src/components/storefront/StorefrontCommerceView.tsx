@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errorMessage';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Package, RefreshCw } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -40,8 +41,8 @@ export const StorefrontCommerceView: React.FC<StorefrontCommerceViewProps> = ({
       ]);
       setOverview(sf);
       if (pl) setPolar(pl);
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Unable to load verified storefront catalog.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Unable to load verified storefront catalog.'));
     } finally {
       setLoading(false);
     }
@@ -62,8 +63,8 @@ export const StorefrontCommerceView: React.FC<StorefrontCommerceViewProps> = ({
       });
       setProducts(res.items);
       setTotalMatches(res.total);
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Catalog search failed.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Catalog search failed.'));
     } finally {
       setSearching(false);
     }
@@ -80,8 +81,8 @@ export const StorefrontCommerceView: React.FC<StorefrontCommerceViewProps> = ({
         'success',
         `Verified ${sf.counts.digitalProducts.toLocaleString()} digital SKUs and ${sf.counts.businessServices} services from true sources.`,
       );
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Storefront sync failed.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Storefront sync failed.'));
     } finally {
       setSyncing(false);
     }
@@ -116,8 +117,8 @@ export const StorefrontCommerceView: React.FC<StorefrontCommerceViewProps> = ({
       setPolar(res.overview);
       await onRefreshState();
       onNotify('success', `Published confirmed SKU ${sku} to Polar (${polar.organizations[0].name}).`);
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Failed to publish item to Polar.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Failed to publish item to Polar.'));
     } finally {
       setPublishingSku(null);
     }

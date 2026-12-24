@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/errorMessage';
 import React, { useEffect, useState } from 'react';
 import { Activity, Database, Loader2, MessageSquare, Send } from 'lucide-react';
 import { api } from '../lib/api';
@@ -61,8 +62,8 @@ export function MetaDispatchers({
           `Conversions API event ${res.eventName} accepted (${res.eventsReceived} received).`,
         );
       }
-    } catch (err: any) {
-      onNotify?.('error', err?.message || 'Conversions API dispatch failed.');
+    } catch (err: unknown) {
+      onNotify?.('error', errorMessage(err, 'Conversions API dispatch failed.'));
     } finally {
       setCapiSending(false);
     }
@@ -86,10 +87,10 @@ export function MetaDispatchers({
       if (res.ok) {
         onNotify?.('success', `WhatsApp Cloud API message queued (${res.messageId || 'accepted'}).`);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       const result = (err as { data?: MetaWhatsAppSendResult }).data;
       if (result?.ok === false) setWaResult(result);
-      onNotify?.('error', err?.message || 'WhatsApp Cloud API send failed.');
+      onNotify?.('error', errorMessage(err, 'WhatsApp Cloud API send failed.'));
     } finally {
       setWaSending(false);
     }

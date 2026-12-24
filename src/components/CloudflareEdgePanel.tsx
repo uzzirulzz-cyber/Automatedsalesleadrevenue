@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/errorMessage';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Cloud,
@@ -41,8 +42,8 @@ export const CloudflareEdgePanel: React.FC<CloudflareEdgePanelProps> = ({
     try {
       const data = await api.getCloudflareOverview(domain);
       setOverview(data);
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Unable to inspect Cloudflare status.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Unable to inspect Cloudflare status.'));
     } finally {
       setLoading(false);
     }
@@ -59,8 +60,8 @@ export const CloudflareEdgePanel: React.FC<CloudflareEdgePanelProps> = ({
       setOverview(res.overview);
       await onRefreshState();
       onNotify('success', `Cloudflare zone ${res.zone.name} connected (${res.zone.status}).`);
-    } catch (err: any) {
-      onNotify('error', err.message);
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err));
     } finally {
       setBusyAction(null);
     }
@@ -73,8 +74,8 @@ export const CloudflareEdgePanel: React.FC<CloudflareEdgePanelProps> = ({
       await api.purgeCloudflareCache(overview.zone.id);
       await onRefreshState();
       onNotify('success', `Purged Cloudflare edge cache for ${overview.zone.name}.`);
-    } catch (err: any) {
-      onNotify('error', err.message);
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err));
     } finally {
       setBusyAction(null);
     }
@@ -95,8 +96,8 @@ export const CloudflareEdgePanel: React.FC<CloudflareEdgePanelProps> = ({
       setDnsContent('');
       await Promise.all([loadOverview(), onRefreshState()]);
       onNotify('success', `DNS ${dnsType} record created on ${overview.zone.name}.`);
-    } catch (err: any) {
-      onNotify('error', err.message);
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err));
     } finally {
       setBusyAction(null);
     }
@@ -109,8 +110,8 @@ export const CloudflareEdgePanel: React.FC<CloudflareEdgePanelProps> = ({
       await api.deleteCloudflareDns(overview.zone.id, recordId);
       await Promise.all([loadOverview(), onRefreshState()]);
       onNotify('success', 'DNS record removed.');
-    } catch (err: any) {
-      onNotify('error', err.message);
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err));
     } finally {
       setBusyAction(null);
     }
@@ -124,8 +125,8 @@ export const CloudflareEdgePanel: React.FC<CloudflareEdgePanelProps> = ({
       await api.createR2Bucket(newBucket.trim());
       await Promise.all([loadOverview(), onRefreshState()]);
       onNotify('success', `Provisioned R2 bucket "${newBucket.trim().toLowerCase()}".`);
-    } catch (err: any) {
-      onNotify('error', err.message);
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err));
     } finally {
       setBusyAction(null);
     }
@@ -138,8 +139,8 @@ export const CloudflareEdgePanel: React.FC<CloudflareEdgePanelProps> = ({
       const res = await api.snapshotToR2(bucket);
       await Promise.all([loadOverview(), onRefreshState()]);
       onNotify('success', `Snapshot archived to r2://${res.bucket}/${res.key}`);
-    } catch (err: any) {
-      onNotify('error', err.message);
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err));
     } finally {
       setBusyAction(null);
     }

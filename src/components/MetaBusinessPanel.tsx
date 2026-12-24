@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/errorMessage';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
@@ -31,8 +32,8 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({ onNotify, 
     try {
       const data = await api.getMetaOverview();
       setOverview(data);
-    } catch (err: any) {
-      onNotify?.('error', err?.message || 'Unable to query Meta Business gateway.');
+    } catch (err: unknown) {
+      onNotify?.('error', errorMessage(err, 'Unable to query Meta Business gateway.'));
     } finally {
       setLoading(false);
     }
@@ -61,8 +62,8 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({ onNotify, 
             : 'Configure META_ACCESS_TOKEN in Settings > Secrets to verify live Meta assets.',
         );
       }
-    } catch (err: any) {
-      onNotify?.('error', err?.message || 'Meta Graph sync failed.');
+    } catch (err: unknown) {
+      onNotify?.('error', errorMessage(err, 'Meta Graph sync failed.'));
     } finally {
       setSyncing(false);
     }

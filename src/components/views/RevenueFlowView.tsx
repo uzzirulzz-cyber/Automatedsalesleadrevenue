@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errorMessage';
 // src/components/views/RevenueFlowView.tsx — revenue dashboard over /api/flow/revenue.
 // Pipeline, closed-won, collected, refunds and net stay per-currency; AdSense earnings
 // and Google Ads spend are reported as separate provider metrics. A null provider
@@ -41,8 +42,8 @@ export const RevenueFlowView: React.FC<RevenueFlowViewProps> = ({ onNotify }) =>
           includeDemo,
         }),
       );
-    } catch (err: any) {
-      const message = err?.message || 'Unable to load revenue summary.';
+    } catch (err: unknown) {
+      const message = errorMessage(err, 'Unable to load revenue summary.');
       setLoadError(message);
       setSummary(null);
       onNotify('error', message);

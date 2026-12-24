@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errorMessage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Clock, Inbox, Loader2, RefreshCw, Send, ShieldAlert } from 'lucide-react';
 import type {
@@ -53,8 +54,8 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({ onNotify }) 
       if (conversationsRes.conversations.length > 0 && !selectedConversationId) {
         setSelectedConversationId(conversationsRes.conversations[0].id);
       }
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Unable to load unified inbox.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Unable to load unified inbox.'));
     } finally {
       setLoading(false);
     }
@@ -164,8 +165,8 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({ onNotify }) 
         ),
       );
       onNotify('success', 'Message sent.');
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Failed to send message.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Failed to send message.'));
     } finally {
       setSending((prev) => ({ ...prev, [selectedConversation.id]: false }));
     }

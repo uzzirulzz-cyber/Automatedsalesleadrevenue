@@ -1,3 +1,4 @@
+import { errorMessage } from '../../../lib/errorMessage';
 // src/components/views/salesworker/AiAssist.tsx — AI enrichment + explainable scoring.
 // Wraps the existing /api/leads/enrich-all and /api/ai/score-lead/:id rails plus the
 // new rule-based /api/flow/leads/:id/score so reps can see which signals drove a score.
@@ -34,8 +35,8 @@ export const AiAssist: React.FC<AiAssistProps> = ({ items, onDone, onNotify }) =
     setError('');
     try {
       await fn();
-    } catch (err: any) {
-      setError(err?.message || 'AI assist request failed.');
+    } catch (err: unknown) {
+      setError(errorMessage(err, 'AI assist request failed.'));
     } finally {
       setBusy(false);
     }

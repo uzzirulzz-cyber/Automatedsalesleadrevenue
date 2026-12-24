@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errorMessage';
 // src/components/views/SalesWorkerView.tsx — rep dashboard over /api/flow/queue.
 // Four queues (assigned leads, overdue follow-ups, quotes due, deals awaiting
 // payment) plus drafts awaiting approval and the AI assist rail.
@@ -51,8 +52,8 @@ export const SalesWorkerView: React.FC<SalesWorkerViewProps> = ({ onNotify }) =>
       });
       setQueue(res.queue);
       setReps(res.reps);
-    } catch (err: any) {
-      setLoadError(err?.message || 'Unable to load the rep queue.');
+    } catch (err: unknown) {
+      setLoadError(errorMessage(err, 'Unable to load the rep queue.'));
     } finally {
       setLoading(false);
     }
@@ -124,7 +125,7 @@ export const SalesWorkerView: React.FC<SalesWorkerViewProps> = ({ onNotify }) =>
                   await load();
                   onNotify('success', 'Seeded synthetic demo pipeline (labelled demo).');
                 })
-                .catch((err: any) => onNotify('error', err?.message || 'Demo seed failed.'))
+                .catch((err: unknown) => onNotify('error', errorMessage(err, 'Demo seed failed.')))
             }
             className={btnCls}
             title="Creates synthetic demo reps/leads/quotes — never mixed with real totals silently"

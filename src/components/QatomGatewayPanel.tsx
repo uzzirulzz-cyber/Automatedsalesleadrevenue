@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/errorMessage';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Bot,
@@ -37,8 +38,8 @@ export const QatomGatewayPanel: React.FC<QatomGatewayPanelProps> = ({ onNotify, 
     try {
       const data = await api.getQatomOverview();
       setOverview(data);
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Unable to verify Qatom AI gateway.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Unable to verify Qatom AI gateway.'));
     } finally {
       setLoading(false);
     }
@@ -59,8 +60,8 @@ export const QatomGatewayPanel: React.FC<QatomGatewayPanelProps> = ({ onNotify, 
       });
       setTestOutput(JSON.stringify(res, null, 2));
       onNotify('success', res.summary);
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Qatom seller test failed.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Qatom seller test failed.'));
     } finally {
       setTesting(false);
     }
@@ -75,8 +76,8 @@ export const QatomGatewayPanel: React.FC<QatomGatewayPanelProps> = ({ onNotify, 
       setFeedbackMsg('');
       await onRefreshState();
       onNotify('success', res.summary);
-    } catch (err: any) {
-      onNotify('error', err?.message || 'Unable to submit Qatom feedback.');
+    } catch (err: unknown) {
+      onNotify('error', errorMessage(err, 'Unable to submit Qatom feedback.'));
     } finally {
       setSubmittingFeedback(false);
     }
