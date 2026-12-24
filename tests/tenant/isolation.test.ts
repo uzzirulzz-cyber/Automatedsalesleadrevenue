@@ -566,6 +566,11 @@ describe('lead-to-payment workflow across two organizations', () => {
 
     const removed = await bearer(tokens.alphaAdmin).delete(`/api/tenant/members/${viewer.id}`);
     expect(removed.status).toBe(200);
+    const removals = await listAudit(db, alphaOrgId, { action: 'member.removed' });
+    expect(removals).toContainEqual(
+      expect.objectContaining({ actor_role: 'admin', target_id: String(viewer.id), outcome: 'success' }),
+    );
+    expect(await listAudit(db, betaOrgId, { action: 'member.removed' })).toEqual([]);
     // Once removed, the principal resolves but has no organization to act in.
     const afterRemoval = await bearer(tokens.alphaViewer).get('/api/flow/revenue');
     expect(afterRemoval.status).toBe(403);

@@ -58,7 +58,7 @@ jobs:
         run: npm ci
 
       - name: Run tests with enforced coverage thresholds (blocking)
-        run: npm run test:coverage
+        run: npm run test:coverage -- --reporter=default --reporter=junit --outputFile.junit=test-results/junit.xml
 
       - name: Upload coverage report
         if: always()
@@ -66,6 +66,14 @@ jobs:
         with:
           name: coverage-report
           path: coverage/
+          retention-days: 14
+
+      - name: Upload JUnit test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-test-results
+          path: test-results/junit.xml
           retention-days: 14
 
   build:
