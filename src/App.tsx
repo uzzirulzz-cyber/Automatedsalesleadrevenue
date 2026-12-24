@@ -406,6 +406,31 @@ export default function App() {
     }
   };
 
+  const handleSaveLeadGeneration = async (config: { region: string; industry: string; maxResults: number; requireEmail: boolean; requireWhatsApp: boolean }) => {
+    try {
+      const updated = await api.updateSettings({ leadGeneration: config });
+      setState(updated);
+      notify('success', 'Lead generation settings saved.');
+    } catch (err: any) {
+      notify('error', err.message || 'Unable to save lead generation settings.');
+      throw err;
+    }
+  };
+
+  const handleDiscoverLeads = async (config: { region: string; industry: string; maxResults: number; requireEmail: boolean; requireWhatsApp: boolean }) => {
+    try {
+      const saved = await api.updateSettings({ leadGeneration: config });
+      setState(saved);
+      const result = await api.discoverLeads(config);
+      setState(result.state);
+      notify('success', `Discovery finished: ${result.added} new businesses added; ${result.skipped} skipped.`);
+      return result;
+    } catch (err: any) {
+      notify('error', err.message || 'Lead discovery failed.');
+      throw err;
+    }
+  };
+
   const handleAiScoreLead = async (id: number) => {
     setScoringLeadId(id);
     try {
@@ -671,6 +696,9 @@ export default function App() {
               onAiScoreLead={handleAiScoreLead}
               onLaunchCampaign={() => setCampaignModalOpen(true)}
               scoringLeadId={scoringLeadId}
+              leadGeneration={state.settings.leadGeneration}
+              onDiscoverLeads={handleDiscoverLeads}
+              onSaveLeadGeneration={handleSaveLeadGeneration}
             />
           )}
 

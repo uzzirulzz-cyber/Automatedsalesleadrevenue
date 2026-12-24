@@ -34,6 +34,14 @@ export interface Lead {
   createdAt: string;
   website?: string;
   source?: string;
+  contactRole?: string;
+  whatsapp?: string;
+  whatsappStatus?: 'unknown' | 'unverified' | 'verified' | 'opted_out';
+  emailStatus?: 'unknown' | 'unverified' | 'verified' | 'bounced';
+  city?: string;
+  need?: string;
+  needEvidence?: string;
+  sourceUrl?: string;
 }
 
 export interface Transaction {
