@@ -1,3 +1,4 @@
+import { leadCsv } from '../../lib/leadCsv';
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -84,39 +85,7 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
   };
 
   const handleExportCsv = () => {
-    const headers = [
-      'ID',
-      'ExternalID',
-      'Name',
-      'Company',
-      'Email',
-      'Phone',
-      'Country',
-      'Industry',
-      'Stage',
-      'Score',
-      'DealValue',
-      'Source',
-    ];
-    const rows = filteredLeads.map((l) =>
-      [
-        l.id,
-        l.externalId || '',
-        l.name,
-        l.company,
-        l.email,
-        l.phone,
-        l.country,
-        l.industry,
-        l.stage,
-        l.score,
-        l.dealValue,
-        l.source || 'Local',
-      ]
-        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
-        .join(','),
-    );
-    const csv = [headers.join(','), ...rows].join('\n');
+    const csv = leadCsv(filteredLeads);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
