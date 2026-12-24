@@ -608,7 +608,3 @@ See:
 - `CONTRIBUTING.md`: Development and pull-request requirements
 - `CHANGELOG.md`: Release history
 - `RUNBOOK.md`: Secret rotation, deployment, rollback, monitoring, and incident procedures
-
-## License
-
-This project is distributed under the Apache License 2.0. See [LICENSE](./LICENSE) for the full text.
