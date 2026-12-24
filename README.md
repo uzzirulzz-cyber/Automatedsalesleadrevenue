@@ -66,11 +66,10 @@ The application is usable with demo/local state when provider credentials are ab
 | Technology   | Version | Purpose                     |
 | ------------ | ------- | --------------------------- |
 | React        | 19.x    | UI component framework      |
-| TypeScript   | 7.x     | Type-safe JavaScript        |
+| TypeScript   | 6.x     | Type-safe JavaScript        |
 | Vite         | 8.x     | Build tool and dev server   |
 | Tailwind CSS | 4.x     | Utility-first CSS framework |
 | lucide-react | 0.5xx   | SVG icon library            |
-| motion       | 12.x    | Animation library           |
 
 ### Backend / Infrastructure
 
@@ -144,7 +143,6 @@ The application is usable with demo/local state when provider credentials are ab
 | ---------- | -------------------- |
 | Vitest     | Test framework       |
 | Supertest  | HTTP testing         |
-| ESBuild    | Bundler for tests    |
 | ESLint     | Code linting         |
 | TypeScript | Static type checking |
 
@@ -182,14 +180,13 @@ The PlayBeat AI Sales Force operates on NVIDIA GPU infrastructure for high-perfo
 - Node.js 22 or later
 - npm 10 or later
 - Git
-- Cloudflare account with Workers, D1, and R2 permissions
+- Cloudflare credentials only for deployment and live Cloudflare features
 - Optional: Provider accounts for Gemini, Google, Meta, Polar, Qatom, GitHub storefront access, and Resend
 
 ## Quick Start
 
 ```powershell
 npm ci
-Copy-Item .env.example .env
 npm run dev
 ```
 
@@ -204,7 +201,7 @@ npm start
 
 `npm start` is intended for the Node/Express server. Set `NODE_ENV=production` before starting it so Express serves `dist/` instead of Vite middleware.
 
-To run the production server in Docker, create `.env` as above and run:
+To run the production server in Docker, configure a private `.env` from `.env.example` and run:
 
 ```powershell
 docker compose up --build -d
