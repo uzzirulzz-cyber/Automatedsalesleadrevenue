@@ -16,10 +16,38 @@ PlayBeat connects local ecosystem state with external business services and prov
 - Qatom fulfilment and storefront catalogue search
 - Storefront and digital catalogue integrations
 - Sales-agent reporting and outreach workflows
+- Sales worker queues (assigned leads, overdue follow-ups, quotes due, deals awaiting payment)
+- Organization-scoped revenue: pipeline, closed-won, collected, refunds, ad spend and publisher earnings
+
+## Enterprise edition
+
+The commercial edition adds organization (tenant) isolation and a complete
+lead-to-payment workflow that an operator can follow from intake to collected revenue:
+
+| Capability       | What ships                                                                                                                                                                                                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tenancy          | One state document per organization, keyed by `org_id` in every query; a foreign record reads back as `404`, and selecting an organization the caller does not belong to returns `403 tenant_denied`.                                                                                      |
+| Access control   | Roles `owner`, `admin`, `manager`, `rep`, `finance`, `viewer` with a server-side permission matrix; identities arrive via hashed bearer principals, Google OAuth sessions, or the Worker PIN session.                                                                                      |
+| Invitations      | Admins invite by email and role; tokens are single-use, hashed at rest, shown once, revocable and expiring.                                                                                                                                                                                |
+| Audit trail      | Permission changes, role changes, exports, quote/outreach/term approvals and payment actions are recorded with the acting role.                                                                                                                                                            |
+| Sales operations | Intake from forms, authorized imports and integrations; email/company dedupe with first-touch source and UTM preservation; consent and opt-out enforcement; explainable 100-point rule scoring with per-signal reasons; least-loaded assignment rules that never move an owned deal.       |
+| Quote to revenue | Quotes require operator approval before they can be sent, and edits revoke that approval; checkout binds a reference to its organization; payments and refunds are idempotent, so replayed or out-of-order provider events never create a second revenue entry.                            |
+| Reporting        | Pipeline value, closed-won value and collected revenue stay separate, per currency, with refunds explicit. Missing provider data is `null`, never an invented zero. Synthetic rows are labelled and excluded from production metrics by default.                                           |
+| Advertising      | AdSense publisher earnings and Google Ads spend are stored and reported separately; funnel events are aggregate-only (names, emails, phones and notes cannot be stored); ad slots are restricted to allowlisted public paths and stay disabled until ad activation is explicitly approved. |
+| Operations       | Structured request logging, integration health with connected/stale/unavailable status, provider retry and duplicate counters, SQL dump backups with a verified restore path.                                                                                                              |
+
+Details, the role matrix and recovery steps: [`docs/ENTERPRISE_TENANCY.md`](docs/ENTERPRISE_TENANCY.md),
+[`RUNBOOK.md`](RUNBOOK.md).
 
 ### 5 Autonomous AI Sales Agents
 
-This platform includes five specialized autonomous AI sales agents that operate 24/7:
+The five agents below are implemented as modules and are **dormant by default**: the
+server does not start autonomous loops, and the simulated discovery, payment and
+acceptance paths inside them stay disabled until they are replaced by provider-backed,
+audited flows with durable scheduling (`MOCK_MODE` gates them explicitly). The live,
+operator-driven sales rails are the D1-backed `/api/sales/*` agent API and the
+tenant-scoped `/api/flow/*` workflow described above, where every outreach draft and
+commercial commitment requires an explicit human approval.
 
 | Agent        | ID                      | Mission                                     | Role                                                                                                                              |
 | ------------ | ----------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |

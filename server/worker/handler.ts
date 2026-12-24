@@ -6,6 +6,20 @@ import { createServer } from 'node:http';
 import { httpServerHandler } from 'cloudflare:node';
 import { getExpressApp } from '../../server.ts';
 import { createSession, equalStrings, hasValidSession, safeNext, sessionCookie } from './auth.ts';
+import { getRelationalDb } from '../db/relational.ts';
+import { findPrincipal } from '../tenant/identity.ts';
+
+/** Fail-closed bearer check against the hashed auth_principals table. */
+async function hasValidPrincipalBearer(request: Request, env: any): Promise<boolean> {
+  const authorization = request.headers.get('Authorization') || '';
+  const bearer = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+  if (!bearer) return false;
+  try {
+    return (await findPrincipal(getRelationalDb(env), bearer)) !== null;
+  } catch {
+    return false;
+  }
+}
 import { loginPage } from './loginPage.ts';
 
 export async function handleFetch(
@@ -58,6 +72,27 @@ export async function handleFetch(
   const server = createServer(app as any);
   const handler = httpServerHandler(server);
   if (['/auth/callback', '/auth/callback/', '/api/callback', '/api/callbacl'].includes(url.pathname)) {
+    return handler.fetch(request, env, ctx);
+  }
+
+  // Tenant provider webhooks authenticate with an HMAC over the raw body inside Express
+  // (and invitation acceptance with a single-use token hash), so they must not require a
+  // browser session. Both paths reject unsigned or invalid deliveries.
+  if (
+    request.method === 'POST' &&
+    (url.pathname.startsWith('/api/flow/webhooks/') || url.pathname === '/api/tenant/invitations/accept')
+  ) {
+    return handler.fetch(request, env, ctx);
+  }
+
+  // Machine principals may call the tenant API: the bearer token is matched against the
+  // hashed auth_principals table, fail-closed. Express re-resolves the principal and
+  // enforces organization membership and role, so this never grants unauthenticated access.
+  if (
+    env.DB &&
+    (url.pathname.startsWith('/api/tenant/') || url.pathname.startsWith('/api/flow/')) &&
+    (await hasValidPrincipalBearer(request, env))
+  ) {
     return handler.fetch(request, env, ctx);
   }
 

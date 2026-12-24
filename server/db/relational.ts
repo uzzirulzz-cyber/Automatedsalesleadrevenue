@@ -8,8 +8,30 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import { DATA_DIR } from './connection.ts';
+
+/**
+ * node:sqlite is resolved lazily through process.getBuiltinModule: it is a value import,
+ * and Cloudflare Workers do not implement it. The Worker always supplies a D1 binding, so
+ * this path is only reached on Node — but a static import would still land in the bundle.
+ */
+type SqliteModule = { DatabaseSync: new (file: string) => DatabaseSync };
+let sqliteModule: SqliteModule | null = null;
+
+function loadSqliteModule(): SqliteModule {
+  if (sqliteModule) return sqliteModule;
+  const getBuiltin = (process as { getBuiltinModule?: (id: string) => unknown }).getBuiltinModule;
+  if (typeof getBuiltin !== 'function') {
+    throw new Error('node:sqlite is unavailable in this runtime; pass a D1 binding (env.DB).');
+  }
+  const loaded = getBuiltin('node:sqlite') as Partial<SqliteModule> | undefined;
+  if (!loaded?.DatabaseSync) {
+    throw new Error('node:sqlite is not supported in this runtime; pass a D1 binding (env.DB).');
+  }
+  sqliteModule = { DatabaseSync: loaded.DatabaseSync };
+  return sqliteModule;
+}
 
 export type Row = Record<string, unknown>;
 
@@ -120,6 +142,7 @@ export function openSqliteDatabase(filePath = sqliteDatabasePath()): SqliteDb {
   const cached = openDatabases.get(filePath);
   if (cached) return cached;
   if (filePath !== ':memory:') fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const { DatabaseSync } = loadSqliteModule();
   const db = new DatabaseSync(filePath);
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');

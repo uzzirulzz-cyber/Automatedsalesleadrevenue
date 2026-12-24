@@ -219,9 +219,9 @@ async function createApp(cfEnv: any = null): Promise<Express> {
   // A Worker has no filesystem and no Vite dev server: the SPA is served by the Assets
   // binding (server/worker/handler.ts falls through to env.ASSETS.fetch). NODE_ENV from
   // wrangler [vars] is not guaranteed to be readable at module-eval time, so the runtime
-  // is decided from the bindings themselves.
-  const isWorkerRuntime =
-    Boolean(salesEnv?.ASSETS || salesEnv?.DB) || process.env.CLOUDFLARE_WORKER === 'true';
+  // is decided from the Assets binding, which only exists when static assets serve the app
+  // (a D1 binding alone does not: local dev and tests attach one while still using Vite).
+  const isWorkerRuntime = Boolean(salesEnv?.ASSETS) || process.env.CLOUDFLARE_WORKER === 'true';
 
   if (!isWorkerRuntime) {
     if (!isProd) {
