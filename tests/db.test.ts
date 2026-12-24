@@ -163,6 +163,22 @@ describe('workspace database mutations', () => {
     expect(converted.state.wallet.usd).toBe(0.4);
   });
 
+  it('handles points with missing optional fields', async () => {
+    const earned = await mutatePointsAction('earn', {});
+    expect(earned.state.points.balance).toBe(1);
+    expect(earned.state.points.ledger[0].reason).toBe('Verified activity credit');
+
+    const redeemed = await mutatePointsAction('redeem', {});
+    expect(redeemed.state.points.balance).toBe(0);
+    expect(redeemed.state.points.ledger[0].reason).toContain('Settlement');
+
+    const converted = await mutatePointsAction('convert', {});
+    expect(converted.error).toMatch(/Insufficient points/);
+
+    const stillRedeemed = await mutatePointsAction('redeem', {});
+    expect(stillRedeemed.error).toMatch(/Insufficient points/);
+  });
+
   it('handles missing campaign and lead records without corrupting workspace state', async () => {
     const deleted = await mutateDeleteLead(-1);
     expect(deleted.leads).toHaveLength(0);

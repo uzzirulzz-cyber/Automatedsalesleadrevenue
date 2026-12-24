@@ -108,9 +108,7 @@ export const AutomationView: React.FC<AutomationViewProps> = ({
                       <td className="py-3">
                         <span
                           className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-semibold ${
-                            running
-                              ? 'bg-emerald-500/15 text-emerald-300'
-                              : 'bg-amber-500/15 text-amber-300'
+                            running ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'
                           }`}
                         >
                           {c.status}
@@ -143,10 +141,7 @@ export const AutomationView: React.FC<AutomationViewProps> = ({
         </div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {state.automationRules.map((rule) => (
-            <div
-              key={rule.key}
-              className="pb-subtile rounded-xl p-4 flex items-start justify-between gap-4"
-            >
+            <div key={rule.key} className="pb-subtile rounded-xl p-4 flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-bold text-white">{rule.name}</span>
@@ -155,9 +150,7 @@ export const AutomationView: React.FC<AutomationViewProps> = ({
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-slate-300">{rule.description}</p>
-                <div className="mt-2 font-mono-num text-[11px] text-slate-400">
-                  Trigger: {rule.trigger}
-                </div>
+                <div className="mt-2 font-mono-num text-[11px] text-slate-400">Trigger: {rule.trigger}</div>
               </div>
 
               <button
@@ -201,9 +194,7 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-heading text-xl font-bold text-white">
-            Analytics &amp; AI Executive Reports
-          </h1>
+          <h1 className="font-heading text-xl font-bold text-white">Analytics &amp; AI Executive Reports</h1>
           <p className="text-xs text-slate-400">
             Financial performance, lead velocity, and live Gemini executive intelligence
           </p>
@@ -229,7 +220,11 @@ export const AnalyticsReportsView: React.FC<AnalyticsReportsViewProps> = ({
             disabled={aiLoading}
             className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-500 px-4 py-2 text-xs font-bold text-white hover:brightness-110 cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
-            {aiLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+            {aiLoading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
             <span>{aiLoading ? 'Analyzing...' : 'Generate Live AI Report'}</span>
           </button>
         </div>
@@ -367,7 +362,8 @@ export const SecurityAccessView: React.FC<SecurityAccessViewProps> = ({
       <div>
         <h1 className="font-heading text-xl font-bold text-white">Security, RBAC &amp; Access Control</h1>
         <p className="text-xs text-slate-400">
-          Google OAuth 2.0 SSO, Google Cloud Platform telemetry, active session governance, RBAC &amp; audit log
+          Google OAuth 2.0 SSO, Google Cloud Platform telemetry, active session governance, RBAC &amp; audit
+          log
         </p>
       </div>
 
@@ -391,7 +387,8 @@ export const SecurityAccessView: React.FC<SecurityAccessViewProps> = ({
               )}
             </div>
             <p className="mt-1 font-mono-num text-[11px] text-slate-400">
-              Authorized Redirect URI: <span className="text-sky-300">{callbackPreview}</span> · Alt: https://playbeat.digital/api/callbacl
+              Authorized Redirect URI: <span className="text-sky-300">{callbackPreview}</span> · Alt:
+              https://playbeat.digital/api/callbacl
             </p>
           </div>
         </div>
@@ -414,7 +411,11 @@ export const SecurityAccessView: React.FC<SecurityAccessViewProps> = ({
               disabled={authBusy}
               className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-400 px-4 py-2 text-xs font-extrabold text-[#041024] hover:brightness-110 cursor-pointer disabled:opacity-50"
             >
-              {authBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}
+              {authBusy ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <KeyRound className="h-3.5 w-3.5" />
+              )}
               <span>{authBusy ? 'Connecting...' : 'Connect with Google'}</span>
             </button>
           )}
@@ -439,7 +440,8 @@ export const SecurityAccessView: React.FC<SecurityAccessViewProps> = ({
           <div className="space-y-2.5">
             {state.sessions.length === 0 ? (
               <div className="rounded-xl border border-dashed border-sky-400/15 p-4 text-center text-xs text-slate-400">
-                No extra remote sessions stored. Connect with Google OAuth 2.0 above to manage identity sessions.
+                No extra remote sessions stored. Connect with Google OAuth 2.0 above to manage identity
+                sessions.
               </div>
             ) : (
               state.sessions.map((ses) => (
@@ -527,7 +529,9 @@ export const SecurityAccessView: React.FC<SecurityAccessViewProps> = ({
       <div className="pb-card rounded-2xl p-4">
         <div className="flex items-center gap-2 mb-3">
           <ShieldAlert className="h-4 w-4 text-amber-300" />
-          <h2 className="font-heading text-sm font-bold text-white">Live Security &amp; Operations Audit Trail</h2>
+          <h2 className="font-heading text-sm font-bold text-white">
+            Live Security &amp; Operations Audit Trail
+          </h2>
         </div>
         <div className="overflow-x-auto max-h-72 overflow-y-auto">
           <table className="w-full text-left text-xs">
@@ -564,11 +568,7 @@ interface SettingsViewProps {
   onRequestReset: () => void;
 }
 
-export const SettingsView: React.FC<SettingsViewProps> = ({
-  state,
-  onSaveSettings,
-  onRequestReset,
-}) => {
+export const SettingsView: React.FC<SettingsViewProps> = ({ state, onSaveSettings, onRequestReset }) => {
   const [organization, setOrganization] = useState(state.settings.organization);
   const [domain, setDomain] = useState(state.settings.domain);
   const [baseCurrency, setBaseCurrency] = useState(state.settings.baseCurrency);
@@ -722,7 +722,7 @@ export const HelpSupportView: React.FC = () => {
       (item) =>
         item.q.toLowerCase().includes(q) ||
         item.a.toLowerCase().includes(q) ||
-        item.tag.toLowerCase().includes(q)
+        item.tag.toLowerCase().includes(q),
     );
   }, [filter]);
 
@@ -768,7 +768,8 @@ export const HelpSupportView: React.FC = () => {
       <div className="pb-card rounded-2xl p-4 flex items-center gap-3 text-xs text-slate-300">
         <AlertTriangle className="h-5 w-5 text-amber-300 shrink-0" />
         <span>
-          Enterprise Operations Desk: PLAYBEAT DIGITAL (PRIVATE) LIMITED · Cloudflare Edge (playbeat.digital), Polar.sh Billing &amp; Google Cloud AI.
+          Enterprise Operations Desk: PLAYBEAT DIGITAL (PRIVATE) LIMITED · Cloudflare Edge (playbeat.digital),
+          Polar.sh Billing &amp; Google Cloud AI.
         </span>
       </div>
     </div>

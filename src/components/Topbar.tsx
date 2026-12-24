@@ -14,13 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { AV_ADMIN } from '../data/avatars';
-import type {
-  EcosystemState,
-  GoogleAuthStatus,
-  MarketAsset,
-  NavPage,
-  TradeAssetSymbol,
-} from '../types';
+import type { EcosystemState, GoogleAuthStatus, MarketAsset, NavPage, TradeAssetSymbol } from '../types';
 
 interface TopbarProps {
   state: EcosystemState;
@@ -131,13 +125,21 @@ export const Topbar: React.FC<TopbarProps> = ({
     const pages: Array<{ id: NavPage; title: string; subtitle: string }> = [
       { id: 'dashboard', title: 'Executive Dashboard', subtitle: 'Central command overview' },
       { id: 'trade', title: 'Trade & Exchange', subtitle: 'Live digital asset order book' },
-      { id: 'bi', title: 'Business Intelligence & Cloudflare Edge', subtitle: 'Infrastructure nodes, playbeat.digital DNS & R2' },
+      {
+        id: 'bi',
+        title: 'Business Intelligence & Cloudflare Edge',
+        subtitle: 'Infrastructure nodes, playbeat.digital DNS & R2',
+      },
       { id: 'leadpulse', title: 'LeadPulse21 AI', subtitle: 'Waterfall enrichment & leads' },
       { id: 'whatsapp', title: 'WhatsApp Hub', subtitle: 'Live client messaging' },
       { id: 'wallet', title: 'Wallet & Payments', subtitle: 'Treasury rails & verified settlements' },
       { id: 'points', title: 'Points & Rewards', subtitle: 'Membership tier & verified billing' },
       { id: 'crm', title: 'CRM & Customers', subtitle: 'Pipeline stages & deals' },
-      { id: 'storefront', title: 'Storefront, Polar & Qatom AI', subtitle: 'storefulhistorylnew catalog, Polar gateway & Qatom MCP' },
+      {
+        id: 'storefront',
+        title: 'Storefront, Polar & Qatom AI',
+        subtitle: 'storefulhistorylnew catalog, Polar gateway & Qatom MCP',
+      },
       { id: 'automation', title: 'Automation', subtitle: 'Campaigns & rule triggers' },
       { id: 'analytics', title: 'Analytics & Reports', subtitle: 'Gemini AI reports & metrics' },
       { id: 'security', title: 'Security & Access', subtitle: 'RBAC, sessions & audit log' },
@@ -293,10 +295,7 @@ export const Topbar: React.FC<TopbarProps> = ({
               </div>
               <div className="max-h-72 overflow-y-auto divide-y divide-sky-400/10">
                 {state.notifications.map((n) => (
-                  <div
-                    key={n.id}
-                    className={`px-4 py-3 text-xs ${n.read ? 'opacity-65' : 'bg-sky-500/5'}`}
-                  >
+                  <div key={n.id} className={`px-4 py-3 text-xs ${n.read ? 'opacity-65' : 'bg-sky-500/5'}`}>
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-white">{n.title}</span>
                       <span className="text-[10px] text-slate-400 shrink-0">{n.time}</span>
@@ -336,7 +335,9 @@ export const Topbar: React.FC<TopbarProps> = ({
             <div className="absolute right-0 top-full mt-2 w-64 overflow-hidden rounded-2xl border border-sky-400/25 bg-[#08132d]/98 shadow-2xl backdrop-blur-xl">
               <div className="border-b border-sky-400/15 px-4 py-3">
                 <div className="text-xs font-bold text-white">{adminName}</div>
-                <div className="text-[11px] text-sky-300 truncate">{adminRole} · {state.settings.domain}</div>
+                <div className="text-[11px] text-sky-300 truncate">
+                  {adminRole} · {state.settings.domain}
+                </div>
               </div>
               <div className="p-2 space-y-1 text-xs">
                 <button

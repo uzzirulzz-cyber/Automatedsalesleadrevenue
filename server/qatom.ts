@@ -1,9 +1,5 @@
 import crypto from 'node:crypto';
-import type {
-  QatomMarketplaceItem,
-  QatomOverview,
-  QatomSellerEndpointSpec,
-} from '../src/types.ts';
+import type { QatomMarketplaceItem, QatomOverview, QatomSellerEndpointSpec } from '../src/types.ts';
 import { getAppUrl } from './oauthHelpers.ts';
 import { loadVerifiedStorefrontCatalog } from './storefront.ts';
 
@@ -12,11 +8,7 @@ const DEFAULT_QATOM_MCP_URL = 'https://mcp.m.todaq.net';
 const QATOM_PORTAL_URL = 'https://www.qatom.ai/';
 
 function getQatomEnv() {
-  const apiKey = (
-    process.env['QATOM_FULFILMENT_TOKEN'] ||
-    process.env['QATOM_API_KEY'] ||
-    ''
-  ).trim();
+  const apiKey = (process.env['QATOM_FULFILMENT_TOKEN'] || process.env['QATOM_API_KEY'] || '').trim();
   const keyHash = (process.env['QATOM_KEY_HASH'] || '').trim().toLowerCase();
   const apiBase = (process.env['QATOM_API_BASE'] || DEFAULT_QATOM_API_BASE).trim().replace(/\/+$/, '');
   const mcpUrl = (process.env['QATOM_MCP_URL'] || DEFAULT_QATOM_MCP_URL).trim().replace(/\/+$/, '');
@@ -54,11 +46,7 @@ export function verifyQatomFulfilmentBearer(authHeader: string | undefined): {
   reason?: string;
 } {
   const env = getQatomEnv();
-  const expectedDigest = env.keyHash
-    ? env.keyHash
-    : env.apiKey
-    ? sha256Hex(env.apiKey)
-    : '';
+  const expectedDigest = env.keyHash ? env.keyHash : env.apiKey ? sha256Hex(env.apiKey) : '';
 
   if (!expectedDigest) {
     return {
@@ -257,7 +245,7 @@ export async function generateQatomLlmsTxt(appBaseUrl?: string): Promise<string>
     lines.push(`- Tool Name: \`${spec.toolName}\``);
     lines.push(`- Endpoint: \`${spec.method} ${spec.fullEndpointUrl}\``);
     lines.push(
-      `- Auth: ${spec.requiresFulfilmentHeader ? 'Authorization: Bearer <QATOM_FULFILMENT_TOKEN> (set via Qatom Sensitive Request Header)' : 'Public / Free discovery endpoint'}`
+      `- Auth: ${spec.requiresFulfilmentHeader ? 'Authorization: Bearer <QATOM_FULFILMENT_TOKEN> (set via Qatom Sensitive Request Header)' : 'Public / Free discovery endpoint'}`,
     );
     lines.push(`- Description: ${spec.description}`);
     lines.push('- Input Schema:');
@@ -300,7 +288,7 @@ async function fetchQatomPublicCatalog(apiBase: string): Promise<QatomMarketplac
 async function fetchQatomAccountSummary(
   apiBase: string,
   clientId: string,
-  clientSecret: string
+  clientSecret: string,
 ): Promise<QatomOverview['accountInfo']> {
   if (!clientId || !clientSecret) return null;
   try {

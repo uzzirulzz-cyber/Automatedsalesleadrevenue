@@ -1,0 +1,17 @@
+# Gitleaks configuration — Globalplaybeat
+#
+# Purpose: the security test suite MUST contain deliberately forged tokens and
+# cookies to prove that authentication rejects them (tests/worker.test.ts,
+# forgedCookies block). These fixtures are fake credentials by design and are
+# not secrets. This allowlist is scoped as narrowly as possible: it does not
+# disable any rule and does not allowlist any path wholesale.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Forged-cookie fixtures in tests/worker.test.ts assert auth rejection; fake by design"
+regexTarget = "match"
+regexes = [
+  '''playbeat_access=(?:garbage-without-signature|123456[.]not-a-real-signature|1[.]2[.]3|NaN[.]deadbeef|123456[.]wrong|123456[.]fake|)$''',
+]

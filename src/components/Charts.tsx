@@ -24,7 +24,8 @@ export const InteractiveAreaChart: React.FC<AreaChartProps> = ({
   const width = 460;
 
   const { linePath, areaPath, pts } = useMemo(() => {
-    if (!data.length) return { linePath: '', areaPath: '', pts: [] as Array<{ x: number; y: number; v: number }> };
+    if (!data.length)
+      return { linePath: '', areaPath: '', pts: [] as Array<{ x: number; y: number; v: number }> };
     const min = Math.min(...data);
     const max = Math.max(...data);
     const span = max - min || 1;
@@ -252,11 +253,7 @@ export const RevenueComparisonChart: React.FC<{
           const expH = (pt.expenses / maxRev) * innerH;
 
           return (
-            <g
-              key={pt.label}
-              onMouseEnter={() => setHoverIdx(idx)}
-              className="cursor-pointer"
-            >
+            <g key={pt.label} onMouseEnter={() => setHoverIdx(idx)} className="cursor-pointer">
               <rect
                 x={groupX}
                 y={padT + innerH - revH}
@@ -294,15 +291,9 @@ export const RevenueComparisonChart: React.FC<{
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sky-400/20 bg-[#071128]/90 px-3 py-2 text-xs">
           <span className="font-semibold text-sky-300">{points[hoverIdx].label} Snapshot</span>
           <div className="flex items-center gap-4 font-mono-num">
-            <span className="text-emerald-400">
-              Revenue: ${points[hoverIdx].revenue.toLocaleString()}
-            </span>
-            <span className="text-violet-300">
-              Ops Cost: ${points[hoverIdx].expenses.toLocaleString()}
-            </span>
-            <span className="text-sky-300">
-              Leads: {points[hoverIdx].leads.toLocaleString()}
-            </span>
+            <span className="text-emerald-400">Revenue: ${points[hoverIdx].revenue.toLocaleString()}</span>
+            <span className="text-violet-300">Ops Cost: ${points[hoverIdx].expenses.toLocaleString()}</span>
+            <span className="text-sky-300">Leads: {points[hoverIdx].leads.toLocaleString()}</span>
           </div>
         </div>
       )}
@@ -357,17 +348,19 @@ export const WorldActivityMap: React.FC<{
     <div className="relative w-full">
       <svg viewBox={`0 0 ${vbW} ${vbH}`} className="w-full select-none">
         {WORLD_ROWS.map((rowStr, y) =>
-          rowStr.split('').map((ch, x) =>
-            ch === '1' ? (
-              <circle
-                key={`${x}-${y}`}
-                cx={x * cellW + cellW / 2}
-                cy={y * cellH + cellH / 2}
-                r={compact ? 1.85 : 2.25}
-                fill="rgba(56, 189, 248, 0.34)"
-              />
-            ) : null
-          )
+          rowStr
+            .split('')
+            .map((ch, x) =>
+              ch === '1' ? (
+                <circle
+                  key={`${x}-${y}`}
+                  cx={x * cellW + cellW / 2}
+                  cy={y * cellH + cellH / 2}
+                  r={compact ? 1.85 : 2.25}
+                  fill="rgba(56, 189, 248, 0.34)"
+                />
+              ) : null,
+            ),
         )}
 
         {devices.map((dev) => {

@@ -21,10 +21,7 @@ interface QatomGatewayPanelProps {
   onRefreshState: () => Promise<void>;
 }
 
-export const QatomGatewayPanel: React.FC<QatomGatewayPanelProps> = ({
-  onNotify,
-  onRefreshState,
-}) => {
+export const QatomGatewayPanel: React.FC<QatomGatewayPanelProps> = ({ onNotify, onRefreshState }) => {
   const [overview, setOverview] = useState<QatomOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [testQuery, setTestQuery] = useState('Steam');
@@ -131,8 +128,14 @@ export const QatomGatewayPanel: React.FC<QatomGatewayPanelProps> = ({
               )}
             </div>
             <p className="text-[11px] text-slate-400">
-              MCP Host: <span className="font-mono-num text-[#79D2C5]">{overview?.mcpUrl || 'https://mcp.m.todaq.net'}</span>
-              {' · '}Pay API: <span className="font-mono-num text-sky-300">{overview?.apiBase || 'https://pay.m.todaq.net'}</span>
+              MCP Host:{' '}
+              <span className="font-mono-num text-[#79D2C5]">
+                {overview?.mcpUrl || 'https://mcp.m.todaq.net'}
+              </span>
+              {' · '}Pay API:{' '}
+              <span className="font-mono-num text-sky-300">
+                {overview?.apiBase || 'https://pay.m.todaq.net'}
+              </span>
             </p>
           </div>
         </div>
@@ -180,9 +183,7 @@ export const QatomGatewayPanel: React.FC<QatomGatewayPanelProps> = ({
             <div className="grid grid-cols-1 gap-3 md:grid-cols-4 text-xs">
               <div className="pb-subtile rounded-xl p-3">
                 <div className="text-slate-400">Master MCP Server</div>
-                <div className="font-mono-num mt-1 font-bold text-[#79D2C5] truncate">
-                  {overview.mcpUrl}
-                </div>
+                <div className="font-mono-num mt-1 font-bold text-[#79D2C5] truncate">{overview.mcpUrl}</div>
                 <div className="mt-1 text-[10.5px] text-emerald-300">
                   {overview.mcpReachable ? 'OAuth Resource Ready' : 'Offline / Unreachable'}
                 </div>
@@ -227,7 +228,8 @@ export const QatomGatewayPanel: React.FC<QatomGatewayPanelProps> = ({
               <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 p-3 text-xs flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="font-bold text-emerald-200">
-                    Connected Qatom Seller Account: {overview.accountInfo.businessName || overview.accountInfo.name}
+                    Connected Qatom Seller Account:{' '}
+                    {overview.accountInfo.businessName || overview.accountInfo.name}
                   </span>
                   <span className="font-mono-num ml-2 text-emerald-100/80">
                     Plan: {overview.accountInfo.plan || 'Active'} · Twins: {overview.accountInfo.twinsCount}
@@ -267,9 +269,7 @@ export const QatomGatewayPanel: React.FC<QatomGatewayPanelProps> = ({
                       </div>
                       <span
                         className={`font-mono-num rounded px-2 py-0.5 text-[10.5px] font-bold shrink-0 ${
-                          spec.paid
-                            ? 'bg-emerald-500/15 text-emerald-300'
-                            : 'bg-sky-500/15 text-sky-300'
+                          spec.paid ? 'bg-emerald-500/15 text-emerald-300' : 'bg-sky-500/15 text-sky-300'
                         }`}
                       >
                         {spec.paid ? `${spec.priceUsdTdn} USD-TDN` : 'FREE'}
@@ -366,12 +366,11 @@ export const QatomGatewayPanel: React.FC<QatomGatewayPanelProps> = ({
                       <MessageSquarePlus className="h-3.5 w-3.5 text-[#79D2C5]" />
                       <span>Test Qatom Mandatory Feedback Tool</span>
                     </span>
-                    <span className="font-mono-num text-[10px] text-slate-400">
-                      POST /api/qatom/feedback
-                    </span>
+                    <span className="font-mono-num text-[10px] text-slate-400">POST /api/qatom/feedback</span>
                   </div>
                   <p className="text-[11px] text-slate-400">
-                    Every Qatom seller storefront exposes a free feedback endpoint logged directly to the operational audit trail.
+                    Every Qatom seller storefront exposes a free feedback endpoint logged directly to the
+                    operational audit trail.
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -397,7 +396,8 @@ export const QatomGatewayPanel: React.FC<QatomGatewayPanelProps> = ({
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div className="text-xs font-bold text-white">
-                  Qatom Public Marketplace Discovery ({filteredMarketplace.length} / {overview.marketplaceItems.length})
+                  Qatom Public Marketplace Discovery ({filteredMarketplace.length} /{' '}
+                  {overview.marketplaceItems.length})
                 </div>
                 <div className="relative w-56">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -428,10 +428,14 @@ export const QatomGatewayPanel: React.FC<QatomGatewayPanelProps> = ({
                           {item.price > 0 ? `$${item.price}` : 'Free'}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-400 line-clamp-2">{item.description || 'Verified Qatom catalog item'}</p>
+                      <p className="text-[11px] text-slate-400 line-clamp-2">
+                        {item.description || 'Verified Qatom catalog item'}
+                      </p>
                       <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1">
                         <span className="truncate">Provider: {item.provider}</span>
-                        <span className="font-mono-num shrink-0">#{item.id} · {item.serviceMethod}</span>
+                        <span className="font-mono-num shrink-0">
+                          #{item.id} · {item.serviceMethod}
+                        </span>
                       </div>
                     </div>
                   ))}

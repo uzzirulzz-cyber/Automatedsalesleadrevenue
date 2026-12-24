@@ -96,7 +96,7 @@ export const StorefrontCommerceView: React.FC<StorefrontCommerceViewProps> = ({
       await onRefreshState();
       onNotify(
         'success',
-        `Verified ${sf.counts.digitalProducts.toLocaleString()} digital SKUs and ${sf.counts.businessServices} services from true sources.`
+        `Verified ${sf.counts.digitalProducts.toLocaleString()} digital SKUs and ${sf.counts.businessServices} services from true sources.`,
       );
     } catch (err: any) {
       onNotify('error', err?.message || 'Storefront sync failed.');
@@ -109,7 +109,7 @@ export const StorefrontCommerceView: React.FC<StorefrontCommerceViewProps> = ({
     sku: string,
     name: string,
     description: string,
-    usdAmount: number
+    usdAmount: number,
   ) => {
     const orgId = polar?.organizations[0]?.id;
     if (!orgId) {
@@ -171,7 +171,8 @@ export const StorefrontCommerceView: React.FC<StorefrontCommerceViewProps> = ({
             Storefront, Polar &amp; Qatom Agentic Commerce
           </h1>
           <p className="text-xs text-slate-400">
-            Verified catalog synced from Cloudflare KV (playbeat-digital-kv) &amp; GitHub store repository, wired to Polar.sh and Qatom MCP
+            Verified catalog synced from Cloudflare KV (playbeat-digital-kv) &amp; GitHub store repository,
+            wired to Polar.sh and Qatom MCP
           </p>
         </div>
 
@@ -227,7 +228,9 @@ export const StorefrontCommerceView: React.FC<StorefrontCommerceViewProps> = ({
                   : 'bg-slate-700/70 text-slate-300'
               }`}
             >
-              {overview?.github.verified ? `SHA ${overview.github.latestCommitSha || 'Verified'}` : 'GITHUB_TOKEN Needed'}
+              {overview?.github.verified
+                ? `SHA ${overview.github.latestCommitSha || 'Verified'}`
+                : 'GITHUB_TOKEN Needed'}
             </span>
           </div>
           <div className="font-mono-num text-[11px] text-sky-300 truncate">
@@ -370,7 +373,8 @@ export const StorefrontCommerceView: React.FC<StorefrontCommerceViewProps> = ({
           products.length === 0 ? (
             <div className="rounded-xl border border-dashed border-sky-400/20 p-6 text-center text-xs text-slate-400">
               <Store className="mx-auto mb-2 h-7 w-7 text-slate-500" />
-              No confirmed digital SKUs returned. Ensure CLOUDFLARE_API_TOKEN or GITHUB_TOKEN is configured in Settings &gt; Secrets.
+              No confirmed digital SKUs returned. Ensure CLOUDFLARE_API_TOKEN or GITHUB_TOKEN is configured in
+              Settings &gt; Secrets.
             </div>
           ) : (
             <div className="space-y-2">
@@ -430,7 +434,7 @@ export const StorefrontCommerceView: React.FC<StorefrontCommerceViewProps> = ({
                                 item.publicCode,
                                 item.name,
                                 `${item.platform} ${item.category} (${item.region})`,
-                                item.priceUsd
+                                item.priceUsd,
                               )
                             }
                             title={
@@ -497,7 +501,7 @@ export const StorefrontCommerceView: React.FC<StorefrontCommerceViewProps> = ({
                           svc.sku,
                           svc.name,
                           svc.shortDescription,
-                          svc.optionalUsd
+                          svc.optionalUsd,
                         )
                       }
                       className="flex items-center gap-1 rounded-lg bg-gradient-to-r from-sky-500 to-cyan-400 px-2.5 py-1 text-[10.5px] font-bold text-[#041024] hover:brightness-110 disabled:opacity-45 cursor-pointer"
@@ -521,10 +525,7 @@ export const StorefrontCommerceView: React.FC<StorefrontCommerceViewProps> = ({
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             {filteredChannels.map((ch) => (
-              <div
-                key={ch.id}
-                className="pb-subtile rounded-xl p-3.5 space-y-1.5 border border-sky-400/15"
-              >
+              <div key={ch.id} className="pb-subtile rounded-xl p-3.5 space-y-1.5 border border-sky-400/15">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-white truncate">{ch.name}</span>
                   <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 shrink-0">

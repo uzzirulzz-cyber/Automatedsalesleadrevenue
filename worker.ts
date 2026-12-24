@@ -2,18 +2,6 @@ import { createServer } from 'node:http';
 import { httpServerHandler } from 'cloudflare:node';
 import { getExpressApp } from './server.ts';
 
-let expressHandlerPromise: Promise<any> | null = null;
-
-async function getExpressHandler(env: any) {
-  if (!expressHandlerPromise) {
-    expressHandlerPromise = (async () => {
-      const app = await getExpressApp(env);
-      const server = createServer(app as any);
-      return httpServerHandler(server);
-    })();
-  }
-  return expressHandlerPromise;
-}
 const ACCESS_COOKIE = 'playbeat_access';
 const SESSION_SECONDS = 8 * 60 * 60;
 const encoder = new TextEncoder();
@@ -40,7 +28,7 @@ async function sign(value: string, pin: string): Promise<string> {
     encoder.encode(pin),
     { name: 'HMAC', hash: 'SHA-256' },
     false,
-    ['sign']
+    ['sign'],
   );
   const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(value));
   return Array.from(new Uint8Array(signature), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -78,16 +66,22 @@ function htmlResponse(body: string, status = 200, headers: HeadersInit = {}): Re
       'X-Frame-Options': 'DENY',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      'Content-Security-Policy':
+        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       ...headers,
     },
   });
 }
 
 function loginPage(next: string, error = '', status = 200): Response {
-  const escapedNext = next.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const escapedNext = next
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
   const escapedError = error.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return htmlResponse(`<!doctype html>
+  return htmlResponse(
+    `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -100,11 +94,11 @@ function loginPage(next: string, error = '', status = 200): Response {
       --bg: #030912;
       --panel: #071322;
       --panel-deep: #030a14;
-      --line: rgba(125, 211, 252, .16);
+      --line: rgba(148, 163, 184, .16);
       --text: #f3f9ff;
-      --muted: #96aabc;
-      --cyan: #67e8f9;
-      --blue: #38bdf8;
+      --muted: #94a3b8;
+      --cyan: #94a3b8;
+      --blue: #94a3b8;
       --violet: #a78bfa;
     }
     * { box-sizing: border-box; }
@@ -122,7 +116,7 @@ function loginPage(next: string, error = '', status = 200): Response {
       color: var(--text);
       font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background:
-        radial-gradient(70vw 60vw at 86% 8%, rgba(56, 189, 248, .12), transparent 62%),
+        radial-gradient(70vw 60vw at 86% 8%, rgba(148, 163, 184, .12), transparent 62%),
         radial-gradient(52vw 50vw at 4% 86%, rgba(167, 139, 250, .1), transparent 62%),
         var(--bg);
     }
@@ -160,9 +154,9 @@ function loginPage(next: string, error = '', status = 200): Response {
       place-items: center;
       flex: 0 0 auto;
       color: #03101d;
-      background: linear-gradient(145deg, #a5f3fc, #67e8f9 54%, #38bdf8);
+      background: linear-gradient(145deg, #cbd5e1, #94a3b8 54%, #94a3b8);
       border-radius: 12px;
-      box-shadow: 0 10px 34px rgba(56, 189, 248, .26), inset 0 1px rgba(255,255,255,.55);
+      box-shadow: 0 10px 34px rgba(148, 163, 184, .26), inset 0 1px rgba(255,255,255,.55);
     }
     .brand strong { display: block; font-size: 16px; line-height: 1.1; letter-spacing: .02em; }
     .brand span { display: block; margin-top: 4px; color: #8fa4b8; font-size: 10px; font-weight: 650; letter-spacing: .16em; text-transform: uppercase; }
@@ -178,7 +172,7 @@ function loginPage(next: string, error = '', status = 200): Response {
       letter-spacing: .12em;
       text-transform: uppercase;
       white-space: nowrap;
-      border: 1px solid rgba(103, 232, 249, .22);
+      border: 1px solid rgba(148, 163, 184, .22);
       border-radius: 999px;
       background: rgba(8, 20, 36, .72);
       backdrop-filter: blur(12px);
@@ -213,8 +207,8 @@ function loginPage(next: string, error = '', status = 200): Response {
       inset: 0;
       pointer-events: none;
       background-image:
-        linear-gradient(rgba(125, 211, 252, .065) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(125, 211, 252, .065) 1px, transparent 1px);
+        linear-gradient(rgba(148, 163, 184, .065) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, .065) 1px, transparent 1px);
       background-size: 32px 32px;
       -webkit-mask-image: linear-gradient(to bottom, black, transparent 82%);
       mask-image: linear-gradient(to bottom, black, transparent 82%);
@@ -226,9 +220,9 @@ function loginPage(next: string, error = '', status = 200): Response {
       right: -125px;
       width: 340px;
       height: 340px;
-      border: 1px solid rgba(103, 232, 249, .18);
+      border: 1px solid rgba(148, 163, 184, .18);
       border-radius: 50%;
-      box-shadow: 0 0 0 42px rgba(103, 232, 249, .035), 0 0 0 96px rgba(103, 232, 249, .025);
+      box-shadow: 0 0 0 42px rgba(148, 163, 184, .035), 0 0 0 96px rgba(148, 163, 184, .025);
       pointer-events: none;
     }
     .eyebrow {
@@ -275,9 +269,9 @@ function loginPage(next: string, error = '', status = 200): Response {
       place-items: center;
       flex: 0 0 auto;
       color: #9ee8f4;
-      border: 1px solid rgba(103, 232, 249, .2);
+      border: 1px solid rgba(148, 163, 184, .2);
       border-radius: 8px;
-      background: rgba(103, 232, 249, .06);
+      background: rgba(148, 163, 184, .06);
     }
     .feature strong { display: block; font-size: 12px; line-height: 1.35; }
     .feature span { display: block; margin-top: 3px; color: #8196aa; font-size: 11px; line-height: 1.45; }
@@ -286,7 +280,7 @@ function loginPage(next: string, error = '', status = 200): Response {
       z-index: 1;
       margin-top: auto;
       padding: 13px;
-      border: 1px solid rgba(125, 211, 252, .15);
+      border: 1px solid rgba(148, 163, 184, .15);
       border-radius: 14px;
       background: rgba(2, 10, 22, .52);
       box-shadow: inset 0 1px rgba(255,255,255,.035);
@@ -295,10 +289,10 @@ function loginPage(next: string, error = '', status = 200): Response {
     .insight-head, .insight-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .insight-head { color: #8399ae; font-size: 9px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
     .insight-live { display: inline-flex; align-items: center; gap: 6px; color: #7ee7d7; white-space: nowrap; }
-    .insight-live i { width: 5px; height: 5px; border-radius: 50%; background: #5eead4; box-shadow: 0 0 8px #5eead4; animation: signal-pulse 2.4s ease-in-out infinite; }
+    .insight-live i { width: 5px; height: 5px; border-radius: 50%; background: #94a3b8; box-shadow: 0 0 8px #94a3b8; animation: signal-pulse 2.4s ease-in-out infinite; }
     .spark { display: block; width: 100%; height: 72px; margin: 10px 0 7px; overflow: visible; }
     .spark .area { fill: url(#spark-fill); }
-    .spark .line { fill: none; stroke: #67e8f9; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 5px rgba(103, 232, 249, .25)); }
+    .spark .line { fill: none; stroke: #94a3b8; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 5px rgba(148, 163, 184, .25)); }
     .insight-foot { color: #6f8296; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; }
     .access {
       position: relative;
@@ -308,9 +302,9 @@ function loginPage(next: string, error = '', status = 200): Response {
       min-width: 0;
       padding: 38px 40px 30px;
       background:
-        radial-gradient(120% 80% at 100% 0%, rgba(56, 189, 248, .08), transparent 46%),
+        radial-gradient(120% 80% at 100% 0%, rgba(148, 163, 184, .08), transparent 46%),
         linear-gradient(180deg, #08172a, #050d19);
-      border-left: 1px solid rgba(125, 211, 252, .13);
+      border-left: 1px solid rgba(148, 163, 184, .13);
     }
     .access::before {
       content: "";
@@ -319,7 +313,7 @@ function loginPage(next: string, error = '', status = 200): Response {
       bottom: 22%;
       left: -1px;
       width: 1px;
-      background: linear-gradient(transparent, rgba(103, 232, 249, .38), transparent);
+      background: linear-gradient(transparent, rgba(148, 163, 184, .38), transparent);
     }
     .access-form { width: 100%; max-width: 380px; margin: 0 auto; }
     .access-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
@@ -360,7 +354,7 @@ function loginPage(next: string, error = '', status = 200): Response {
       width: 100%;
       height: 58px;
       padding: 0 16px 0 46px;
-      border: 1px solid rgba(125, 211, 252, .26);
+      border: 1px solid rgba(148, 163, 184, .26);
       border-radius: 9px;
       outline: none;
       color: #fff;
@@ -372,8 +366,8 @@ function loginPage(next: string, error = '', status = 200): Response {
       transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
     }
     .pin-wrap input::placeholder { color: #4d6276; letter-spacing: .34em; }
-    .pin-wrap input:hover { border-color: rgba(125, 211, 252, .4); }
-    .pin-wrap input:focus { border-color: var(--cyan); background: #04101e; box-shadow: 0 0 0 3px rgba(103, 232, 249, .14); }
+    .pin-wrap input:hover { border-color: rgba(148, 163, 184, .4); }
+    .pin-wrap input:focus { border-color: var(--cyan); background: #04101e; box-shadow: 0 0 0 3px rgba(148, 163, 184, .14); }
     .form-actions { margin-top: 14px; }
     .form-actions button {
       width: 100%;
@@ -382,19 +376,19 @@ function loginPage(next: string, error = '', status = 200): Response {
       border-radius: 9px;
       outline: none;
       color: #03101d;
-      background: linear-gradient(180deg, #b8fbff, #67e8f9 62%, #38bdf8);
-      box-shadow: 0 14px 38px rgba(56, 189, 248, .2);
+      background: linear-gradient(180deg, #cbd5e1, #94a3b8 62%, #94a3b8);
+      box-shadow: 0 14px 38px rgba(148, 163, 184, .2);
       font-size: 13px;
       font-weight: 850;
       letter-spacing: .015em;
       cursor: pointer;
       transition: filter .18s ease, transform .18s ease, box-shadow .18s ease;
     }
-    .form-actions button:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 18px 44px rgba(56, 189, 248, .27); }
+    .form-actions button:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 18px 44px rgba(148, 163, 184, .27); }
     .form-actions button:active { transform: translateY(0); }
     .form-actions button:focus-visible, .pin-wrap input:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
     .button-note { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 11px; color: #7f92a6; font-size: 10px; }
-    .button-note i { width: 5px; height: 5px; border-radius: 50%; background: #5eead4; }
+    .button-note i { width: 5px; height: 5px; border-radius: 50%; background: #94a3b8; }
     .admin-hint { margin: 21px 0 0; color: #6c7f93; font-size: 10.5px; line-height: 1.5; }
     .access-foot {
       display: flex;
@@ -405,7 +399,7 @@ function loginPage(next: string, error = '', status = 200): Response {
       max-width: 380px;
       margin: 28px auto 0;
       padding-top: 17px;
-      border-top: 1px solid rgba(125, 211, 252, .12);
+      border-top: 1px solid rgba(148, 163, 184, .12);
       color: #6f8296;
       font-size: 9px;
       font-weight: 650;
@@ -491,8 +485,8 @@ function loginPage(next: string, error = '', status = 200): Response {
           <svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none">
             <defs>
               <linearGradient id="spark-fill" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" stop-color="#67e8f9" stop-opacity=".27"/>
-                <stop offset="1" stop-color="#67e8f9" stop-opacity="0"/>
+                <stop offset="0" stop-color="#94a3b8" stop-opacity=".27"/>
+                <stop offset="1" stop-color="#94a3b8" stop-opacity="0"/>
               </linearGradient>
             </defs>
             <path class="area" d="M0 54 28 48 54 51 82 38 111 42 140 29 168 34 197 20 226 26 255 14 300 8v62Z"/>
@@ -538,11 +532,17 @@ function loginPage(next: string, error = '', status = 200): Response {
     </footer>
   </main>
 </body>
-</html>`, status);
+</html>`,
+    status,
+  );
 }
 
 export default {
-  async fetch(request: Request, env: CloudflareWorkerEnvironment, ctx: CloudflareExecutionContextLike): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: CloudflareWorkerEnvironment,
+    ctx: CloudflareExecutionContextLike,
+  ): Promise<Response> {
     const url = new URL(request.url);
     if (!env.PLAYBEAT_PIN) {
       return new Response('PIN protection is not configured.', { status: 503 });
@@ -579,7 +579,14 @@ export default {
       });
     }
 
-    const handler = await getExpressHandler(env);
+    // Build the Express handler fresh for every request. Cloudflare Workers
+    // forbids reusing request-scoped I/O (Writable streams, request/response
+    // bodies) across invocations, so the Node http.Server and
+    // httpServerHandler must never be cached at module scope. Only the
+    // stateless Express app (getExpressApp) is safe to reuse.
+    const app = await getExpressApp(env);
+    const server = createServer(app as any);
+    const handler = httpServerHandler(server);
     if (['/auth/callback', '/auth/callback/', '/api/callback', '/api/callbacl'].includes(url.pathname)) {
       return handler.fetch(request, env, ctx);
     }
@@ -590,6 +597,23 @@ export default {
       const authorization = request.headers.get('Authorization') || '';
       const bearer = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
       if (bearer && equalStrings(bearer, env.ADMIN_TOKEN)) {
+        return handler.fetch(request, env, ctx);
+      }
+    }
+
+    // Domain-authenticated CRM event ingestion: a valid bearer domain secret
+    // bypasses the browser-session gate for POST /api/domains/:sourceId/events.
+    // The Express route re-validates the secret and rejects unknown/disabled
+    // domains, so this bypass never grants unauthenticated access.
+    if (
+      url.pathname.startsWith('/api/domains/') &&
+      url.pathname.endsWith('/events') &&
+      request.method === 'POST'
+    ) {
+      const authorization = request.headers.get('Authorization') || '';
+      const bearer = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+      const providedSource = request.headers.get('x-domain-source');
+      if (bearer && providedSource) {
         return handler.fetch(request, env, ctx);
       }
     }

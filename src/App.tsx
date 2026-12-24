@@ -19,6 +19,8 @@ import {
   SecurityAccessView,
   SettingsView,
 } from './components/views/AutomationAnalyticsSecurityViews';
+import { AdsenseGa4View } from './components/views/AdsenseGa4View';
+import { DomainIntegrationsView } from './components/views/DomainIntegrationsView';
 import { BusinessIntelligenceView, TradeExchangeView } from './components/views/ExchangeAndBiViews';
 import { LeadPulseView, WhatsAppHubView } from './components/views/LeadAndWhatsAppViews';
 import {
@@ -26,10 +28,7 @@ import {
   PointsRewardsView,
   WalletPaymentsView,
 } from './components/views/WalletRewardsCrmViews';
-import {
-  CommunicationSettingsView,
-  UnifiedInboxView,
-} from './components/views/CommunicationsViews';
+import { CommunicationSettingsView, UnifiedInboxView } from './components/views/CommunicationsViews';
 import { StorefrontCommerceView } from './components/views/StorefrontCommerceView';
 import { INITIAL_MARKETS } from './data/markets';
 import { api } from './lib/api';
@@ -52,6 +51,45 @@ interface ToastMessage {
   text: string;
 }
 
+/** Minimal valid EcosystemState used when backend initialization fails.
+ *  Prevents the app from being stuck on the loading spinner when
+ *  /api/state is unreachable. The user can use "Reset & Re-Sync"
+ *  from Settings to reload live data from Cloudflare D1/KV. */
+const EMPTY_STATE: EcosystemState = {
+  wallet: { usd: 0, assets: { BTC: 0, ETH: 0, USDT: 0, SOL: 0, XRP: 0, BNB: 0 } },
+  points: { balance: 0, pending: 0, redeemed: 0, ledger: [] },
+  leads: [],
+  txs: [],
+  campaigns: [],
+  chats: [],
+  activeChat: 0,
+  waCounters: { sent: 0, delivered: 0, replies: 0 },
+  automationRules: [],
+  audits: [],
+  sessions: [],
+  devices: [],
+  notifications: [],
+  settings: {
+    organization: 'PLAYBEAT DIGITAL',
+    domain: 'playbeat.digital',
+    plan: 'Enterprise Global',
+    baseCurrency: 'USD',
+    twoFactorRequired: true,
+    amlAutoScreening: true,
+    baseLeadCount: 0,
+    baseVerifiedCount: 0,
+    baseQualifiedCount: 0,
+    baseActiveCampaigns: 0,
+    baseRevenue30d: 0,
+  },
+  revenueSeries: { daily: [], weekly: [], monthly: [] },
+  communications: {
+    providers: [],
+    conversations: [],
+    messages: [],
+  },
+};
+
 export default function App() {
   const [state, setState] = useState<EcosystemState | null>(null);
   const [cfEcosystem, setCfEcosystem] = useState<CloudflareEcosystemData | null>(null);
@@ -73,7 +111,9 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   // Modal states
-  const [tradeModal, setTradeModal] = useState<{ side: 'buy' | 'sell'; symbol: TradeAssetSymbol } | null>(null);
+  const [tradeModal, setTradeModal] = useState<{ side: 'buy' | 'sell'; symbol: TradeAssetSymbol } | null>(
+    null,
+  );
   const [walletModal, setWalletModal] = useState<'deposit' | 'withdraw' | 'transfer' | null>(null);
   const [leadModal, setLeadModal] = useState<{ open: boolean; editing: Lead | null }>({
     open: false,
@@ -146,7 +186,7 @@ export default function App() {
         res.ecosystem.configured ? 'success' : 'error',
         res.ecosystem.configured
           ? `Synced ${res.ecosystem.crm.leads.length} leads, ${res.ecosystem.wallets.rails.length} wallet rails, and ${res.ecosystem.zones.length} zones from Cloudflare.`
-          : 'Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Settings > Secrets to sync live Cloudflare D1 & KV.'
+          : 'Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Settings > Secrets to sync live Cloudflare D1 & KV.',
       );
     } catch (err: any) {
       notify('error', err?.message || 'Cloudflare sync failed.');
@@ -158,33 +198,53 @@ export default function App() {
   // Load persisted backend state + Cloudflare D1/KV + Coinbase spot prices
   useEffect(() => {
     let mounted = true;
+    let initTimer: ReturnType<typeof setTimeout> | undefined;
+    const initTimeout = new Promise<void>((_resolve, reject) => {
+      initTimer = setTimeout(
+        () => reject(new Error('Initialization timed out. Check your connection and secrets.')),
+        20_000,
+      );
+    });
     (async () => {
       try {
-        const [data, health, auth, eco, liveMarkets] = await Promise.all([
-          api.getState(),
-          api.getHealth(),
-          api.getGoogleAuthStatus().catch(() => null),
-          api.getCloudflareEcosystem().catch(() => null),
-          api.getLiveMarkets().catch(() => null),
+        await Promise.race([
+          (async () => {
+            const [data, health, auth, eco, liveMarkets] = await Promise.all([
+              api.getState(),
+              api.getHealth(),
+              api.getGoogleAuthStatus().catch(() => null),
+              api.getCloudflareEcosystem().catch(() => null),
+              api.getLiveMarkets().catch(() => null),
+            ]);
+            if (mounted) {
+              setState(data);
+              setSystemOnline(health.ok);
+              if (auth) setGoogleAuth(auth);
+              if (eco) setCfEcosystem(eco);
+              if (liveMarkets?.quotes) applyLiveQuotes(liveMarkets.quotes);
+            }
+          })(),
+          initTimeout,
         ]);
-        if (mounted) {
-          setState(data);
-          setSystemOnline(health.ok);
-          if (auth) setGoogleAuth(auth);
-          if (eco) setCfEcosystem(eco);
-          if (liveMarkets?.quotes) applyLiveQuotes(liveMarkets.quotes);
-        }
       } catch (err: any) {
         if (mounted) {
           setSystemOnline(false);
           notify('error', err?.message || 'Unable to connect to PlayBeat backend.');
+          setLoading(false);
+          // Set a valid default state so the app renders instead of being stuck
+          // on the spinner when /api/state is unreachable.
+          setState(EMPTY_STATE);
         }
       } finally {
-        if (mounted) setLoading(false);
+        if (mounted) {
+          clearTimeout(initTimer);
+          setLoading(false);
+        }
       }
     })();
     return () => {
       mounted = false;
+      clearTimeout(initTimer);
     };
   }, [notify, applyLiveQuotes]);
 
@@ -263,7 +323,7 @@ export default function App() {
   const handleWalletTx = async (
     kind: 'deposit' | 'withdraw' | 'transfer',
     amount: number,
-    destination: string
+    destination: string,
   ) => {
     try {
       const updated = await api.walletTransaction({ kind, amount, destination });
@@ -279,7 +339,7 @@ export default function App() {
     side: 'buy' | 'sell',
     symbol: TradeAssetSymbol,
     quantity: number,
-    unitPrice: number
+    unitPrice: number,
   ) => {
     try {
       const updated = await api.executeTrade({ side, symbol, quantity, unitPrice });
@@ -339,7 +399,7 @@ export default function App() {
         'success',
         res.updatedCount > 0
           ? `Waterfall enriched ${res.updatedCount} lead records.`
-          : 'All leads are already 100% enriched.'
+          : 'All leads are already 100% enriched.',
       );
     } catch (err: any) {
       notify('error', err.message);
@@ -673,10 +733,7 @@ export default function App() {
           )}
 
           {activePage === 'storefront' && (
-            <StorefrontCommerceView
-              onNotify={notify}
-              onRefreshState={refreshAllState}
-            />
+            <StorefrontCommerceView onNotify={notify} onRefreshState={refreshAllState} />
           )}
 
           {activePage === 'automation' && (
@@ -696,6 +753,14 @@ export default function App() {
               onRunAiBrief={handleRunAiBrief}
               onNavigate={setActivePage}
             />
+          )}
+
+          {activePage === 'adsenseAnalytics' && (
+            <AdsenseGa4View _state={state} onNotify={notify} onRefresh={refreshAllState} />
+          )}
+
+          {activePage === 'domainIntegrations' && (
+            <DomainIntegrationsView state={state} onNotify={notify} onRefresh={refreshAllState} />
           )}
 
           {activePage === 'security' && (
@@ -753,10 +818,7 @@ export default function App() {
       )}
 
       {campaignModalOpen && (
-        <CampaignModal
-          onClose={() => setCampaignModalOpen(false)}
-          onLaunch={handleLaunchCampaign}
-        />
+        <CampaignModal onClose={() => setCampaignModalOpen(false)} onLaunch={handleLaunchCampaign} />
       )}
 
       {convertModalOpen && (
@@ -768,10 +830,7 @@ export default function App() {
       )}
 
       {ecosystemModalOpen && (
-        <EcosystemModal
-          onClose={() => setEcosystemModalOpen(false)}
-          onNavigate={setActivePage}
-        />
+        <EcosystemModal onClose={() => setEcosystemModalOpen(false)} onNavigate={setActivePage} />
       )}
 
       {confirmState && (

@@ -17,6 +17,8 @@ import {
   LockKeyhole,
   X,
   Inbox,
+  Share2,
+  Monitor,
 } from 'lucide-react';
 import type { NavPage } from '../types';
 
@@ -34,9 +36,11 @@ export const NAV_ITEMS: Array<{
   { id: 'wallet', label: 'Wallet & Payments', icon: Wallet },
   { id: 'points', label: 'Points & Rewards', icon: Award },
   { id: 'crm', label: 'CRM & Customers', icon: Users },
+  { id: 'domainIntegrations', label: 'Domain Integrations', icon: Share2 },
   { id: 'storefront', label: 'Storefront & Qatom', icon: Store },
   { id: 'automation', label: 'Automation', icon: Workflow },
   { id: 'analytics', label: 'Analytics & Reports', icon: PieChart },
+  { id: 'adsenseAnalytics', label: 'AdSense + GA4', icon: Monitor },
   { id: 'security', label: 'Security & Access', icon: ShieldCheck },
   { id: 'settings', label: 'Settings', icon: Settings },
   { id: 'help', label: 'Help & Support', icon: HelpCircle },

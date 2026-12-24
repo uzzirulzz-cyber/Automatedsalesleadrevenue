@@ -79,7 +79,7 @@ export function formatCurrencyPrice(val: number): string {
 export function computePortfolioTotalUsd(
   usd: number,
   assets: Record<string, number>,
-  markets: Record<TradeAssetSymbol, MarketAsset>
+  markets: Record<TradeAssetSymbol, MarketAsset>,
 ): number {
   return (
     usd +
@@ -94,9 +94,24 @@ export function computePortfolioTotalUsd(
 
 export const MEMBERSHIP_TIERS = [
   { name: 'Standard Tier', minPts: 0, multiplier: 1.0, perk: 'Standard platform access & 1.0x earn rate' },
-  { name: 'Silver Member', minPts: 5000, multiplier: 1.2, perk: '1.2x earn multiplier & priority WhatsApp routing' },
-  { name: 'Gold Member', minPts: 10000, multiplier: 1.5, perk: '1.5x multiplier, 0% FX conversion fee & priority SLA' },
-  { name: 'Platinum Executive', minPts: 25000, multiplier: 2.0, perk: '2.0x multiplier, dedicated cluster & concierge' },
+  {
+    name: 'Silver Member',
+    minPts: 5000,
+    multiplier: 1.2,
+    perk: '1.2x earn multiplier & priority WhatsApp routing',
+  },
+  {
+    name: 'Gold Member',
+    minPts: 10000,
+    multiplier: 1.5,
+    perk: '1.5x multiplier, 0% FX conversion fee & priority SLA',
+  },
+  {
+    name: 'Platinum Executive',
+    minPts: 25000,
+    multiplier: 2.0,
+    perk: '2.0x multiplier, dedicated cluster & concierge',
+  },
 ];
 
 export function resolveActiveTier(pointsBalance: number) {

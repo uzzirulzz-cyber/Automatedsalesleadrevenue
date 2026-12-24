@@ -9,7 +9,12 @@ import { NegotiationAgent } from './agent04-negotiation.ts';
 import { FulfillmentAgent } from './agent05-fulfillment.ts';
 import type { AgentId } from './types.ts';
 import { BaseAgent } from './base.ts';
-import { registerAgentInstance, getAllAgentInstances, startOrchestration, stopOrchestration, getOrchestrationStatus } from './orchestration.ts';
+import {
+  registerAgentInstance,
+  startOrchestration,
+  stopOrchestration,
+  getOrchestrationStatus,
+} from './orchestration.ts';
 
 const agentClasses: Record<AgentId, new () => BaseAgent> = {
   'agent-01-intelligence': IntelligenceAgent,

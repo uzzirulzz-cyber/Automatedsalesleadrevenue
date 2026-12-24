@@ -82,10 +82,19 @@ export function getMetaEnvConfig(cfWhatsApp?: CloudflareWhatsAppStatus | null) {
   const catalogId = (process.env['META_CATALOG_ID'] || '').trim();
 
   const sourceParts: string[] = [];
-  if (process.env['META_WABA_ID'] || process.env['META_DATASET_ID'] || process.env['META_WA_PHONE_NUMBER_ID']) {
+  if (
+    process.env['META_WABA_ID'] ||
+    process.env['META_DATASET_ID'] ||
+    process.env['META_WA_PHONE_NUMBER_ID']
+  ) {
     sourceParts.push('Server Env Secrets');
   }
-  if (cfWhatsApp?.wabaId || cfWhatsApp?.waPhoneNumberId || cfWhatsApp?.datasetId || cfWhatsApp?.metaDatasetId) {
+  if (
+    cfWhatsApp?.wabaId ||
+    cfWhatsApp?.waPhoneNumberId ||
+    cfWhatsApp?.datasetId ||
+    cfWhatsApp?.metaDatasetId
+  ) {
     sourceParts.push('Cloudflare KV (pb:meta:config:v1)');
   }
   if (sourceParts.length === 0) {
@@ -142,7 +151,7 @@ interface MetaGraphErrorPayload {
 async function metaGraphFetch<T>(
   path: string,
   accessToken: string,
-  options: { method?: 'GET' | 'POST'; body?: unknown } = {}
+  options: { method?: 'GET' | 'POST'; body?: unknown } = {},
 ): Promise<{ ok: boolean; data?: T; error?: MetaGraphDiagnosticError }> {
   try {
     const res = await fetch(`${META_GRAPH_BASE}${path}`, {
@@ -237,18 +246,13 @@ export async function getMetaOverview(cfWhatsApp?: CloudflareWhatsAppStatus | nu
     return overview;
   }
 
-  const meRes = await metaGraphFetch<{ id?: string; name?: string }>(
-    '/me?fields=id,name',
-    cfg.accessToken
-  );
+  const meRes = await metaGraphFetch<{ id?: string; name?: string }>('/me?fields=id,name', cfg.accessToken);
 
   if (!meRes.ok) {
     const err = meRes.error!;
     overview.graphError = err;
     overview.graphStatus =
-      err.code === 200 || err.subcode === 5258005 || /blocked/i.test(err.message)
-        ? 'blocked'
-        : 'error';
+      err.code === 200 || err.subcode === 5258005 || /blocked/i.test(err.message) ? 'blocked' : 'error';
     return overview;
   }
 
@@ -262,7 +266,7 @@ export async function getMetaOverview(cfWhatsApp?: CloudflareWhatsAppStatus | nu
     await Promise.all([
       metaGraphFetch<{ data?: Array<{ permission: string; status: string }> }>(
         '/me/permissions',
-        cfg.accessToken
+        cfg.accessToken,
       ),
       metaGraphFetch<{
         data?: Array<{
@@ -279,11 +283,11 @@ export async function getMetaOverview(cfWhatsApp?: CloudflareWhatsAppStatus | nu
         }>;
       }>(
         '/me/accounts?fields=id,name,category,fan_count,instagram_business_account{id,username,followers_count,media_count}',
-        cfg.accessToken
+        cfg.accessToken,
       ),
       metaGraphFetch<{ data?: MetaWabaRecord[] }>(
         `/me/assigned_whatsapp_business_accounts?fields=${wabaFields}`,
-        cfg.accessToken
+        cfg.accessToken,
       ),
       SAFE_META_ID_RE.test(cfg.wabaId)
         ? metaGraphFetch<MetaWabaRecord>(`/${cfg.wabaId}?fields=${wabaFields}`, cfg.accessToken)
@@ -294,13 +298,13 @@ export async function getMetaOverview(cfWhatsApp?: CloudflareWhatsAppStatus | nu
       SAFE_META_ID_RE.test(cfg.datasetId)
         ? metaGraphFetch<{ id: string; name?: string; last_fired_time?: string }>(
             `/${cfg.datasetId}?fields=id,name,last_fired_time`,
-            cfg.accessToken
+            cfg.accessToken,
           )
         : Promise.resolve(null),
       SAFE_META_ID_RE.test(cfg.systemUserId)
         ? metaGraphFetch<{ id?: string; name?: string }>(
             `/${cfg.systemUserId}?fields=id,name`,
-            cfg.accessToken
+            cfg.accessToken,
           )
         : Promise.resolve(null),
     ]);
@@ -319,43 +323,43 @@ export async function getMetaOverview(cfWhatsApp?: CloudflareWhatsAppStatus | nu
     SAFE_META_ID_RE.test(cfg.businessId)
       ? metaGraphFetch<{ data?: MetaWabaRecord[] }>(
           `/${cfg.businessId}/owned_whatsapp_business_accounts?fields=${wabaFields}&limit=100`,
-          cfg.accessToken
+          cfg.accessToken,
         )
       : Promise.resolve(null),
     SAFE_META_ID_RE.test(cfg.businessId)
       ? metaGraphFetch<{ data?: MetaWabaRecord[] }>(
           `/${cfg.businessId}/client_whatsapp_business_accounts?fields=${wabaFields}&limit=100`,
-          cfg.accessToken
+          cfg.accessToken,
         )
       : Promise.resolve(null),
     SAFE_META_ID_RE.test(cfg.businessId) && graphUserId
       ? metaGraphFetch<{ data?: Array<{ id: string; name: string }> }>(
           `/${graphUserId}/assigned_applications?business=${cfg.businessId}&fields=id,name&limit=100`,
-          cfg.accessToken
+          cfg.accessToken,
         )
       : Promise.resolve(null),
     SAFE_META_ID_RE.test(cfg.businessId) && graphUserId
       ? metaGraphFetch<{ data?: Array<{ id: string; name: string; tasks?: string[] }> }>(
           `/${graphUserId}/assigned_ads_pixels?business=${cfg.businessId}&fields=id,name,tasks&limit=100`,
-          cfg.accessToken
+          cfg.accessToken,
         )
       : Promise.resolve(null),
     SAFE_META_ID_RE.test(cfg.businessId) && graphUserId
       ? metaGraphFetch<{ data?: Array<{ id: string; name: string; tasks?: string[] }> }>(
           `/${graphUserId}/assigned_offline_conversion_data_sets?business=${cfg.businessId}&fields=id,name,tasks&limit=100`,
-          cfg.accessToken
+          cfg.accessToken,
         )
       : Promise.resolve(null),
     SAFE_META_ID_RE.test(cfg.businessId) && graphUserId
       ? metaGraphFetch<{ data?: Array<{ id: string; name: string; tasks?: string[] }> }>(
           `/${graphUserId}/assigned_creative_folders?business=${cfg.businessId}&fields=id,name,tasks&limit=100`,
-          cfg.accessToken
+          cfg.accessToken,
         )
       : Promise.resolve(null),
     SAFE_META_ID_RE.test(cfg.businessId) && leadPageId
       ? metaGraphFetch<{ data?: Array<{ id: string; name: string; tasks?: string[] }> }>(
           `/${leadPageId}/assigned_users?business=${cfg.businessId}&fields=id,name,tasks&limit=100`,
-          cfg.accessToken
+          cfg.accessToken,
         )
       : Promise.resolve(null),
   ]);
@@ -371,22 +375,20 @@ export async function getMetaOverview(cfWhatsApp?: CloudflareWhatsAppStatus | nu
   }
 
   if (pagesRes.ok && Array.isArray(pagesRes.data?.data)) {
-    overview.verifiedPages = pagesRes.data.data.map(
-      (p): MetaVerifiedPage => ({
-        id: p.id,
-        name: p.name,
-        category: p.category,
-        fanCount: typeof p.fan_count === 'number' ? p.fan_count : undefined,
-        instagramAccount: p.instagram_business_account
-          ? {
-              id: p.instagram_business_account.id,
-              username: p.instagram_business_account.username,
-              followersCount: p.instagram_business_account.followers_count,
-              mediaCount: p.instagram_business_account.media_count,
-            }
-          : null,
-      })
-    );
+    overview.verifiedPages = pagesRes.data.data.map((p): MetaVerifiedPage => ({
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      fanCount: typeof p.fan_count === 'number' ? p.fan_count : undefined,
+      instagramAccount: p.instagram_business_account
+        ? {
+            id: p.instagram_business_account.id,
+            username: p.instagram_business_account.username,
+            followersCount: p.instagram_business_account.followers_count,
+            mediaCount: p.instagram_business_account.media_count,
+          }
+        : null,
+    }));
   }
 
   const wabas = new Map<string, MetaWabaRecord>();
@@ -399,23 +401,21 @@ export async function getMetaOverview(cfWhatsApp?: CloudflareWhatsAppStatus | nu
     wabas.set(configuredWabaRes.data.id, configuredWabaRes.data);
   }
 
-  overview.verifiedWabas = Array.from(wabas.values()).map(
-    (w): MetaVerifiedWaba => ({
-      id: w.id,
-      name: w.name,
-      currency: w.currency,
-      reviewStatus: w.account_review_status,
-      phoneNumbers: Array.isArray(w.phone_numbers?.data)
-        ? w.phone_numbers.data.map((pn) => ({
-            id: pn.id,
-            displayPhoneNumber: pn.display_phone_number,
-            verifiedName: pn.verified_name,
-            qualityRating: pn.quality_rating,
-            codeVerificationStatus: pn.code_verification_status,
-          }))
-        : [],
-    })
-  );
+  overview.verifiedWabas = Array.from(wabas.values()).map((w): MetaVerifiedWaba => ({
+    id: w.id,
+    name: w.name,
+    currency: w.currency,
+    reviewStatus: w.account_review_status,
+    phoneNumbers: Array.isArray(w.phone_numbers?.data)
+      ? w.phone_numbers.data.map((pn) => ({
+          id: pn.id,
+          displayPhoneNumber: pn.display_phone_number,
+          verifiedName: pn.verified_name,
+          qualityRating: pn.quality_rating,
+          codeVerificationStatus: pn.code_verification_status,
+        }))
+      : [],
+  }));
 
   if (overview.verifiedWabas.length > 0) {
     if (!overview.configuredIds.wabaId && overview.verifiedWabas[0]?.id) {
@@ -438,7 +438,7 @@ export async function getMetaOverview(cfWhatsApp?: CloudflareWhatsAppStatus | nu
   }
   if (pageUsersRes?.ok && Array.isArray(pageUsersRes.data?.data)) {
     const leadUser = pageUsersRes.data.data.find(
-      (user) => user.id === graphUserId && user.tasks?.includes('MANAGE_LEADS')
+      (user) => user.id === graphUserId && user.tasks?.includes('MANAGE_LEADS'),
     );
     if (leadPageId && graphUserId && leadUser) {
       overview.verifiedLeadAccess = {
@@ -450,13 +450,11 @@ export async function getMetaOverview(cfWhatsApp?: CloudflareWhatsAppStatus | nu
   }
 
   if (catalogsRes.ok && Array.isArray(catalogsRes.data?.data)) {
-    overview.verifiedCatalogs = catalogsRes.data.data.map(
-      (c): MetaVerifiedCatalog => ({
-        id: c.id,
-        name: c.name,
-        productCount: typeof c.product_count === 'number' ? c.product_count : undefined,
-      })
-    );
+    overview.verifiedCatalogs = catalogsRes.data.data.map((c): MetaVerifiedCatalog => ({
+      id: c.id,
+      name: c.name,
+      productCount: typeof c.product_count === 'number' ? c.product_count : undefined,
+    }));
   }
 
   const datasets = new Map<string, { id: string; name: string; lastFiredTime?: string }>();
@@ -487,7 +485,7 @@ export async function getMetaOverview(cfWhatsApp?: CloudflareWhatsAppStatus | nu
     }
     if (asset.category === 'Instagram Account') {
       const match = overview.verifiedPages.find(
-        (p) => p.instagramAccount?.username.toLowerCase() === normName
+        (p) => p.instagramAccount?.username.toLowerCase() === normName,
       )?.instagramAccount;
       if (match) return { ...asset, verificationStatus: 'verified_live', verifiedId: match.id };
     }
@@ -498,7 +496,7 @@ export async function getMetaOverview(cfWhatsApp?: CloudflareWhatsAppStatus | nu
     if (asset.category === 'Lead Access' && overview.verifiedLeadAccess) {
       const leadAccess = overview.verifiedLeadAccess;
       const match = overview.verifiedPages.find(
-        (p) => p.id === leadAccess.pageId && p.name.trim().toLowerCase() === normName
+        (p) => p.id === leadAccess.pageId && p.name.trim().toLowerCase() === normName,
       );
       if (match) return { ...asset, verificationStatus: 'verified_live', verifiedId: match.id };
     }
@@ -507,9 +505,7 @@ export async function getMetaOverview(cfWhatsApp?: CloudflareWhatsAppStatus | nu
       if (match) return { ...asset, verificationStatus: 'verified_live', verifiedId: match.id };
     }
     if (asset.category === 'Catalog') {
-      const matches = overview.verifiedCatalogs.filter((c) =>
-        normName.includes(c.name.trim().toLowerCase())
-      );
+      const matches = overview.verifiedCatalogs.filter((c) => normName.includes(c.name.trim().toLowerCase()));
       const catalogIndex = Number(asset.name.match(/#(\d+)/)?.[1] || 1) - 1;
       const match = matches[catalogIndex];
       if (match) return { ...asset, verificationStatus: 'verified_live', verifiedId: match.id };
@@ -524,7 +520,7 @@ export async function getMetaOverview(cfWhatsApp?: CloudflareWhatsAppStatus | nu
     }
     if (asset.category === 'Creative Folder') {
       const match = overview.verifiedCreativeFolders.find(
-        (folder) => folder.name.trim().toLowerCase() === normName
+        (folder) => folder.name.trim().toLowerCase() === normName,
       );
       if (match) return { ...asset, verificationStatus: 'verified_live', verifiedId: match.id };
     }
@@ -546,8 +542,14 @@ export async function sendMetaConversionsEvent(
     eventSourceUrl?: string;
     actionSource?: string;
     testEventCode?: string;
+    /** Caller-supplied event_time (unix seconds). Defaults to now. */
+    eventTime?: number;
+    /** Caller-supplied custom_data merged into the event payload. */
+    customData?: Record<string, unknown>;
+    /** Meta lead_id added to user_data. */
+    leadId?: string | number;
   },
-  cfWhatsApp?: CloudflareWhatsAppStatus | null
+  cfWhatsApp?: CloudflareWhatsAppStatus | null,
 ): Promise<MetaCapiDispatchResult> {
   const cfg = getMetaEnvConfig(cfWhatsApp);
   if (!cfg.accessToken) {
@@ -556,7 +558,9 @@ export async function sendMetaConversionsEvent(
 
   const datasetId = String(input.datasetId || cfg.datasetId || '').trim();
   if (!SAFE_META_ID_RE.test(datasetId)) {
-    throw new Error('Valid numeric Meta Dataset / Pixel ID is required (set META_DATASET_ID or enter Dataset ID).');
+    throw new Error(
+      'Valid numeric Meta Dataset / Pixel ID is required (set META_DATASET_ID or enter Dataset ID).',
+    );
   }
 
   const eventName = String(input.eventName || '').trim();
@@ -564,7 +568,9 @@ export async function sendMetaConversionsEvent(
     throw new Error(`Unsupported Conversions API event name "${eventName}".`);
   }
 
-  const currency = String(input.currency || 'USD').trim().toUpperCase();
+  const currency = String(input.currency || 'USD')
+    .trim()
+    .toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) {
     throw new Error('Currency must be a valid 3-letter ISO code (e.g., USD, PKR).');
   }
@@ -585,9 +591,20 @@ export async function sendMetaConversionsEvent(
   }
 
   const eventId = `pb-capi-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+  if (input.leadId !== undefined && input.leadId !== null && input.leadId !== '') {
+    userData['lead_id'] = [String(input.leadId)];
+  }
+  const customData: Record<string, unknown> = {
+    ...(input.customData ?? {}),
+  };
+  const numValue = Number(input.value);
+  if (Number.isFinite(numValue) && numValue > 0) {
+    customData['currency'] = currency;
+    customData['value'] = Number(numValue.toFixed(2));
+  }
   const eventPayload: Record<string, unknown> = {
     event_name: eventName,
-    event_time: Math.floor(Date.now() / 1000),
+    event_time: input.eventTime ?? Math.floor(Date.now() / 1000),
     event_id: eventId,
     action_source: actionSource,
     event_source_url:
@@ -595,15 +612,8 @@ export async function sendMetaConversionsEvent(
         ? input.eventSourceUrl
         : 'https://playbeat.digital',
     user_data: userData,
+    ...(Object.keys(customData).length > 0 ? { custom_data: customData } : {}),
   };
-
-  const numValue = Number(input.value);
-  if (Number.isFinite(numValue) && numValue > 0) {
-    eventPayload['custom_data'] = {
-      currency,
-      value: Number(numValue.toFixed(2)),
-    };
-  }
 
   const body: Record<string, unknown> = {
     data: [eventPayload],
@@ -613,7 +623,7 @@ export async function sendMetaConversionsEvent(
   const res = await metaGraphFetch<{ events_received?: number; fbtrace_id?: string }>(
     `/${datasetId}/events`,
     cfg.accessToken,
-    { method: 'POST', body }
+    { method: 'POST', body },
   );
 
   if (!res.ok) {
@@ -646,7 +656,7 @@ export async function sendWhatsAppCloudMessage(
     templateName?: string;
     languageCode?: string;
   },
-  cfWhatsApp?: CloudflareWhatsAppStatus | null
+  cfWhatsApp?: CloudflareWhatsAppStatus | null,
 ): Promise<MetaWhatsAppSendResult> {
   const cfg = getMetaEnvConfig(cfWhatsApp);
   if (!cfg.accessToken) {
@@ -655,7 +665,9 @@ export async function sendWhatsAppCloudMessage(
 
   const phoneNumberId = String(input.phoneNumberId || cfg.waPhoneNumberId || '').trim();
   if (!SAFE_META_ID_RE.test(phoneNumberId)) {
-    throw new Error('Valid numeric WhatsApp Phone Number ID is required (META_WA_PHONE_NUMBER_ID or Cloudflare KV).');
+    throw new Error(
+      'Valid numeric WhatsApp Phone Number ID is required (META_WA_PHONE_NUMBER_ID or Cloudflare KV).',
+    );
   }
 
   const to = String(input.to || '').replace(/\D/g, '');

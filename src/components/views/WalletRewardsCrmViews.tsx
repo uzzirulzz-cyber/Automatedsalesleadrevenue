@@ -60,7 +60,9 @@ export const WalletPaymentsView: React.FC<WalletPaymentsViewProps> = ({
   onNotify,
   onRefreshState,
 }) => {
-  const [txFilter, setTxFilter] = useState<'all' | 'deposit' | 'withdraw' | 'transfer' | 'trade' | 'points-convert'>('all');
+  const [txFilter, setTxFilter] = useState<
+    'all' | 'deposit' | 'withdraw' | 'transfer' | 'trade' | 'points-convert'
+  >('all');
 
   const totalPortfolio = computePortfolioTotalUsd(state.wallet.usd, state.wallet.assets, markets);
   const cryptoValue = Math.max(0, totalPortfolio - state.wallet.usd);
@@ -189,7 +191,8 @@ export const WalletPaymentsView: React.FC<WalletPaymentsViewProps> = ({
 
         {rails.length === 0 ? (
           <div className="rounded-xl border border-dashed border-sky-400/20 p-4 text-xs text-slate-400">
-            No Cloudflare wallet rails loaded. Configure CLOUDFLARE_API_TOKEN &amp; CLOUDFLARE_ACCOUNT_ID in Settings &gt; Secrets to load TRON TRC-20, Bank, and E-Wallet settlement rails.
+            No Cloudflare wallet rails loaded. Configure CLOUDFLARE_API_TOKEN &amp; CLOUDFLARE_ACCOUNT_ID in
+            Settings &gt; Secrets to load TRON TRC-20, Bank, and E-Wallet settlement rails.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3 text-xs">
@@ -466,7 +469,8 @@ export const PointsRewardsView: React.FC<PointsRewardsViewProps> = ({
               <span className="text-sm font-semibold text-amber-200">pts available</span>
             </div>
             <div className="font-mono-num mt-1 text-xs text-amber-100/80">
-              Pending: {state.points.pending.toLocaleString()} pts · Redeemed: {state.points.redeemed.toLocaleString()} pts
+              Pending: {state.points.pending.toLocaleString()} pts · Redeemed:{' '}
+              {state.points.redeemed.toLocaleString()} pts
             </div>
           </div>
 
@@ -493,9 +497,7 @@ export const PointsRewardsView: React.FC<PointsRewardsViewProps> = ({
                 <div
                   key={tier.name}
                   className={`rounded-xl p-3 text-xs border ${
-                    isCurrent
-                      ? 'border-amber-400/50 bg-amber-500/10'
-                      : 'border-sky-400/15 bg-[#08132c]'
+                    isCurrent ? 'border-amber-400/50 bg-amber-500/10' : 'border-sky-400/15 bg-[#08132c]'
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -605,9 +607,7 @@ export const CrmCustomersView: React.FC<CrmCustomersViewProps> = ({
   const openPipelineValue = state.leads
     .filter((l) => l.stage !== 'Lost' && l.stage !== 'Won')
     .reduce((acc, l) => acc + l.dealValue, 0);
-  const wonValue = state.leads
-    .filter((l) => l.stage === 'Won')
-    .reduce((acc, l) => acc + l.dealValue, 0);
+  const wonValue = state.leads.filter((l) => l.stage === 'Won').reduce((acc, l) => acc + l.dealValue, 0);
 
   return (
     <div className="space-y-4">
@@ -620,7 +620,8 @@ export const CrmCustomersView: React.FC<CrmCustomersViewProps> = ({
         </div>
         <div className="flex items-center gap-3">
           <div className="pb-subtile rounded-xl px-3 py-2 text-xs font-mono-num">
-            Open Pipeline: <span className="font-bold text-sky-300">${openPipelineValue.toLocaleString()}</span>
+            Open Pipeline:{' '}
+            <span className="font-bold text-sky-300">${openPipelineValue.toLocaleString()}</span>
           </div>
           <div className="pb-subtile rounded-xl px-3 py-2 text-xs font-mono-num">
             Closed Won: <span className="font-bold text-emerald-400">${wonValue.toLocaleString()}</span>
@@ -646,9 +647,7 @@ export const CrmCustomersView: React.FC<CrmCustomersViewProps> = ({
               <div className="flex items-center justify-between border-b border-sky-400/15 pb-2">
                 <div>
                   <div className="font-heading text-xs font-bold text-white">{stage}</div>
-                  <div className="font-mono-num text-[10.5px] text-sky-300">
-                    ${colTotal.toLocaleString()}
-                  </div>
+                  <div className="font-mono-num text-[10.5px] text-sky-300">${colTotal.toLocaleString()}</div>
                 </div>
                 <span className="font-mono-num rounded-md bg-sky-500/15 px-2 py-0.5 text-[11px] font-bold text-sky-200">
                   {cards.length}
@@ -691,7 +690,7 @@ export const CrmCustomersView: React.FC<CrmCustomersViewProps> = ({
                           <option key={s} value={s}>
                             Move to: {s}
                           </option>
-                        )
+                        ),
                       )}
                     </select>
                   </div>

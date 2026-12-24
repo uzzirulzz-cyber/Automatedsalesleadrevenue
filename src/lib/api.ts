@@ -9,7 +9,11 @@ import type {
   CloudflareOverview,
   CloudflareR2Object,
   CloudflareZoneSummary,
+  CrmDomainIntegration,
+  CrmIntegrationEvent,
   CommunicationState,
+  DomainEventType,
+  DomainHealthSummary,
   EcosystemState,
   GcpOverview,
   GoogleAuthStatus,
@@ -23,6 +27,13 @@ import type {
   StorefrontCatalogResponse,
   StorefrontOverview,
   TradeAssetSymbol,
+  AdsenseAccount,
+  AdsenseSite,
+  AdsenseReport,
+  Ga4Property,
+  Ga4Report,
+  GoogleAdsenseGa4DomainMapping,
+  GoogleAdsenseGa4SyncResult,
 } from '../types';
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
@@ -34,11 +45,13 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const diagnostic = typeof data?.error === 'object' && data.error ? data.error : null;
-    const code = diagnostic?.code ? ` (Meta ${diagnostic.code}${diagnostic.subcode ? `/${diagnostic.subcode}` : ''})` : '';
+    const code = diagnostic?.code
+      ? ` (Meta ${diagnostic.code}${diagnostic.subcode ? `/${diagnostic.subcode}` : ''})`
+      : '';
     const error = new Error(
       (typeof data?.error === 'string' ? data.error : diagnostic?.message)
         ? `${typeof data?.error === 'string' ? data.error : diagnostic.message}${code}`
-        : `Request failed (${res.status})`
+        : `Request failed (${res.status})`,
     );
     Object.assign(error, { data });
     throw error;
@@ -49,8 +62,7 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 export const api = {
   getHealth: () => request<{ ok: boolean; timestamp: string; dbReady: boolean }>('/api/health'),
   getState: () => request<EcosystemState>('/api/state'),
-  getLiveMarkets: () =>
-    request<{ quotes: Record<TradeAssetSymbol, number>; source: string }>('/api/markets'),
+  getLiveMarkets: () => request<{ quotes: Record<TradeAssetSymbol, number>; source: string }>('/api/markets'),
 
   walletTransaction: (payload: {
     kind: 'deposit' | 'withdraw' | 'transfer';
@@ -186,7 +198,7 @@ export const api = {
   getGoogleAuthStatus: () => request<GoogleAuthStatus>('/api/auth/status'),
   getGoogleAuthUrl: (scopeMode: 'identity' | 'gcp' = 'identity') =>
     request<{ url: string; redirectUri: string; scope: string }>(
-      `/api/auth/url?scopeMode=${encodeURIComponent(scopeMode)}`
+      `/api/auth/url?scopeMode=${encodeURIComponent(scopeMode)}`,
     ),
   logoutGoogleAuth: () =>
     request<{ ok: boolean }>('/api/auth/logout', {
@@ -197,7 +209,7 @@ export const api = {
   // Cloudflare Zone, DNS, R2 & Ecosystem (CRM, WhatsApp, Wallets)
   getCloudflareOverview: (domain?: string) =>
     request<CloudflareOverview>(
-      `/api/cloudflare/overview${domain ? `?domain=${encodeURIComponent(domain)}` : ''}`
+      `/api/cloudflare/overview${domain ? `?domain=${encodeURIComponent(domain)}` : ''}`,
     ),
 
   getCloudflareEcosystem: () => request<CloudflareEcosystemData>('/api/cloudflare/ecosystem'),
@@ -208,13 +220,10 @@ export const api = {
     }),
 
   ensureCloudflareZone: (domain: string) =>
-    request<{ zone: CloudflareZoneSummary; overview: CloudflareOverview }>(
-      '/api/cloudflare/zone/ensure',
-      {
-        method: 'POST',
-        body: JSON.stringify({ domain }),
-      }
-    ),
+    request<{ zone: CloudflareZoneSummary; overview: CloudflareOverview }>('/api/cloudflare/zone/ensure', {
+      method: 'POST',
+      body: JSON.stringify({ domain }),
+    }),
 
   createCloudflareDns: (payload: {
     zoneId: string;
@@ -247,7 +256,7 @@ export const api = {
 
   listR2Objects: (bucket: string) =>
     request<{ bucket: string; objects: CloudflareR2Object[] }>(
-      `/api/cloudflare/r2/objects?bucket=${encodeURIComponent(bucket)}`
+      `/api/cloudflare/r2/objects?bucket=${encodeURIComponent(bucket)}`,
     ),
 
   snapshotToR2: (bucket: string) =>
@@ -280,8 +289,7 @@ export const api = {
   // Verified Storefront Catalog (Cloudflare KV + GitHub storefulhistorylnew)
   getStorefrontOverview: () => request<StorefrontOverview>('/api/storefront/overview'),
 
-  syncStorefrontCatalog: () =>
-    request<StorefrontOverview>('/api/storefront/sync', { method: 'POST' }),
+  syncStorefrontCatalog: () => request<StorefrontOverview>('/api/storefront/sync', { method: 'POST' }),
 
   queryStorefrontCatalog: (params: {
     q?: string;
@@ -302,7 +310,11 @@ export const api = {
   // Qatom Agentic Commerce & MCP Integration
   getQatomOverview: () => request<QatomOverview>('/api/qatom/overview'),
 
-  testQatomCatalogSearch: (payload: { query?: string; kind?: 'digital' | 'services' | 'livetv'; limit?: number }) =>
+  testQatomCatalogSearch: (payload: {
+    query?: string;
+    kind?: 'digital' | 'services' | 'livetv';
+    limit?: number;
+  }) =>
     request<{ result: any; summary: string }>('/api/qatom/catalog-search', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -359,7 +371,7 @@ export const api = {
   testCommunicationProvider: (id: string) =>
     request<{ provider: CommunicationProvider }>(
       `/api/communications/providers/${encodeURIComponent(id)}/test`,
-      { method: 'POST' }
+      { method: 'POST' },
     ),
 
   getCommunicationConversations: () =>
@@ -367,7 +379,7 @@ export const api = {
 
   getCommunicationConversation: (conversationId: string) =>
     request<{ conversation: CommunicationConversation; messages: CommunicationMessage[] }>(
-      `/api/communications/conversations/${encodeURIComponent(conversationId)}`
+      `/api/communications/conversations/${encodeURIComponent(conversationId)}`,
     ),
 
   sendConversationMessage: (payload: {
@@ -380,7 +392,7 @@ export const api = {
   }) =>
     request<{ conversation: CommunicationConversation; message: CommunicationMessage }>(
       `/api/communications/conversations/${encodeURIComponent(payload.conversationId)}/messages`,
-      { method: 'POST', body: JSON.stringify(payload) }
+      { method: 'POST', body: JSON.stringify(payload) },
     ),
 
   getCommunicationMessages: (params?: { channel?: CommunicationChannel; direction?: 'in' | 'out' }) => {
@@ -388,7 +400,7 @@ export const api = {
     if (params?.channel) qs.set('channel', params.channel);
     if (params?.direction) qs.set('direction', params.direction);
     return request<{ messages: CommunicationMessage[] }>(
-      `/api/communications/messages${qs.toString() ? `?${qs.toString()}` : ''}`
+      `/api/communications/messages${qs.toString() ? `?${qs.toString()}` : ''}`,
     );
   },
 
@@ -410,7 +422,87 @@ export const api = {
 
   getCommunicationHistory: (entityType: 'lead' | 'customer', entityId: number | string) =>
     request<CommunicationState>(
-      `/api/communications/history/${encodeURIComponent(entityType)}/${encodeURIComponent(String(entityId))}`
+      `/api/communications/history/${encodeURIComponent(entityType)}/${encodeURIComponent(String(entityId))}`,
     ),
-};
 
+  // Multi-domain CRM integration registry & event ingestion
+  getDomains: () => request<{ domains: CrmDomainIntegration[] }>('/api/domains'),
+  getDomainHealth: () => request<{ domains: DomainHealthSummary[] }>('/api/domains/health'),
+  createDomain: (payload: {
+    source_id: string;
+    name: string;
+    business_identity?: string;
+    active?: boolean;
+    permitted_event_types?: DomainEventType[];
+    secret?: string;
+  }) =>
+    request<{ domain: CrmDomainIntegration }>('/api/domains', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateDomain: (id: string, patch: Partial<CrmDomainIntegration>) =>
+    request<{ domain: CrmDomainIntegration }>(`/api/domains/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  deleteDomain: (id: string) =>
+    request<{ ok: boolean }>(`/api/domains/${id}`, {
+      method: 'DELETE',
+    }),
+  getDomainEvents: (sourceId: string) =>
+    request<{ events: CrmIntegrationEvent[] }>(`/api/domains/${encodeURIComponent(sourceId)}/events`),
+
+  // Google AdSense + GA4
+  getAdsenseAccounts: () => request<{ accounts: AdsenseAccount[] }>('/api/adsense/accounts'),
+
+  getAdsenseSites: (accountId: string) =>
+    request<{ sites: AdsenseSite[] }>(`/api/adsense/accounts/${encodeURIComponent(accountId)}/sites`),
+
+  createAdsenseSite: (payload: { accountId: string; domain: string }) =>
+    request<{ site: AdsenseSite }>(`/api/adsense/accounts/${encodeURIComponent(payload.accountId)}/sites`, {
+      method: 'POST',
+      body: JSON.stringify({ domain: payload.domain }),
+    }),
+
+  getAdsenseReport: (params: { accountId: string; startDate: string; endDate: string; siteId?: string }) => {
+    const qs = new URLSearchParams();
+    qs.set('startDate', params.startDate);
+    qs.set('endDate', params.endDate);
+    if (params.siteId) qs.set('siteId', params.siteId);
+    return request<{ report: AdsenseReport }>(
+      `/api/adsense/accounts/${encodeURIComponent(params.accountId)}/reports?${qs.toString()}`,
+    );
+  },
+
+  getGa4Properties: () => request<{ properties: Ga4Property[] }>('/api/ga4/properties'),
+
+  runGa4Report: (params: { propertyId: string; startDate: string; endDate: string }) =>
+    request<{ report: Ga4Report }>(`/api/ga4/properties/${encodeURIComponent(params.propertyId)}/report`, {
+      method: 'POST',
+      body: JSON.stringify({ startDate: params.startDate, endDate: params.endDate }),
+    }),
+
+  getAdsenseGa4Mappings: () =>
+    request<{ mappings: GoogleAdsenseGa4DomainMapping[] }>('/api/adsense-ga4/mappings'),
+
+  saveAdsenseGa4Mapping: (payload: {
+    domain: string;
+    sourceId: string;
+    adsenseAccountId?: string;
+    adsenseAccountName?: string;
+    adsenseSiteId?: string;
+    adsenseSiteName?: string;
+    ga4PropertyId?: string;
+    ga4PropertyName?: string;
+    active?: boolean;
+  }) =>
+    request<{ mapping: GoogleAdsenseGa4DomainMapping }>('/api/adsense-ga4/mappings', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  syncAdsenseGa4: () =>
+    request<{ results: GoogleAdsenseGa4SyncResult[] }>('/api/adsense-ga4/sync', {
+      method: 'POST',
+    }),
+};

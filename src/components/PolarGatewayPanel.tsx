@@ -29,10 +29,7 @@ function formatPolarCents(cents: number | null, currency: string): string {
   })}`;
 }
 
-export const PolarGatewayPanel: React.FC<PolarGatewayPanelProps> = ({
-  onNotify,
-  onRefreshState,
-}) => {
+export const PolarGatewayPanel: React.FC<PolarGatewayPanelProps> = ({ onNotify, onRefreshState }) => {
   const [overview, setOverview] = useState<PolarOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -149,7 +146,9 @@ export const PolarGatewayPanel: React.FC<PolarGatewayPanelProps> = ({
             <p className="text-[11px] text-slate-400">
               Strict True-Source Policy · Only confirmed entities from{' '}
               <span className="font-mono-num text-sky-300">api.polar.sh/v1</span> are listed
-              {overview?.verifiedAt ? ` · Verified ${new Date(overview.verifiedAt).toLocaleTimeString()}` : ''}
+              {overview?.verifiedAt
+                ? ` · Verified ${new Date(overview.verifiedAt).toLocaleTimeString()}`
+                : ''}
             </p>
           </div>
         </div>
@@ -188,10 +187,10 @@ export const PolarGatewayPanel: React.FC<PolarGatewayPanelProps> = ({
             POLAR_ACCESS_TOKEN not configured — 0 unconfirmed items listed
           </div>
           <p className="text-[11.5px] leading-relaxed text-amber-100/80">
-            Add <span className="font-mono-num font-semibold text-white">POLAR_ACCESS_TOKEN</span> (and optional{' '}
-            <span className="font-mono-num font-semibold text-white">POLAR_ORGANIZATION_ID</span>) in{' '}
-            <span className="font-semibold text-white">Settings &gt; Secrets</span> to preview live verified Polar
-            organizations, products, and orders.
+            Add <span className="font-mono-num font-semibold text-white">POLAR_ACCESS_TOKEN</span> (and
+            optional <span className="font-mono-num font-semibold text-white">POLAR_ORGANIZATION_ID</span>) in{' '}
+            <span className="font-semibold text-white">Settings &gt; Secrets</span> to preview live verified
+            Polar organizations, products, and orders.
           </p>
         </div>
       ) : (
@@ -375,12 +374,10 @@ export const PolarGatewayPanel: React.FC<PolarGatewayPanelProps> = ({
 
             {overview.products.length === 0 ? (
               <div className="rounded-xl border border-dashed border-sky-400/25 bg-[#071127]/70 p-4 text-xs space-y-1">
-                <div className="font-semibold text-white">
-                  0 Verified Products Confirmed on Polar
-                </div>
+                <div className="font-semibold text-white">0 Verified Products Confirmed on Polar</div>
                 <p className="text-[11px] text-slate-400">
-                  Unconfirmed or local placeholder product items are strictly suppressed. Publish a
-                  product above or create one in your Polar organization to preview verified SKUs here.
+                  Unconfirmed or local placeholder product items are strictly suppressed. Publish a product
+                  above or create one in your Polar organization to preview verified SKUs here.
                 </p>
               </div>
             ) : (

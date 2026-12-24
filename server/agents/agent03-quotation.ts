@@ -39,21 +39,23 @@ export class QuotationAgent extends BaseAgent {
     console.log(`[Agent 03] Generating quotation for lead ${leadId}`);
 
     const state = await loadDb();
-    const lead = state.leads.find(l => l.id === leadId);
+    const lead = state.leads.find((l) => l.id === leadId);
     if (!lead) throw new Error(`Lead ${leadId} not found`);
 
     // Analyze requirements and select products/services
     const analysis = await this.analyzeRequirements(lead);
-    
+
     // Fetch current pricing from catalog
-    const pricing = await this.fetchPricing((analysis.products as Array<{ sku: string; quantity: number }>) ?? []);
-    
+    const pricing = await this.fetchPricing(
+      (analysis.products as Array<{ sku: string; quantity: number }>) ?? [],
+    );
+
     // Calculate totals, taxes, discounts
     const quotation = await this.buildQuotation(leadId, lead, analysis, pricing);
-    
+
     // Store quotation
     await this.storeQuotation(leadId, quotation);
-    
+
     // Update lead
     const { mutateUpdateLead } = await import('../db.ts');
     await mutateUpdateLead(leadId, {
@@ -95,12 +97,23 @@ Return JSON:
 
     const result = await this.nvidiaJson(
       'You are a senior solutions architect. Analyze customer requirements and recommend the optimal product/service mix with clear rationale.',
-      prompt
+      prompt,
     );
-    return result ?? { products: [], services: [], deliveryTimeline: '8-12 weeks', implementationApproach: '', assumptions: [], risks: [] };
+    return (
+      result ?? {
+        products: [],
+        services: [],
+        deliveryTimeline: '8-12 weeks',
+        implementationApproach: '',
+        assumptions: [],
+        risks: [],
+      }
+    );
   }
 
-  private async fetchPricing(products: Array<{ sku: string; quantity: number }>): Promise<Record<string, { price: number; floor: number }>> {
+  private async fetchPricing(
+    products: Array<{ sku: string; quantity: number }>,
+  ): Promise<Record<string, { price: number; floor: number }>> {
     // In production, fetch from pricing service/catalog
     // For now, return mock pricing
     const pricing: Record<string, { price: number; floor: number }> = {};
@@ -110,10 +123,16 @@ Return JSON:
     return pricing;
   }
 
-  private async buildQuotation(leadId: number, lead: Lead, analysis: Record<string, any>, pricing: Record<string, { price: number; floor: number }>): Promise<Record<string, unknown>> {
-    const products = (analysis.products as Array<{ sku: string; quantity: number; rationale?: string }>) ?? [];
+  private async buildQuotation(
+    leadId: number,
+    lead: Lead,
+    analysis: Record<string, any>,
+    pricing: Record<string, { price: number; floor: number }>,
+  ): Promise<Record<string, unknown>> {
+    const products =
+      (analysis.products as Array<{ sku: string; quantity: number; rationale?: string }>) ?? [];
     let subtotal = 0;
-    const items = products.map(p => {
+    const items = products.map((p) => {
       const price = pricing[p.sku]?.price ?? 0;
       const lineTotal = price * p.quantity;
       subtotal += lineTotal;
@@ -157,16 +176,15 @@ Return JSON:
   private async createProposal(payload: Record<string, unknown>): Promise<void> {
     const leadId = payload.leadId as number;
     console.log(`[Agent 03] Creating proposal for lead ${leadId}`);
-    
+
     // Generate detailed business proposal document
     // Similar to quotation but with more narrative, scope, milestones
   }
 
   private async reviseQuotation(payload: Record<string, unknown>): Promise<void> {
     const quotationId = payload.quotationId as string;
-    const changes = payload.changes as Record<string, unknown>;
     console.log(`[Agent 03] Revising quotation ${quotationId}`);
-    
+
     // Apply changes, recalculate, version control
   }
 
@@ -176,13 +194,13 @@ Return JSON:
     console.log(`[Agent 03] Submitting quotation ${quotationId} to lead ${leadId}`);
 
     const state = await loadDb();
-    const lead = state.leads.find(l => l.id === leadId);
+    const lead = state.leads.find((l) => l.id === leadId);
     if (!lead) throw new Error(`Lead ${leadId} not found`);
 
     // Send via approved channel (email, WhatsApp, portal)
     // Update quotation status
     await this.remember(`quotation-${quotationId}-status`, 'submitted', 90, ['quotation']);
-    
+
     const { mutateUpdateLead } = await import('../db.ts');
     await mutateUpdateLead(leadId, {
       stage: 'Quotation_Submitted',

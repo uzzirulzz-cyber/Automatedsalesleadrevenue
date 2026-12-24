@@ -121,7 +121,9 @@ export const TradeModal: React.FC<{
 
         <div className="pb-subtile rounded-xl p-3 flex items-center justify-between">
           <span className="text-slate-400">Order Settlement Total</span>
-          <span className="font-mono-num text-sm font-extrabold text-white">${formatMoney(totalUsd)} USD</span>
+          <span className="font-mono-num text-sm font-extrabold text-white">
+            ${formatMoney(totalUsd)} USD
+          </span>
         </div>
 
         <div className="flex justify-end gap-2">
@@ -136,9 +138,7 @@ export const TradeModal: React.FC<{
             type="submit"
             disabled={busy || qtyNum <= 0}
             className={`rounded-xl px-5 py-2 font-extrabold cursor-pointer ${
-              side === 'buy'
-                ? 'bg-emerald-500 text-[#031a0d]'
-                : 'bg-rose-500 text-white'
+              side === 'buy' ? 'bg-emerald-500 text-[#031a0d]' : 'bg-rose-500 text-white'
             }`}
           >
             {busy ? 'Settling...' : `Confirm ${side.toUpperCase()}`}
@@ -153,15 +153,19 @@ export const WalletTxModal: React.FC<{
   kind: 'deposit' | 'withdraw' | 'transfer';
   usdBalance: number;
   onClose: () => void;
-  onConfirm: (kind: 'deposit' | 'withdraw' | 'transfer', amount: number, destination: string) => Promise<void>;
+  onConfirm: (
+    kind: 'deposit' | 'withdraw' | 'transfer',
+    amount: number,
+    destination: string,
+  ) => Promise<void>;
 }> = ({ kind, usdBalance, onClose, onConfirm }) => {
   const [amount, setAmount] = useState('');
   const [destination, setDestination] = useState(
     kind === 'deposit'
       ? 'PlayBeat Merchant E-Wallet (pay@playbeat.digital)'
       : kind === 'withdraw'
-      ? 'PlayBeat Digital Corporate Settlement'
-      : 'Internal Treasury Allocation'
+        ? 'PlayBeat Digital Corporate Settlement'
+        : 'Internal Treasury Allocation',
   );
   const [busy, setBusy] = useState(false);
 
@@ -262,7 +266,7 @@ export const LeadFormModal: React.FC<{
           notes,
           whatsappVerified: true,
         },
-        editing?.id
+        editing?.id,
       );
       onClose();
     } finally {
@@ -563,7 +567,11 @@ export const EcosystemModal: React.FC<{
   onNavigate: (page: NavPage) => void;
 }> = ({ onClose, onNavigate }) => {
   const modules: Array<{ id: NavPage; name: string; desc: string }> = [
-    { id: 'trade', name: 'Digital Asset Exchange', desc: 'Live Coinbase spot quotes for BTC, ETH, SOL, XRP, BNB' },
+    {
+      id: 'trade',
+      name: 'Digital Asset Exchange',
+      desc: 'Live Coinbase spot quotes for BTC, ETH, SOL, XRP, BNB',
+    },
     { id: 'bi', name: 'Cloudflare Edge & BI', desc: 'Live Cloudflare Zones, D1 Databases, Workers & DNS' },
     { id: 'leadpulse', name: 'LeadPulse21 AI', desc: 'Verified Cloudflare D1 B2B leads, quotes & outreach' },
     { id: 'whatsapp', name: 'WhatsApp Business Hub', desc: 'Cloudflare D1 inbox & KV Meta Business status' },

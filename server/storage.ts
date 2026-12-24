@@ -1,4 +1,10 @@
-import { S3Client, GetObjectCommand, PutObjectCommand, DeleteObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
+import {
+  S3Client,
+  GetObjectCommand,
+  PutObjectCommand,
+  DeleteObjectCommand,
+  ListObjectsV2Command,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 const BUCKET = process.env.AWS_BUCKET_NAME || 'uploads';
@@ -28,11 +34,20 @@ export interface UploadedObject {
   contentType: string;
 }
 
-export async function uploadObject(key: string, body: Buffer | Uint8Array | string, contentType = 'application/octet-stream'): Promise<UploadedObject | null> {
+export async function uploadObject(
+  key: string,
+  body: Buffer | Uint8Array | string,
+  contentType = 'application/octet-stream',
+): Promise<UploadedObject | null> {
   if (!client) return null;
   await client.send(new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: body, ContentType: contentType }));
   const url = `${process.env.AWS_ENDPOINT_URL_S3}/${BUCKET}/${key}`;
-  return { key, url, size: typeof body === 'string' ? Buffer.byteLength(body) : body.byteLength ?? 0, contentType };
+  return {
+    key,
+    url,
+    size: typeof body === 'string' ? Buffer.byteLength(body) : (body.byteLength ?? 0),
+    contentType,
+  };
 }
 
 export async function getObject(key: string): Promise<{ Body: Buffer; ContentType?: string } | null> {
@@ -51,10 +66,16 @@ export async function deleteObject(key: string): Promise<boolean> {
   return true;
 }
 
-export async function listObjects(prefix = ''): Promise<Array<{ Key: string; Size: number; LastModified: string }>> {
+export async function listObjects(
+  prefix = '',
+): Promise<Array<{ Key: string; Size: number; LastModified: string }>> {
   if (!client) return [];
   const res = await client.send(new ListObjectsV2Command({ Bucket: BUCKET, Prefix: prefix }));
-  return (res.Contents ?? []).map((o) => ({ Key: o.Key ?? '', Size: o.Size ?? 0, LastModified: o.LastModified?.toISOString() ?? '' }));
+  return (res.Contents ?? []).map((o) => ({
+    Key: o.Key ?? '',
+    Size: o.Size ?? 0,
+    LastModified: o.LastModified?.toISOString() ?? '',
+  }));
 }
 
 export async function getUploadUrl(key: string, contentType: string): Promise<string | null> {

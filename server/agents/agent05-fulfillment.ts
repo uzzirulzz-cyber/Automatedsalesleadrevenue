@@ -52,12 +52,12 @@ export class FulfillmentAgent extends BaseAgent {
     console.log(`[Agent 05] Starting fulfillment for lead ${leadId}, value $${dealValue}`);
 
     const state = await loadDb();
-    const lead = state.leads.find(l => l.id === leadId);
+    const lead = state.leads.find((l) => l.id === leadId);
     if (!lead) throw new Error(`Lead ${leadId} not found`);
 
     // Create project record
     const project = await this.createProjectRecord(lead, dealValue);
-    
+
     // Update lead
     const { mutateUpdateLead } = await import('../db.ts');
     await mutateUpdateLead(leadId, {
@@ -71,10 +71,10 @@ export class FulfillmentAgent extends BaseAgent {
 
   private async createProjectRecord(lead: Lead, dealValue: number): Promise<Record<string, unknown>> {
     const projectId = `PRJ-${Date.now().toString().slice(-8)}`;
-    
+
     // Determine fulfillment type based on products sold
-    const fulfillmentType = await this.determineFulfillmentType(lead);
-    
+    const fulfillmentType = await this.determineFulfillmentType();
+
     const project = {
       id: projectId,
       leadId: lead.id,
@@ -92,13 +92,12 @@ export class FulfillmentAgent extends BaseAgent {
 
     // Store project
     await this.remember(`project-${projectId}`, project, 365, ['project', `lead-${lead.id}`]);
-    
+
     return project;
   }
 
-  private async determineFulfillmentType(lead: Lead): Promise<string> {
+  private async determineFulfillmentType(): Promise<string> {
     // Analyze what was sold
-    const types = ['digital-product', 'subscription', 'software-implementation', 'consulting', 'physical-delivery', 'custom-project'];
     // In production, check quotation items
     return 'software-implementation'; // Default
   }
@@ -110,29 +109,30 @@ export class FulfillmentAgent extends BaseAgent {
   }
 
   private async assignDelivery(payload: Record<string, unknown>): Promise<void> {
-    const leadId = payload.leadId as number;
     const projectId = payload.projectId as string;
     console.log(`[Agent 05] Assigning delivery team for project ${projectId}`);
 
-    const project = await this.recall(`project-${projectId}`) as Record<string, unknown>;
+    const project = (await this.recall(`project-${projectId}`)) as Record<string, unknown>;
     if (!project) throw new Error(`Project ${projectId} not found`);
 
     // Match team based on fulfillment type and skills
     const team = await this.selectDeliveryTeam(project);
-    
+
     // Update project
     project.assignedTeam = team;
     project.status = 'assigned';
     await this.remember(`project-${projectId}`, project, 365, ['project']);
 
     // Create initial milestones
-    await this.createMilestones(projectId, team);
-    
+    await this.createMilestones(projectId);
+
     // Kick off
     await this.enqueue('track-milestones', { projectId }, 8);
   }
 
-  private async selectDeliveryTeam(project: Record<string, unknown>): Promise<Array<{ role: string; name: string; email: string }>> {
+  private async selectDeliveryTeam(
+    project: Record<string, unknown>,
+  ): Promise<Array<{ role: string; name: string; email: string }>> {
     const prompt = `Select optimal delivery team for project:
 Type: ${project.fulfillmentType}
 Value: $${project.dealValue}
@@ -150,12 +150,12 @@ Return JSON:
 
     const result = await this.nvidiaJson(
       'You are a resource manager. Assign the right team members based on project needs and expertise.',
-      prompt
+      prompt,
     );
     return (result?.team as Array<{ role: string; name: string; email: string }>) ?? [];
   }
 
-  private async createMilestones(projectId: string, team: Array<{ role: string }>): Promise<void> {
+  private async createMilestones(projectId: string): Promise<void> {
     const milestones = [
       { name: 'Kickoff & Requirements Finalization', dueOffset: 7, assigneeRole: 'Project Manager' },
       { name: 'Architecture & Design Approval', dueOffset: 14, assigneeRole: 'Solution Architect' },
@@ -167,7 +167,7 @@ Return JSON:
       { name: 'Handover & Documentation', dueOffset: 60, assigneeRole: 'Project Manager' },
     ];
 
-    const project = await this.recall(`project-${projectId}`) as Record<string, unknown>;
+    const project = (await this.recall(`project-${projectId}`)) as Record<string, unknown>;
     project.milestones = milestones.map((m, i) => ({
       id: `ms-${i + 1}`,
       name: m.name,
@@ -183,17 +183,17 @@ Return JSON:
     const projectId = payload.projectId as string;
     console.log(`[Agent 05] Tracking milestones for project ${projectId}`);
 
-    const project = await this.recall(`project-${projectId}`) as Record<string, unknown>;
+    const project = (await this.recall(`project-${projectId}`)) as Record<string, unknown>;
     if (!project) return;
 
     // Check each milestone
     const milestones = (project.milestones as Array<Record<string, unknown>>) ?? [];
     const now = new Date();
-    
+
     for (const ms of milestones) {
       const dueDate = new Date(ms.dueDate as string);
       const daysUntilDue = Math.ceil((dueDate.getTime() - now.getTime()) / 86400000);
-      
+
       if (daysUntilDue <= 3 && ms.status === 'pending') {
         // Send reminder to assignee
         await this.sendMilestoneReminder(projectId, ms);
@@ -206,7 +206,7 @@ Return JSON:
 
     // Communicate status to customer
     await this.enqueue('communicate-status', { projectId }, 5);
-    
+
     // Schedule next check
     await this.enqueue('track-milestones', { projectId }, 3);
   }
@@ -216,7 +216,10 @@ Return JSON:
     console.log(`[Agent 05] Reminder: ${milestone.name} due soon for project ${projectId}`);
   }
 
-  private async escalateOverdueMilestone(projectId: string, milestone: Record<string, unknown>): Promise<void> {
+  private async escalateOverdueMilestone(
+    projectId: string,
+    milestone: Record<string, unknown>,
+  ): Promise<void> {
     console.log(`[Agent 05] ESCALATION: ${milestone.name} overdue for project ${projectId}`);
     await this.enqueue('resolve-blocker', { projectId, milestoneId: milestone.id, type: 'overdue' }, 10);
   }
@@ -225,22 +228,22 @@ Return JSON:
     const projectId = payload.projectId as string;
     console.log(`[Agent 05] Communicating status for project ${projectId}`);
 
-    const project = await this.recall(`project-${projectId}`) as Record<string, unknown>;
+    const project = (await this.recall(`project-${projectId}`)) as Record<string, unknown>;
     if (!project) return;
 
     // Generate status report
     const report = await this.generateStatusReport(project);
-    
+
     // Send to customer (email, WhatsApp, portal)
     // In production, use communication channels
-    
+
     // Log communication
     await this.remember(`status-report-${projectId}-${Date.now()}`, report, 90, ['status', 'communication']);
   }
 
   private async generateStatusReport(project: Record<string, unknown>): Promise<Record<string, unknown>> {
     const milestones = (project.milestones as Array<Record<string, unknown>>) ?? [];
-    const completed = milestones.filter(m => m.status === 'completed').length;
+    const completed = milestones.filter((m) => m.status === 'completed').length;
     const total = milestones.length;
     const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
 
@@ -251,8 +254,8 @@ Return JSON:
       progressPct: progress,
       completedMilestones: completed,
       totalMilestones: total,
-      currentPhase: milestones.find(m => m.status === 'in_progress')?.name ?? 'Not Started',
-      nextMilestone: milestones.find(m => m.status === 'pending')?.name ?? 'Complete',
+      currentPhase: milestones.find((m) => m.status === 'in_progress')?.name ?? 'Not Started',
+      nextMilestone: milestones.find((m) => m.status === 'pending')?.name ?? 'Complete',
       risks: [],
       budgetStatus: 'on-track',
       timelineStatus: 'on-track',
@@ -273,13 +276,13 @@ Return JSON:
     const projectId = payload.projectId as string;
     console.log(`[Agent 05] Delivering project ${projectId}`);
 
-    const project = await this.recall(`project-${projectId}`) as Record<string, unknown>;
+    const project = (await this.recall(`project-${projectId}`)) as Record<string, unknown>;
     if (!project) return;
 
     // Verify all milestones complete
     const milestones = (project.milestones as Array<Record<string, unknown>>) ?? [];
-    const allComplete = milestones.every(m => m.status === 'completed');
-    
+    const allComplete = milestones.every((m) => m.status === 'completed');
+
     if (!allComplete) {
       console.warn(`[Agent 05] Project ${projectId} not ready for delivery - incomplete milestones`);
       return;
@@ -287,7 +290,7 @@ Return JSON:
 
     // Prepare deliverables
     const deliverables = await this.prepareDeliverables(project);
-    
+
     // Update project
     project.status = 'delivered';
     project.deliverables = deliverables;
@@ -298,13 +301,27 @@ Return JSON:
     await this.enqueue('obtain-acceptance', { projectId }, 8);
   }
 
-  private async prepareDeliverables(project: Record<string, unknown>): Promise<Array<Record<string, unknown>>> {
+  private async prepareDeliverables(
+    project: Record<string, unknown>,
+  ): Promise<Array<Record<string, unknown>>> {
     // Based on fulfillment type
     return [
-      { name: 'Source Code Repository', type: 'github', url: `https://github.com/playbeat/${project.customerCompany}-project` },
-      { name: 'Documentation', type: 'confluence', url: `https://playbeat.atlassian.net/wiki/${project.customerCompany}` },
+      {
+        name: 'Source Code Repository',
+        type: 'github',
+        url: `https://github.com/playbeat/${project.customerCompany}-project`,
+      },
+      {
+        name: 'Documentation',
+        type: 'confluence',
+        url: `https://playbeat.atlassian.net/wiki/${project.customerCompany}`,
+      },
       { name: 'Deployment Credentials', type: 'secure-note', note: 'Shared via secure channel' },
-      { name: 'Training Materials', type: 'video', url: `https://drive.playbeat.digital/${project.customerCompany}-training` },
+      {
+        name: 'Training Materials',
+        type: 'video',
+        url: `https://drive.playbeat.digital/${project.customerCompany}-training`,
+      },
     ];
   }
 
@@ -314,16 +331,16 @@ Return JSON:
 
     // In production, send acceptance form via DocuSign/email
     // For now, simulate
-    const accepted = await this.requestCustomerAcceptance(projectId);
-    
-    const project = await this.recall(`project-${projectId}`) as Record<string, unknown>;
+    const accepted = await this.requestCustomerAcceptance();
+
+    const project = (await this.recall(`project-${projectId}`)) as Record<string, unknown>;
     if (!project) return;
 
     if (accepted) {
       project.status = 'accepted';
       project.acceptedAt = new Date().toISOString();
       await this.remember(`project-${projectId}`, project, 365, ['project']);
-      
+
       // Close project
       await this.enqueue('close-project', { projectId }, 8);
     } else {
@@ -334,7 +351,7 @@ Return JSON:
     }
   }
 
-  private async requestCustomerAcceptance(projectId: string): Promise<boolean> {
+  private async requestCustomerAcceptance(): Promise<boolean> {
     // Simulate
     return Math.random() > 0.2;
   }
@@ -343,7 +360,7 @@ Return JSON:
     const projectId = payload.projectId as string;
     console.log(`[Agent 05] Closing project ${projectId}`);
 
-    const project = await this.recall(`project-${projectId}`) as Record<string, unknown>;
+    const project = (await this.recall(`project-${projectId}`)) as Record<string, unknown>;
     if (!project) return;
 
     project.status = 'closed_won';
@@ -352,21 +369,26 @@ Return JSON:
 
     // Record customer satisfaction
     await this.recordSatisfaction(project);
-    
+
     // Identify upsell/renewal opportunities
     await this.identifyUpsellOpportunities(project);
   }
 
   private async recordSatisfaction(project: Record<string, unknown>): Promise<void> {
     // Send NPS/CSAT survey
-    await this.remember(`satisfaction-${project.id}`, {
-      projectId: project.id,
-      customerName: project.customerName,
-      customerCompany: project.customerCompany,
-      score: Math.floor(Math.random() * 3) + 8, // 8-10
-      feedback: 'Positive experience',
-      surveyedAt: new Date().toISOString(),
-    }, 365, ['satisfaction', 'nps']);
+    await this.remember(
+      `satisfaction-${project.id}`,
+      {
+        projectId: project.id,
+        customerName: project.customerName,
+        customerCompany: project.customerCompany,
+        score: Math.floor(Math.random() * 3) + 8, // 8-10
+        feedback: 'Positive experience',
+        surveyedAt: new Date().toISOString(),
+      },
+      365,
+      ['satisfaction', 'nps'],
+    );
   }
 
   private async identifyUpsellOpportunities(project: Record<string, unknown>): Promise<void> {

@@ -42,14 +42,18 @@ function getStoreEnv() {
   };
 }
 
-async function fetchCfKvCatalog(accountId: string, namespaceId: string, token: string): Promise<RawKvCatalog | null> {
+async function fetchCfKvCatalog(
+  accountId: string,
+  namespaceId: string,
+  token: string,
+): Promise<RawKvCatalog | null> {
   if (!accountId || !namespaceId || !token) return null;
   try {
     const res = await fetch(
       `${CF_API_BASE}/accounts/${accountId}/storage/kv/namespaces/${namespaceId}/values/${encodeURIComponent('pb:catalog:v1')}`,
       {
         headers: { Authorization: `Bearer ${token}` },
-      }
+      },
     );
     if (!res.ok) return null;
     const text = await res.text();
@@ -64,7 +68,7 @@ async function fetchCfKvCatalog(accountId: string, namespaceId: string, token: s
 async function fetchGithubRepoMeta(
   repo: string,
   branch: string,
-  token: string
+  token: string,
 ): Promise<StorefrontOverview['github']> {
   const base: StorefrontOverview['github'] = {
     configured: Boolean(token),
@@ -125,7 +129,7 @@ async function fetchGithubRepoMeta(
 async function fetchGithubCatalogJson(
   repo: string,
   branch: string,
-  token: string
+  token: string,
 ): Promise<RawKvCatalog | null> {
   if (!token) return null;
   try {
@@ -137,7 +141,7 @@ async function fetchGithubCatalogJson(
           Accept: 'application/vnd.github.raw+json',
           'User-Agent': 'PlayBeat-Global-Ecosystem',
         },
-      }
+      },
     );
     if (!res.ok) return null;
     const parsed = (await res.json()) as RawKvCatalog;
@@ -149,7 +153,7 @@ async function fetchGithubCatalogJson(
 
 function normalizeDigitalProduct(
   raw: Record<string, any>,
-  sourceLabel: string
+  sourceLabel: string,
 ): StorefrontDigitalProduct | null {
   const sku = String(raw.sku || '').trim();
   const name = String(raw.name || '').trim();
@@ -182,7 +186,7 @@ function normalizeDigitalProduct(
 
 function normalizeBusinessService(
   raw: Record<string, any>,
-  sourceLabel: string
+  sourceLabel: string,
 ): StorefrontBusinessService | null {
   const sku = String(raw.sku || raw.id || '').trim();
   const name = String(raw.name || '').trim();
@@ -199,9 +203,7 @@ function normalizeBusinessService(
     optionalUsd: Number(raw.optionalUsd || 0),
     packageLevel: String(raw.packageLevel || 'Enterprise'),
     deliveryTime: String(raw.deliveryTime || 'Custom'),
-    deliverables: Array.isArray(raw.deliverables)
-      ? raw.deliverables.map((d: unknown) => String(d))
-      : [],
+    deliverables: Array.isArray(raw.deliverables) ? raw.deliverables.map((d: unknown) => String(d)) : [],
     featured: Boolean(raw.featured),
     source: sourceLabel,
   };
@@ -209,7 +211,7 @@ function normalizeBusinessService(
 
 function normalizeLiveTvChannel(
   raw: Record<string, any>,
-  sourceLabel: string
+  sourceLabel: string,
 ): StorefrontLiveTvChannel | null {
   const id = String(raw.id || '').trim();
   const name = String(raw.name || '').trim();
@@ -245,7 +247,7 @@ export async function loadVerifiedStorefrontCatalog(force = false): Promise<Stor
 
   let activeRaw = kvCatalog;
   let sourceLabel = `Cloudflare KV · playbeat-digital-kv (${env.cfKvId.slice(0, 8)}…)`;
-  let kvVerified = Boolean(kvCatalog);
+  const kvVerified = Boolean(kvCatalog);
 
   if (!activeRaw && env.githubToken) {
     const ghCatalog = await fetchGithubCatalogJson(env.repo, env.branch, env.githubToken);
@@ -317,9 +319,10 @@ export async function queryVerifiedStorefrontProducts(params: {
   const entry = await loadVerifiedStorefrontCatalog(false);
   const query = (params.q || '').trim().toLowerCase();
   const category = (params.category || '').trim().toLowerCase();
-  const maxPrice = typeof params.maxPriceUsd === 'number' && Number.isFinite(params.maxPriceUsd) && params.maxPriceUsd > 0
-    ? params.maxPriceUsd
-    : null;
+  const maxPrice =
+    typeof params.maxPriceUsd === 'number' && Number.isFinite(params.maxPriceUsd) && params.maxPriceUsd > 0
+      ? params.maxPriceUsd
+      : null;
 
   const filtered = entry.digitalProducts.filter((item) => {
     if (category && category !== 'all' && item.category.toLowerCase() !== category) {
@@ -329,7 +332,8 @@ export async function queryVerifiedStorefrontProducts(params: {
       return false;
     }
     if (query) {
-      const hay = `${item.name} ${item.sku} ${item.publicCode} ${item.platform} ${item.category} ${item.description}`.toLowerCase();
+      const hay =
+        `${item.name} ${item.sku} ${item.publicCode} ${item.platform} ${item.category} ${item.description}`.toLowerCase();
       if (!hay.includes(query)) return false;
     }
     return true;

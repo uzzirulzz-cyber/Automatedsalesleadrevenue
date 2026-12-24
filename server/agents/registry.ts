@@ -88,7 +88,7 @@ export function getAgentCapabilities(agentId: AgentId): AgentCapability[] {
 }
 
 export function isCapabilityAvailable(agentId: AgentId, capabilityName: string): boolean {
-  return AGENT_CAPABILITIES[agentId]?.some(c => c.name === capabilityName) ?? false;
+  return AGENT_CAPABILITIES[agentId]?.some((c) => c.name === capabilityName) ?? false;
 }
 
 export function getOrchestrationConfig(): OrchestrationConfig {
@@ -104,7 +104,9 @@ export function getActiveAgentCount(): number {
 }
 
 export function getSystemHealth(): { healthy: number; degraded: number; unhealthy: number; total: number } {
-  let healthy = 0, degraded = 0, unhealthy = 0;
+  let healthy = 0,
+    degraded = 0,
+    unhealthy = 0;
   for (const hb of agentHeartbeats.values()) {
     if (hb.status === 'healthy') healthy++;
     else if (hb.status === 'degraded') degraded++;

@@ -52,7 +52,6 @@
 - Never expose tokens, PINs, customer contact details, or payment secrets in logs or issue comments.
 - Do not merge or deploy until CI and staging acceptance criteria pass.
 
-
 ## Implemented on the repair branch
 
 - Added lifecycle guards for agent startup, partial-start rollback, overlapping orchestration ticks, and overlapping per-agent task execution.

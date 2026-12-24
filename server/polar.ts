@@ -1,9 +1,4 @@
-import type {
-  PolarOrder,
-  PolarOrganization,
-  PolarOverview,
-  PolarProduct,
-} from '../src/types.ts';
+import type { PolarOrder, PolarOrganization, PolarOverview, PolarProduct } from '../src/types.ts';
 
 const POLAR_API_BASE = 'https://api.polar.sh/v1';
 const SAFE_UUID_RE = /^[a-zA-Z0-9-]{8,64}$/;
@@ -14,7 +9,7 @@ function getPolarToken(): string {
 
 async function polarRequest<T>(
   path: string,
-  options: { method?: 'GET' | 'POST'; body?: unknown } = {}
+  options: { method?: 'GET' | 'POST'; body?: unknown } = {},
 ): Promise<T> {
   const token = getPolarToken();
   if (!token) {
@@ -41,8 +36,8 @@ async function polarRequest<T>(
     const detailMsg = Array.isArray(data.detail)
       ? data.detail[0]?.msg
       : typeof data.detail === 'string'
-      ? data.detail
-      : data.error_description || data.error;
+        ? data.detail
+        : data.error_description || data.error;
     throw new Error(detailMsg || `Polar API request failed (${res.status})`);
   }
 
@@ -71,7 +66,7 @@ export async function getPolarVerifiedOverview(): Promise<PolarOverview> {
     const [orgsRes, prodsRes, ordersRes] = await Promise.all([
       polarRequest<{ items?: Array<Record<string, any>> }>('/organizations'),
       polarRequest<{ items?: Array<Record<string, any>> }>(
-        `/products?is_archived=false${orgQuery ? `&organization_id=${orgFilter}` : ''}`
+        `/products?is_archived=false${orgQuery ? `&organization_id=${orgFilter}` : ''}`,
       ),
       polarRequest<{ items?: Array<Record<string, any>> }>(`/orders${orgQuery}`),
     ]);

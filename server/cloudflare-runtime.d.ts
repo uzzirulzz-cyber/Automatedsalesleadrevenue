@@ -1,6 +1,7 @@
 interface D1PreparedStatementLike {
   bind(...values: unknown[]): D1PreparedStatementLike;
   first<T>(): Promise<T | null>;
+  all<T>(): Promise<{ results: T[] }>;
   run(): Promise<{ success: boolean }>;
 }
 
@@ -30,7 +31,7 @@ declare module 'cloudflare:node' {
     fetch(
       request: Request,
       env: CloudflareWorkerEnvironment,
-      ctx: CloudflareExecutionContextLike
+      ctx: CloudflareExecutionContextLike,
     ): Promise<Response>;
   };
 }

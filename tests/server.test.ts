@@ -34,9 +34,7 @@ describe('Express API', () => {
     const trade = await request(app)
       .post('/api/trade')
       .send({ side: 'buy', symbol: 'BTC', quantity: '0.5', unitPrice: 100 });
-    const lead = await request(app)
-      .post('/api/leads')
-      .send({ name: 'Ada', email: 'not-an-email', id: 1 });
+    const lead = await request(app).post('/api/leads').send({ name: 'Ada', email: 'not-an-email', id: 1 });
 
     expect(trade.status).toBe(400);
     expect(trade.body.error).toMatch(/quantity/i);
