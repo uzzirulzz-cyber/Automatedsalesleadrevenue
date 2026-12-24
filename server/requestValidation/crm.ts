@@ -220,9 +220,8 @@ export function parseSettingsPatch(input: unknown): RequestValidation<Partial<Wo
     const config = input.leadGeneration;
     if (!isBoundedString(config.region, 120, false) || !isBoundedString(config.industry, 120, false)) return invalid('Lead generation region and industry are required.');
     if (!isFiniteNumberBetween(config.maxResults, 1, 100)) return invalid('Lead generation maxResults must be between 1 and 100.');
-    if (!isFiniteNumberBetween(config.minimumScore, 0, 100)) return invalid('Lead generation minimumScore must be between 0 and 100.');
     if (typeof config.requireEmail !== 'boolean' || typeof config.requireWhatsApp !== 'boolean') return invalid('Lead generation contact requirements must be boolean.');
-    settings.leadGeneration = { region: config.region.trim(), industry: config.industry.trim(), maxResults: Math.round(config.maxResults), minimumScore: Math.round(config.minimumScore), requireEmail: config.requireEmail, requireWhatsApp: config.requireWhatsApp };
+    settings.leadGeneration = { region: config.region.trim(), industry: config.industry.trim(), maxResults: Math.round(config.maxResults), requireEmail: config.requireEmail, requireWhatsApp: config.requireWhatsApp };
   }
   if (Object.keys(settings).length === 0) {
     return invalid('At least one supported setting is required.');
