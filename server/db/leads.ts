@@ -28,6 +28,14 @@ export async function mutateCreateLead(
     createdAt: new Date().toISOString().slice(0, 10),
     ...(payload.website ? { website: String(payload.website) } : {}),
     ...(payload.source ? { source: String(payload.source) } : {}),
+    ...(payload.contactRole ? { contactRole: String(payload.contactRole) } : {}),
+    ...(payload.whatsapp ? { whatsapp: String(payload.whatsapp) } : {}),
+    ...(payload.whatsappStatus ? { whatsappStatus: payload.whatsappStatus } : {}),
+    ...(payload.emailStatus ? { emailStatus: payload.emailStatus } : {}),
+    ...(payload.city ? { city: String(payload.city) } : {}),
+    ...(payload.need ? { need: String(payload.need) } : {}),
+    ...(payload.needEvidence ? { needEvidence: String(payload.needEvidence) } : {}),
+    ...(payload.sourceUrl ? { sourceUrl: String(payload.sourceUrl) } : {}),
   };
 
   state.leads.unshift(newLead);
