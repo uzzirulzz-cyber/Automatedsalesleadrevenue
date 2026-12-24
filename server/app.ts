@@ -216,20 +216,29 @@ async function createApp(cfEnv: any = null): Promise<Express> {
     res.status(404).json({ error: 'API route not found.' });
   });
 
-  if (!isProd) {
-    const vitePackage = 'vite';
-    const { createServer } = await import(vitePackage);
-    const vite = await createServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', async (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
+  // A Worker has no filesystem and no Vite dev server: the SPA is served by the Assets
+  // binding (server/worker/handler.ts falls through to env.ASSETS.fetch). NODE_ENV from
+  // wrangler [vars] is not guaranteed to be readable at module-eval time, so the runtime
+  // is decided from the bindings themselves.
+  const isWorkerRuntime =
+    Boolean(salesEnv?.ASSETS || salesEnv?.DB) || process.env.CLOUDFLARE_WORKER === 'true';
+
+  if (!isWorkerRuntime) {
+    if (!isProd) {
+      const vitePackage = 'vite';
+      const { createServer } = await import(vitePackage);
+      const vite = await createServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distDir = path.resolve(process.cwd(), 'dist');
+      app.use(express.static(distDir));
+      app.get('*', async (_req, res) => {
+        res.sendFile(path.join(distDir, 'index.html'));
+      });
+    }
   }
 
   return app;
