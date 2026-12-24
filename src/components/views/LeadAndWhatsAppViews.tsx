@@ -76,7 +76,10 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
         l.company.toLowerCase().includes(q) ||
         l.country.toLowerCase().includes(q) ||
         l.industry.toLowerCase().includes(q) ||
-        l.email.toLowerCase().includes(q)
+        l.email.toLowerCase().includes(q) ||
+        l.phone.toLowerCase().includes(q) ||
+        (l.whatsapp || '').toLowerCase().includes(q) ||
+        (l.need || '').toLowerCase().includes(q)
       );
     });
   }, [state.leads, search, stageFilter]);
@@ -326,7 +329,7 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
                       )}
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      {lead.company} · {lead.email}
+                      {lead.company} · {lead.contactRole || 'Decision-maker not identified'}
                     </div>
                   </td>
                   <td className="py-3 pr-3">
@@ -334,7 +337,7 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
                     <div className="text-[10px] text-amber-300">{lead.emailStatus || 'unknown'}</div>
                   </td>
                   <td className="py-3 pr-3">
-                    <div className="text-slate-200">{lead.whatsapp || lead.phone || 'Not found'}</div>
+                    <div className="text-slate-200">{lead.whatsapp || (lead.phone && lead.phone !== '—' ? lead.phone : 'Not found')}</div>
                     <div className="text-[10px] text-amber-300">{lead.whatsappStatus || 'not verified'}</div>
                   </td>
                   <td className="max-w-56 py-3 pr-3">
