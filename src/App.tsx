@@ -406,6 +406,17 @@ export default function App() {
     }
   };
 
+  const handleSaveLeadGeneration = async (config: { region: string; industry: string; maxResults: number; minimumScore: number; requireEmail: boolean; requireWhatsApp: boolean }) => {
+    try {
+      const updated = await api.updateSettings({ leadGeneration: config });
+      setState(updated);
+      notify('success', 'Lead generation settings saved.');
+    } catch (err: any) {
+      notify('error', err.message || 'Unable to save lead generation settings.');
+      throw err;
+    }
+  };
+
   const handleDiscoverLeads = async (config: { region: string; industry: string; maxResults: number; minimumScore: number; requireEmail: boolean; requireWhatsApp: boolean }) => {
     try {
       const saved = await api.updateSettings({ leadGeneration: config });
@@ -687,6 +698,7 @@ export default function App() {
               scoringLeadId={scoringLeadId}
               leadGeneration={state.settings.leadGeneration}
               onDiscoverLeads={handleDiscoverLeads}
+              onSaveLeadGeneration={handleSaveLeadGeneration}
             />
           )}
 
