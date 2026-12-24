@@ -17,7 +17,7 @@ export interface WorkspaceSettings {
     region: string;
     industry: string;
     maxResults: number;
-    minimumScore: number;
+    
     requireEmail: boolean;
     requireWhatsApp: boolean;
   };
