@@ -72,6 +72,7 @@ describe('sales agent routes (fake D1)', () => {
     expect(res.status).toBe(200);
     expect(res.body.day).toBe('2020-01-01');
     expect(res.body.tasks).toHaveLength(9);
+    expect(res.body.metrics).toMatchObject({ confirmedSalesToday: 0, verifiedRevenueUsdt: 0, openQuotes: 0 });
     expect(res.body.targets.find((t: any) => t.name === 'Verified revenue today')).toMatchObject({
       actual: 0,
       target: 5000,
