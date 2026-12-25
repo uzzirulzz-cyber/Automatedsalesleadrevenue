@@ -67,7 +67,21 @@ describe('mergeCloudflareIntoState', () => {
     });
 
     const pendingOrder = txs.find((t) => t.id === 'order-2') as Transaction;
-    expect(pendingOrder.status).toBe('pending'); // 'Pending' has no 'PAID' substring after uppercase
+    expect(pendingOrder.status).toBe('pending');
+  });
+
+  it('does not mark pending, rejected, amount-mismatched or UNPAID records completed', () => {
+    const eco = makeEco();
+    const payment = eco.wallets.payments[0];
+    eco.wallets.payments.push(
+      { ...payment, id: 'pending', status: 'pending' },
+      { ...payment, id: 'mismatch', amountOnchain: 1 },
+    );
+    eco.wallets.orders.push({ ...eco.wallets.orders[0], orderId: 'unpaid', status: 'UNPAID' });
+    const rows = mergeCloudflareIntoState(makeBase(), eco).txs;
+    expect(rows.find((t) => t.id === 'pending')?.status).toBe('pending');
+    expect(rows.find((t) => t.id === 'mismatch')?.status).toBe('failed');
+    expect(rows.find((t) => t.id === 'unpaid')?.status).toBe('pending');
   });
 
   it('builds zone, D1 and worker device nodes with the expected status mapping', () => {
@@ -146,7 +160,7 @@ describe('mergeCloudflareIntoState', () => {
     expect(merged.wallet.assets.USDT).toBe(500);
   });
 
-  it('zeroes base settings counters and sums baseRevenue30d from CF wallets', () => {
+  it('zeroes base settings counters and keeps USD and USDT separate', () => {
     const merged = mergeCloudflareIntoState(makeBase(), makeEco());
     expect(merged.settings).toMatchObject({
       organization: 'PlayBeat Digital',
@@ -155,7 +169,7 @@ describe('mergeCloudflareIntoState', () => {
       baseVerifiedCount: 0,
       baseQualifiedCount: 0,
       baseActiveCampaigns: 0,
-      baseRevenue30d: 1750, // settledUsdOrders 1250 + verifiedUsdtBalance 500
+      baseRevenue30d: 1250, // USD only; USDT has its own balance
     });
   });
 
