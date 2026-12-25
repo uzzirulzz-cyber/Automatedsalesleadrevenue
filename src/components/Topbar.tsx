@@ -228,17 +228,17 @@ export const Topbar: React.FC<TopbarProps> = ({
           <button
             type="button"
             onClick={() => onQuickAction('trade')}
-            className="flex items-center gap-1.5 rounded-lg border border-sky-400/20 bg-sky-500/10 px-2.5 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/20 transition whitespace-nowrap cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg premium-quick-trade border px-2.5 py-1.5 text-xs font-bold transition whitespace-nowrap cursor-pointer"
           >
-            <ArrowUpDown className="h-3.5 w-3.5 text-sky-400" />
+            <ArrowUpDown className="h-3.5 w-3.5" />
             <span>Quick Trade</span>
           </button>
           <button
             type="button"
             onClick={() => onQuickAction('lead')}
-            className="flex items-center gap-1.5 rounded-lg border border-emerald-400/20 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/20 transition whitespace-nowrap cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg premium-new-lead border px-2.5 py-1.5 text-xs font-bold transition whitespace-nowrap cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5 text-emerald-400" />
+            <Plus className="h-3.5 w-3.5" />
             <span>New Lead</span>
           </button>
         </div>
