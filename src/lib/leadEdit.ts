@@ -1,5 +1,14 @@
 import type { Lead } from '../types';
 
+/** An unpriced lead is zero, not an invented commercial estimate. */
+export function parseLeadDealValue(value: string): number {
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0 || amount > 1_000_000_000_000) {
+    throw new Error('Enter a non-negative deal value within the supported limit.');
+  }
+  return amount;
+}
+
 /** Only patch fields that the operator actually changed; never invent verification or value. */
 export function buildLeadEditPatch(
   original: Lead,

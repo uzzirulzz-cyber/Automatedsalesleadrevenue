@@ -1,5 +1,6 @@
 import type {
   Lead,
+  CrmPipelineCard,
   RepQueue,
   LegacyRecoverySummary,
   LegacyReconcileResult,
@@ -30,6 +31,8 @@ export const flowApi = {
   // ---------------------------------------------------------------------------
   // Sales flow — lead-to-revenue operator workflow (/api/flow/*)
   // ---------------------------------------------------------------------------
+
+  getCrmPipeline: () => request<{ cards: CrmPipelineCard[] }>('/api/flow/crm-pipeline'),
 
   getFlowQueue: (params?: { repId?: string; horizonDays?: number }) => {
     const qs = new URLSearchParams();

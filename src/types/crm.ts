@@ -178,8 +178,6 @@ export interface EcosystemState extends SalesFlowCollections {
     ledger: PointsEntry[];
   };
   leads: Lead[];
-  /** Response-only projection; raw source contacts remain in leads. */
-  crmPipeline?: CrmPipelineCard[];
   txs: Transaction[];
   campaigns: Campaign[];
   chats: WhatsAppChat[];

@@ -2,7 +2,7 @@ import type { CrmPipelineCard, EcosystemState, Lead } from '../types.ts';
 
 const LEGACY_SOURCE = 'Cloudflare D1 · playbeat-sales-agent';
 
-/** Read from the same persisted workflow deals as Revenue Flow, before merging the legacy snapshot.
+/** Read from the same tenant-scoped persisted workflow deals as Revenue Flow, never the raw snapshot.
  * Never infer a deal, payment, stage, consent or buyer acceptance from a source/contact record.
  */
 export function buildCrmPipeline(state: EcosystemState): CrmPipelineCard[] {

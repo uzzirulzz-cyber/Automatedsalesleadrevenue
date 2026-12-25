@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createOrg } from '../../server/tenant/identity.ts';
 import { ensureTenantState, tenantStateMeta } from '../../server/tenant/store.ts';
 import { listAudit } from '../../server/tenant/audit.ts';
-import { setupTenantHttp } from './httpFixture';
+import { setupTenantHttp, leadPayload } from './httpFixture';
 let fixture: Awaited<ReturnType<typeof setupTenantHttp>>;
 beforeAll(async () => {
   fixture = await setupTenantHttp();
@@ -50,6 +50,57 @@ describe('organization isolation', () => {
 
     const orgs = await bearer(tokens.betaAdmin).get('/api/tenant/orgs');
     expect(orgs.body.orgs.map((row: { slug: string }) => row.slug)).toEqual(['beta']);
+  });
+
+  it('reads the canonical CRM board only for the authorized tenant, preserving unpriced deals', async () => {
+    const { db, tokens, bearer, alphaOrgId, betaOrgId } = fixture;
+    const alpha = await bearer(tokens.alphaAdmin)
+      .post('/api/flow/leads/capture')
+      .send(
+        leadPayload('unpriced-crm-board@alpha.example', {
+          company: 'Unpriced Alpha buyer',
+          dealValue: 0,
+          source: 'public-rfp',
+        }),
+      );
+    const beta = await bearer(tokens.betaAdmin)
+      .post('/api/flow/leads/capture')
+      .send(
+        leadPayload('crm-board@beta.example', {
+          company: 'Beta buyer',
+          dealValue: 12345,
+          source: 'other-tenant',
+        }),
+      );
+    expect(alpha.status).toBe(201);
+    expect(beta.status).toBe(201);
+    const stateBefore = await tenantStateMeta(db, alphaOrgId);
+    const betaBefore = await tenantStateMeta(db, betaOrgId);
+    const alphaBoard = await bearer(tokens.alphaAdmin).get('/api/flow/crm-pipeline');
+    const betaBoard = await bearer(tokens.betaAdmin).get('/api/flow/crm-pipeline');
+    expect(alphaBoard.status).toBe(200);
+    expect(betaBoard.status).toBe(200);
+    expect(alphaBoard.body.cards).toContainEqual(
+      expect.objectContaining({
+        dealId: alpha.body.dealId,
+        leadId: alpha.body.leadId,
+        company: 'Unpriced Alpha buyer',
+        pipelineValue: 0,
+        stage: 'prospecting',
+      }),
+    );
+    expect(alphaBoard.body.cards.some((row: { company: string }) => row.company === 'Beta buyer')).toBe(
+      false,
+    );
+    expect(betaBoard.body.cards).toContainEqual(
+      expect.objectContaining({ company: 'Beta buyer', pipelineValue: 12345 }),
+    );
+    expect(
+      betaBoard.body.cards.some((row: { company: string }) => row.company === 'Unpriced Alpha buyer'),
+    ).toBe(false);
+    expect((await bearer(tokens.alphaAdmin, 'beta').get('/api/flow/crm-pipeline')).status).toBe(403);
+    expect(await tenantStateMeta(db, alphaOrgId)).toEqual(stateBefore);
+    expect(await tenantStateMeta(db, betaOrgId)).toEqual(betaBefore);
   });
 
   it('rejects a client-chosen organization the caller does not belong to', async () => {

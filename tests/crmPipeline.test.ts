@@ -3,7 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { Lead } from '../src/types.ts';
 import { buildCrmPipeline, groupCrmSourceRows, summarizeCrmPipeline } from '../src/lib/crmPipeline.ts';
-import { CrmCustomersView } from '../src/components/views/CrmCustomersView.tsx';
+import { CrmCustomersBoard, CrmCustomersView } from '../src/components/views/CrmCustomersView.tsx';
+import { parseLeadDealValue } from '../src/lib/leadEdit.ts';
+import { captureLead } from '../server/salesflow/intake.ts';
 import { reconcileLegacySalesLeads } from '../server/salesflow/legacyImport.ts';
 import { mergeCloudflareIntoState } from '../server/routes/mergeState.ts';
 import { revenueSummary } from '../server/salesflow/revenue.ts';
@@ -58,9 +60,10 @@ describe('CRM pipeline read projection', () => {
     expect(result).toMatchObject({ imported: 26, duplicateCandidates: 5 });
     const before = structuredClone({ base, eco });
     expect(eco.crm.leads.reduce((total, lead) => total + lead.dealValue, 0)).toBe(133490);
-    const hydrated = mergeCloudflareIntoState(base, eco);
+    // The legacy /api/state response is independent from the canonical tenant document.
+    const hydrated = mergeCloudflareIntoState(makeBase({ leads: [] }), eco);
     expect(hydrated.leads).toHaveLength(31);
-    const cards = hydrated.crmPipeline!;
+    const cards = buildCrmPipeline(base);
     expect(cards).toHaveLength(26);
     expect(cards.every((card) => card.stage === 'prospecting' && !card.leadMissing)).toBe(true);
     expect(new Set(cards.map((card) => card.company)).size).toBe(26);
@@ -81,8 +84,10 @@ describe('CRM pipeline read projection', () => {
   it('renders the actual CRM entry component with canonical count/value and grouped source rows', () => {
     const { eco, base } = fixture();
     const html = renderToStaticMarkup(
-      createElement(CrmCustomersView, {
-        state: mergeCloudflareIntoState(base, eco),
+      createElement(CrmCustomersBoard, {
+        state: mergeCloudflareIntoState(makeBase({ leads: [] }), eco),
+        cards: buildCrmPipeline(base),
+        onRefresh: vi.fn(),
         onAddLead: vi.fn(),
         onEditLead: vi.fn(),
         onStageChange: vi.fn(),
@@ -99,6 +104,37 @@ describe('CRM pipeline read projection', () => {
     expect(html).toContain('5 duplicate candidates grouped');
   });
 
+  it('does not report raw counts or invented zero while canonical data is unavailable', () => {
+    const { eco } = fixture();
+    const source = mergeCloudflareIntoState(makeBase({ leads: [] }), eco);
+    const html = renderToStaticMarkup(
+      createElement(CrmCustomersView, {
+        state: source,
+        onAddLead: vi.fn(),
+        onEditLead: vi.fn(),
+        onStageChange: vi.fn(),
+        onOpenSalesWorker: vi.fn(),
+      }),
+    );
+    expect(html).toContain('Loading canonical workflow deals');
+    expect(html).not.toContain('Open pipeline estimate');
+    expect(html).not.toContain('133,490');
+    const unavailable = renderToStaticMarkup(
+      createElement(CrmCustomersBoard, {
+        state: source,
+        cards: null,
+        loadError: 'Request failed',
+        onRefresh: vi.fn(),
+        onAddLead: vi.fn(),
+        onEditLead: vi.fn(),
+        onStageChange: vi.fn(),
+        onOpenSalesWorker: vi.fn(),
+      }),
+    );
+    expect(unavailable).toContain('Request failed');
+    expect(unavailable).not.toContain('Open pipeline estimate');
+  });
+
   it('preserves independent manual contacts and groups only non-demo legacy company candidates', () => {
     const contact = { ...makeLead(1, SOURCE), company: 'A & Co' };
     const duplicate = { ...contact, id: 2, company: 'a-co' };
@@ -111,6 +147,33 @@ describe('CRM pipeline read projection', () => {
       [demo],
       [blank],
     ]);
+  });
+
+  it('captures a native unpriced buyer request at zero without inflating the canonical estimate', () => {
+    const { base, eco } = fixture();
+    for (const value of ['0', '', '0.00']) expect(parseLeadDealValue(value)).toBe(0);
+    expect(parseLeadDealValue('125.50')).toBe(125.5);
+    for (const value of ['-1', 'abc', 'Infinity', '1000000000001']) {
+      expect(() => parseLeadDealValue(value)).toThrow();
+    }
+    const captured = captureLead(base, {
+      company: 'Native unpriced buyer request',
+      name: 'Public buyer request',
+      source: 'Public RFP',
+      dealValue: parseLeadDealValue('0'),
+      demo: false,
+    });
+    expect(captured.ok).toBe(true);
+    if (!captured.ok) throw new Error(captured.error);
+    expect(captured.lead.dealValue).toBe(0);
+    expect(captured.lead.consent?.status).toBe('unknown');
+    expect(captured.deal.pipelineValue).toBe(0);
+    const sourceState = mergeCloudflareIntoState(makeBase({ leads: [] }), eco);
+    expect(sourceState.leads).toHaveLength(31);
+    const cards = buildCrmPipeline(base);
+    expect(cards).toHaveLength(27);
+    expect(summarizeCrmPipeline(cards).open).toEqual([{ currency: 'USD', amount: 114740 }]);
+    expect(revenueSummary(base, { includeDemo: false }).perCurrency[0].pipelineValue).toBe(114740);
   });
 
   it('uses canonical deal amounts, omits demos, retains missing-contact deal totals and separates currencies', () => {
