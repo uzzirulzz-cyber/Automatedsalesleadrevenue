@@ -9,7 +9,7 @@ interface DashboardOpsProps {
 }
 
 export const DashboardOps: React.FC<DashboardOpsProps> = ({ state, cfEcosystem, onNavigate }) => {
-  const cfConnected = Boolean(cfEcosystem?.configured);
+  const cfConnected = Boolean(cfEcosystem?.configured && cfEcosystem.verifiedAt && !cfEcosystem.error);
   const onlineDevices = state.devices.filter((d) => d.status === 'online').length;
 
   return (
@@ -51,7 +51,7 @@ export const DashboardOps: React.FC<DashboardOpsProps> = ({ state, cfEcosystem, 
           >
             <Globe className="mx-auto h-5 w-5 text-sky-400" />
             <div className="font-mono-num mt-1.5 text-base font-bold text-white">
-              {cfEcosystem?.zones.length || 0}
+              {cfConnected ? cfEcosystem?.zones.length : '—'}
             </div>
             <div className="text-[10px] text-slate-400 leading-tight">CF Zones</div>
           </div>
@@ -61,7 +61,7 @@ export const DashboardOps: React.FC<DashboardOpsProps> = ({ state, cfEcosystem, 
           >
             <Database className="mx-auto h-5 w-5 text-violet-400" />
             <div className="font-mono-num mt-1.5 text-base font-bold text-white">
-              {cfEcosystem?.d1Databases.length || 0}
+              {cfConnected ? cfEcosystem?.d1Databases.length : '—'}
             </div>
             <div className="text-[10px] text-slate-400 leading-tight">D1 DBs</div>
           </div>
@@ -71,7 +71,7 @@ export const DashboardOps: React.FC<DashboardOpsProps> = ({ state, cfEcosystem, 
           >
             <CheckCircle2 className="mx-auto h-5 w-5 text-emerald-400" />
             <div className="mt-1.5 text-xs font-bold text-emerald-300">
-              {state.settings.amlAutoScreening ? 'AML Clear' : 'Manual'}
+              {state.settings.amlAutoScreening ? 'Auto screen' : 'Manual'}
             </div>
             <div className="text-[10px] text-slate-400 leading-tight">Compliance</div>
           </div>
@@ -81,7 +81,7 @@ export const DashboardOps: React.FC<DashboardOpsProps> = ({ state, cfEcosystem, 
           >
             <Monitor className="mx-auto h-5 w-5 text-amber-400" />
             <div className="font-mono-num mt-1.5 text-base font-bold text-amber-300">
-              {cfEcosystem?.workers.length || onlineDevices}
+              {cfConnected ? cfEcosystem?.workers.length : '—'}
             </div>
             <div className="text-[10px] text-slate-400 leading-tight">Workers</div>
           </div>

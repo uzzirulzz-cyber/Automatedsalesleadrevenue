@@ -67,12 +67,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   });
 
   return (
-    <div className="dashboard-shell space-y-4">
-      <div>
-        <h1 className="font-heading text-xl font-bold text-white">Executive overview</h1>
-        <p className="text-xs text-slate-400">
-          Treasury, customer activity, and platform operations in one view.
-        </p>
+    <div className="dashboard-shell premium-command-center space-y-3">
+      <div className="premium-command-heading">
+        <h1 className="font-heading text-xl font-bold text-white">Command Center</h1>
+        <p className="text-xs text-slate-400">Everything digital. One platform.</p>
       </div>
 
       {/* Row 0: KPI Summary Cards */}
@@ -85,7 +83,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       />
 
       {/* Main Row 1: Exchange | Business Operations | LeadPulse21 */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+      <div className="premium-primary-row grid grid-cols-1 gap-3 xl:grid-cols-12">
         <DashboardExchange
           markets={markets}
           selectedSymbol={selectedSymbol}
@@ -103,7 +101,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* Main Row 2: WhatsApp Hub | Wallet & Payments | AI Analytics */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+      <div className="premium-secondary-row grid grid-cols-1 gap-3 xl:grid-cols-12">
         <DashboardWhatsApp
           state={state}
           cfEcosystem={cfEcosystem}

@@ -159,7 +159,7 @@ export const RevenueFlowView: React.FC<RevenueFlowViewProps> = ({ onNotify }) =>
               color="text-white"
             />
             <MetricCard
-              label="Open quote value"
+              label="Remaining quote balance"
               buckets={buckets}
               pick={(b) => b.openQuoteValue}
               color="text-violet-300"

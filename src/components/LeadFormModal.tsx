@@ -1,4 +1,5 @@
 import { errorMessage } from '../lib/errorMessage';
+import { buildLeadEditPatch } from '../lib/leadEdit';
 import React, { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { api, type FlowLeadCaptureResult } from '../lib/api';
@@ -42,23 +43,18 @@ export const LeadFormModal: React.FC<{
     setCaptureError('');
     try {
       if (editing) {
-        // Existing /api/leads flow stays untouched for edits and current callers.
-        await onSave(
-          {
-            name: name.trim(),
-            company: company.trim(),
-            email: email.trim(),
-            phone: phone.trim(),
-            country: country.trim(),
-            industry,
-            stage,
-            dealValue: Number(dealValue) || 15000,
-            notes,
-            whatsappVerified: true,
-            source: source.trim() || undefined,
-          },
-          editing.id,
-        );
+        const patch = buildLeadEditPatch(editing, {
+          name,
+          company,
+          email,
+          phone,
+          country,
+          industry,
+          stage,
+          dealValue: Number(dealValue),
+          notes,
+        });
+        if (Object.keys(patch).length > 0) await onSave(patch, editing.id);
         onClose();
         return;
       }

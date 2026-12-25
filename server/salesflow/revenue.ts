@@ -10,7 +10,7 @@ import type {
   SourceBreakdown,
 } from '../../src/types.ts';
 import { aggregateAdMetric } from './analytics.ts';
-import { COLLECTED_STATUSES } from './payments.ts';
+import { COLLECTED_STATUSES, dealCollectionBalance } from './payments.ts';
 import { flow, nowIso, round2 } from './state.ts';
 
 export interface RevenueFilters {
@@ -57,15 +57,6 @@ export function revenueSummary(state: EcosystemState, filters: RevenueFilters = 
   const refunds = store.flowRefunds.filter(
     (refund) => dealIds.has(refund.dealId) && inRange(refund.refundedAt) && (includeDemo || !refund.demo),
   );
-  const openQuoteIds = new Set(
-    store.flowQuotes
-      .filter(
-        (quote) => (quote.status === 'approved' || quote.status === 'sent') && (includeDemo || !quote.demo),
-      )
-      .map((quote) => quote.id),
-  );
-  const paidDeals = new Set(payments.map((payment) => payment.dealId));
-
   const currencies = new Set<string>([
     ...deals.map((deal) => deal.currency),
     ...payments.map((payment) => payment.currency),
@@ -90,12 +81,11 @@ export function revenueSummary(state: EcosystemState, filters: RevenueFilters = 
       refunds: refundTotal,
       netCollected: round2(collected - refundTotal),
       openQuoteValue: round2(
-        store.flowQuotes
-          .filter(
-            (quote) =>
-              quote.currency === currency && openQuoteIds.has(quote.id) && !paidDeals.has(quote.dealId),
-          )
-          .reduce((sum, quote) => sum + quote.total, 0),
+        dealsIn
+          .filter((deal) => deal.stage !== 'closed_lost')
+          .map((deal) => dealCollectionBalance(state, deal))
+          .filter((balance) => balance.quote)
+          .reduce((sum, balance) => sum + balance.remaining, 0),
       ),
       dealsWon: closedWon.length,
       paymentsCount: bucketPayments.length,
@@ -204,7 +194,7 @@ export function revenueSummary(state: EcosystemState, filters: RevenueFilters = 
     adsense,
     adSpend,
     notes: [
-      'pipelineValue and openQuoteValue are an as-of snapshot; closedWonValue, collectedRevenue, refunds and funnel counts are limited to the selected range.',
+      'Pipeline and remaining quote balances are an as-of snapshot; closed-won, collected revenue, refunds and funnel counts use the selected date range. Quote balances are not necessarily presently due; verify milestone dates.',
       'collectedRevenue counts confirmed payments only; refunds are reported separately and netted in netCollected.',
       'Every amount stays in its recorded currency; no conversion is applied.',
     ],

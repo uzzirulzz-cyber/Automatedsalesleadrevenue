@@ -67,6 +67,7 @@ export async function sendMessage(
     body: input.body,
     status: 'sending',
     providerMessageId: undefined,
+    idempotencyKey,
     timestamp,
     leadId: input.leadId,
     customerId: input.customerId,
@@ -169,7 +170,9 @@ async function sendResendEmail(
     }
 
     const data = (await res.json()) as { id?: string };
-    return { ok: true, providerMessageId: data.id ?? undefined };
+    if (!data.id)
+      return { ok: false, error: 'Resend returned no message ID; check provider logs before retrying.' };
+    return { ok: true, providerMessageId: data.id };
   } catch (err: any) {
     return { ok: false, error: err?.message ?? 'Resend email send failed.' };
   }

@@ -39,17 +39,27 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({ onNotify }) 
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState<{ [conversationId: string]: boolean }>({});
   const [draft, setDraft] = useState('');
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [composeTo, setComposeTo] = useState('');
+  const [composeSubject, setComposeSubject] = useState('');
+  const [composeBody, setComposeBody] = useState('');
+  const [composeApproved, setComposeApproved] = useState(false);
+  const [composeSending, setComposeSending] = useState(false);
+  const [composeError, setComposeError] = useState('');
+
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const loadInbox = useCallback(async () => {
     try {
       setLoading(true);
-      const [providersRes, conversationsRes] = await Promise.all([
+      const [providersRes, conversationsRes, messagesRes] = await Promise.all([
         api.getCommunicationProviders(),
         api.getCommunicationConversations(),
+        api.getCommunicationMessages(),
       ]);
       setProviders(providersRes.providers);
       setConversations(conversationsRes.conversations);
+      setMessages(messagesRes.messages);
 
       if (conversationsRes.conversations.length > 0 && !selectedConversationId) {
         setSelectedConversationId(conversationsRes.conversations[0].id);
@@ -172,6 +182,51 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({ onNotify }) 
     }
   };
 
+  const emailSender = providers.find((p) => p.id === 'email-resend' && p.channel === 'email');
+  const emailReady = Boolean(
+    emailSender?.senderIdentity &&
+    (emailSender.status === 'authenticated' || emailSender.status === 'operational'),
+  );
+
+  const handleCompose = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailReady || !composeApproved || composeSending) return;
+    setComposeSending(true);
+    setComposeError('');
+    try {
+      const result = await api.composeApprovedEmail({
+        to: composeTo,
+        subject: composeSubject,
+        body: composeBody,
+        approved: true,
+      });
+      if (!result.message?.providerMessageId)
+        throw new Error('No provider receipt returned. Do not presume delivery.');
+      setMessages((prev) => [result.message, ...prev.filter((m) => m.id !== result.message.id)]);
+      setConversations((prev) => [
+        result.conversation,
+        ...prev.filter((c) => c.id !== result.conversation.id),
+      ]);
+      setSelectedConversationId(result.conversation.id);
+      setComposeOpen(false);
+      setComposeTo('');
+      setComposeSubject('');
+      setComposeBody('');
+      setComposeApproved(false);
+      onNotify(
+        'success',
+        result.duplicate
+          ? 'Existing provider receipt found; no duplicate email sent.'
+          : 'Resend accepted the email (delivery not yet confirmed).',
+      );
+    } catch (err: unknown) {
+      setComposeError(errorMessage(err, 'Email submission failed. Check provider logs before retrying.'));
+      setComposeApproved(false);
+    } finally {
+      setComposeSending(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center text-slate-400">
@@ -219,6 +274,18 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({ onNotify }) 
           )}
           <button
             type="button"
+            disabled={!emailReady}
+            onClick={() => {
+              setComposeOpen(true);
+              setComposeApproved(false);
+              setComposeError('');
+            }}
+            className="px-3 py-1.5 rounded bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-xs font-semibold"
+          >
+            Compose approved email
+          </button>
+          <button
+            type="button"
             onClick={loadInbox}
             className="flex items-center gap-1 text-xs text-sky-400 hover:text-sky-300"
           >
@@ -226,6 +293,95 @@ export const UnifiedInboxView: React.FC<UnifiedInboxViewProps> = ({ onNotify }) 
           </button>
         </div>
       </div>
+
+      {composeOpen && (
+        <form
+          onSubmit={handleCompose}
+          className="p-4 bg-[#071322] border-b border-white/10 flex flex-col gap-3 text-xs"
+        >
+          <h3 className="text-sm font-semibold text-white">New single-recipient email</h3>
+          <p className="text-slate-400">
+            From: {emailSender?.senderIdentity || 'No verified sender'} · Requires specific operator approval;
+            never auto-sends.
+          </p>
+          <label className="grid gap-1">
+            To{' '}
+            <input
+              type="email"
+              required
+              maxLength={200}
+              disabled={composeSending}
+              value={composeTo}
+              onChange={(e) => {
+                setComposeTo(e.target.value);
+                setComposeApproved(false);
+              }}
+              className="bg-[#030912] rounded p-2 border border-white/15"
+            />
+          </label>
+          <label className="grid gap-1">
+            Subject{' '}
+            <input
+              required
+              maxLength={200}
+              disabled={composeSending}
+              value={composeSubject}
+              onChange={(e) => {
+                setComposeSubject(e.target.value);
+                setComposeApproved(false);
+              }}
+              className="bg-[#030912] rounded p-2 border border-white/15"
+            />
+          </label>
+          <label className="grid gap-1">
+            Message{' '}
+            <textarea
+              required
+              maxLength={4096}
+              rows={5}
+              disabled={composeSending}
+              value={composeBody}
+              onChange={(e) => {
+                setComposeBody(e.target.value);
+                setComposeApproved(false);
+              }}
+              className="bg-[#030912] rounded p-2 border border-white/15"
+            />
+          </label>
+          <label className="flex gap-2">
+            <input
+              type="checkbox"
+              checked={composeApproved}
+              onChange={(e) => setComposeApproved(e.target.checked)}
+              disabled={composeSending}
+            />{' '}
+            I confirm this recipient requested or is authorized to receive this exact email, and approve
+            sending it once.
+          </label>
+          {composeError && (
+            <p role="alert" className="text-rose-300">
+              {composeError}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={!composeApproved || !emailReady || composeSending}
+              className="px-3 py-2 rounded bg-sky-600 disabled:opacity-40"
+            >
+              {composeSending ? 'Submitting...' : 'Send approved email'}
+            </button>
+            <button
+              type="button"
+              disabled={composeSending}
+              className="px-3 py-2 rounded border border-white/15"
+              onClick={() => setComposeOpen(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
 
       <div className="flex-1 flex overflow-hidden">
         {/* Conversations list */}
