@@ -40,6 +40,18 @@ import {
   sessionValueFrom,
 } from './helpers.ts';
 
+describe('worker: scheduled reconciliation entry point', () => {
+  it('registers the cron task with waitUntil without enabling reconciliation prematurely', async () => {
+    const env = makeEnv({ LEGACY_RECONCILIATION_ENABLED: 'false' });
+    const waitUntil = vi.fn<(promise: Promise<unknown>) => void>();
+
+    worker.scheduled({}, env, { waitUntil });
+
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    await expect(waitUntil.mock.calls[0][0]).resolves.toBeUndefined();
+  });
+});
+
 describe('worker: sequential and concurrent requests (no cross-request I/O reuse)', () => {
   async function authenticatedEnv(env: any = makeEnv()) {
     const loginResponse = await login({ pin: PIN }, env);
