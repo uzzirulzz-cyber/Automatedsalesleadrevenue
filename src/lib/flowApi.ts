@@ -2,6 +2,7 @@ import type {
   Lead,
   RepQueue,
   LegacyRecoverySummary,
+  LegacyReconcileResult,
   SalesRep,
   SalesFlowCollections,
   LeadScoreResult,
@@ -39,6 +40,12 @@ export const flowApi = {
       `/api/flow/queue${query ? `?${query}` : ''}`,
     );
   },
+
+  reconcileLegacySalesLeads: () =>
+    request<LegacyReconcileResult>('/api/flow/legacy-reconcile', {
+      method: 'POST',
+      body: JSON.stringify({ confirmation: 'RECONCILE_HISTORICAL_LEADS' }),
+    }),
 
   getFlowReps: () => request<{ reps: SalesRep[] }>('/api/flow/reps'),
 
