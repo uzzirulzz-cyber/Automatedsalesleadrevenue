@@ -1259,3 +1259,16 @@ body::before {
     transition-duration: 0s;
   }
 }
+
+.premium-command-center .kpi::before {
+  display: none;
+}
+.premium-command-center section h2 {
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+.premium-command-center section h2.truncate {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
