@@ -1,6 +1,7 @@
 import type {
   Lead,
   RepQueue,
+  LegacyRecoverySummary,
   SalesRep,
   SalesFlowCollections,
   LeadScoreResult,
@@ -34,7 +35,9 @@ export const flowApi = {
     if (params?.repId) qs.set('repId', params.repId);
     if (params?.horizonDays) qs.set('horizonDays', String(params.horizonDays));
     const query = qs.toString();
-    return request<{ queue: RepQueue; reps: SalesRep[] }>(`/api/flow/queue${query ? `?${query}` : ''}`);
+    return request<{ queue: RepQueue; reps: SalesRep[]; legacyRecovery?: LegacyRecoverySummary }>(
+      `/api/flow/queue${query ? `?${query}` : ''}`,
+    );
   },
 
   getFlowReps: () => request<{ reps: SalesRep[] }>('/api/flow/reps'),
