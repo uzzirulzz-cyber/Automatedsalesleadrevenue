@@ -416,3 +416,12 @@ export interface LegacyRecoverySummary {
     nextAction: string;
   }>;
 }
+
+export interface LegacyReconcileResult {
+  status: 'reconciled' | 'unavailable' | 'conflict';
+  imported: number;
+  updated: number;
+  alreadyPresent: number;
+  duplicateCandidates: number;
+  skipped: number;
+}
