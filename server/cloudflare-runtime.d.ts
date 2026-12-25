@@ -17,6 +17,7 @@ interface CloudflareWorkerEnvironment {
   PLAYBEAT_PIN?: string;
   ADMIN_TOKEN?: string;
   LEGACY_RECONCILIATION_ENABLED?: string;
+  OPPORTUNITY_QUALIFICATION_ENABLED?: string;
 }
 
 interface CloudflareExecutionContextLike {
