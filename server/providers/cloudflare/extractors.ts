@@ -72,10 +72,9 @@ export async function extractSalesAgentData(
         stage: mapAgentStageToLeadStage(row.stage),
         score: Number(row.score || 0),
         dealValue: Number(row.expected_value || 0),
-        enriched: Boolean(row.observation_verified || row.email),
-        whatsappVerified: String(row.channel || '')
-          .toLowerCase()
-          .includes('whatsapp'),
+        // The legacy source has contact hints, but no contact-verification receipt.
+        enriched: false,
+        whatsappVerified: false,
         notes: notesText,
         followUp: String(row.next_follow_up || '').slice(0, 10),
         createdAt: String(row.created_at || '').slice(0, 10),
