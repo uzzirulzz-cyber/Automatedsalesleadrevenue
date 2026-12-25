@@ -21,6 +21,8 @@
  *   PB_DAILY_REVENUE_TARGET  default 5000
  */
 
+import { reportMetrics } from './sales-report-metrics.js';
+
 const API_BASE = (process.env.PB_API_BASE || 'https://org.playbeat.digital').replace(/\/+$/, '');
 const ADMIN_TOKEN = process.env.PB_ADMIN_TOKEN;
 if (!ADMIN_TOKEN) {
@@ -52,7 +54,11 @@ const bar = (pct, width = 24) => {
   const filled = Math.max(0, Math.min(width, Math.round((pct / 100) * width)));
   return '█'.repeat(filled) + '░'.repeat(width - filled);
 };
-const money = (n) => `$${Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+const money = (n) =>
+  n === null || n === undefined
+    ? 'unavailable'
+    : `${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })} USDT`;
+const count = (n) => (n === null || n === undefined ? 'unavailable' : String(n));
 
 async function buildReport() {
   const today = dayOf();
@@ -66,19 +72,25 @@ async function buildReport() {
   ]);
 
   const leadsToday = (leads || []).filter((l) => String(l.created_at || '').slice(0, 10) === today);
-  const verifiedRevenue = Number(report.revenue_today ?? report.verifiedRevenue ?? 0);
-  const verifiedPayments = (payments || []).filter((p) => p.status === 'verified');
+  const metrics = reportMetrics(report, today);
+  const verifiedRevenue = metrics.verifiedRevenue;
+  const verifiedPayments = (payments || []).filter(
+    (p) =>
+      p.status === 'verified' &&
+      Number(p.amount_onchain) > 0 &&
+      Number(p.amount_onchain) === Number(p.amount_expected),
+  );
   const pendingPayments = (payments || []).filter((p) => ['pending', 'claimed'].includes(p.status));
-  const openQuotes = Number(report.quotes_open ?? 0);
-  const pct = TARGET > 0 ? (verifiedRevenue / TARGET) * 100 : 0;
+  const openQuotes = metrics.openQuotes;
+  const pct = verifiedRevenue !== null && TARGET > 0 ? (verifiedRevenue / TARGET) * 100 : null;
 
-  // Agent health proxy: all five phase endpoints answer + queue drains + catalog loaded
+  // Endpoint checks measure availability, not autonomous agent execution.
   const agents = [
-    ['Agent 01 · Intelligence', leads.length > 0],
-    ['Agent 02 · Acquisition', health.ok && queue.length >= 0],
-    ['Agent 03 · Quotation', catalog.length > 0],
-    ['Agent 04 · Negotiation', payments.length >= 0],
-    ['Agent 05 · Fulfillment', !!report],
+    ['Intelligence endpoint', Array.isArray(leads)],
+    ['Acquisition endpoint', Boolean(health.ok && Array.isArray(queue))],
+    ['Quotation catalog', Array.isArray(catalog)],
+    ['Payment endpoint', Array.isArray(payments)],
+    ['Dated report', metrics.verifiedRevenue !== null],
   ];
 
   return {
@@ -103,12 +115,14 @@ function renderText(r) {
   lines.push(`║  PLAYBEAT DAILY STATUS — ${r.today}                          ║`);
   lines.push(`╚══════════════════════════════════════════════════════════╝`);
   lines.push(``);
-  lines.push(`  REVENUE vs TARGET            ${bar(r.pct)}  ${r.pct.toFixed(1)}%`);
+  lines.push(
+    `  REVENUE vs TARGET            ${r.pct === null ? 'unavailable' : `${bar(r.pct)}  ${r.pct.toFixed(1)}%`}`,
+  );
   lines.push(`  Verified today: ${money(r.verifiedRevenue)}  /  Target: ${money(TARGET)}`);
   lines.push(``);
-  lines.push(`  AGENTS ACTIVE`);
+  lines.push(`  API READINESS (not agent execution)`);
   for (const [name, ok] of r.agents)
-    lines.push(`   ${ok ? '●' : '○'} ${name.padEnd(26)} ${ok ? 'ONLINE' : 'IDLE'}`);
+    lines.push(`   ${ok ? '●' : '○'} ${name.padEnd(26)} ${ok ? 'RESPONDING' : 'UNAVAILABLE'}`);
   lines.push(``);
   lines.push(`  PIPELINE`);
   lines.push(`   Leads total ......... ${r.leads.length}`);
@@ -116,9 +130,9 @@ function renderText(r) {
   const qualified = r.leads.filter((l) => Number(l.score || 0) >= 60).length;
   lines.push(`   Qualified (≥60) ..... ${qualified}`);
   lines.push(`   Outreach drafts ..... ${r.queue.length}`);
-  lines.push(`   Open quotes ......... ${r.openQuotes}`);
+  lines.push(`   Open quotes ......... ${count(r.openQuotes)}`);
   lines.push(
-    `   Payments verified ... ${r.verifiedPayments.length} (${money(r.verifiedPayments.reduce((s, p) => s + Number(p.amount_onchain || p.amount_expected || 0), 0))})`,
+    `   Payments verified ... ${r.verifiedPayments.length} (${money(r.verifiedPayments.reduce((s, p) => s + Number(p.amount_onchain), 0))})`,
   );
   lines.push(`   Payments pending .... ${r.pendingPayments.length}`);
   lines.push(``);
@@ -131,13 +145,13 @@ function renderText(r) {
     lines.push(``);
   }
   lines.push(
-    `  Bottleneck: ${r.leadsToday.length < 10 ? 'LEAD FLOW — run kimi-lead-gen.js' : r.openQuotes === 0 ? 'QUOTES — interested leads need proposals' : r.verifiedPayments.length === 0 ? 'CLOSING — quotes need follow-up' : 'DELIVERY — keep fulfillment moving'}`,
+    `  Bottleneck: ${r.verifiedRevenue === null ? 'REPORT UNAVAILABLE — verify source' : r.leadsToday.length < 10 ? 'LEAD FLOW — run kimi-lead-gen.js' : r.openQuotes === null ? 'QUOTE DATA UNAVAILABLE' : r.openQuotes === 0 ? 'QUOTES — interested leads need proposals' : r.verifiedPayments.length === 0 ? 'CLOSING — quotes need follow-up' : 'DELIVERY — keep fulfillment moving'}`,
   );
   return lines.join('\n');
 }
 
 function renderMarkdown(r) {
-  const pctRow = `| Revenue vs target | ${money(r.verifiedRevenue)} / ${money(TARGET)} | ${r.pct.toFixed(1)}% |`;
+  const pctRow = `| Revenue vs target | ${money(r.verifiedRevenue)} / ${money(TARGET)} | ${r.pct === null ? 'unavailable' : `${r.pct.toFixed(1)}%`} |`;
   return [
     `# PlayBeat Daily Status — ${r.today}`,
     ``,
@@ -146,11 +160,11 @@ function renderMarkdown(r) {
     `| Leads added today | ${r.leadsToday.length} | 10 |`,
     `| Qualified leads (score ≥ 60) | ${r.leads.filter((l) => Number(l.score || 0) >= 60).length} | — |`,
     `| Outreach drafts in queue | ${r.queue.length} | 0 backlog |`,
-    `| Open quotes | ${r.openQuotes} | 1–2/day |`,
+    `| Open quotes | ${count(r.openQuotes)} | 1–2/day |`,
     `| Payments verified | ${r.verifiedPayments.length} | 1–3/day |`,
     pctRow,
     ``,
-    `**Agents:** ${r.agents.map(([n, ok]) => `${n} ${ok ? '✅' : '⚪'}`).join(' · ')}`,
+    `**API readiness (not agent execution):** ${r.agents.map(([n, ok]) => `${n} ${ok ? '✅' : '⚪'}`).join(' · ')}`,
     r.pendingPayments.length
       ? `\n**⚠ Pending payment claims:**\n${r.pendingPayments
           .slice(0, 5)
@@ -163,7 +177,7 @@ function renderMarkdown(r) {
     .join('\n');
 }
 
-async function sendEmail(html) {
+async function sendEmail(html, verifiedRevenue) {
   const key = process.env.RESEND_API_KEY;
   if (!key) throw new Error('RESEND_API_KEY not set — cannot email');
   const res = await fetch('https://api.resend.com/emails', {
@@ -172,7 +186,7 @@ async function sendEmail(html) {
     body: JSON.stringify({
       from: 'PlayBeat Ops <business@playbeat.digital>',
       to: [EMAIL_TO],
-      subject: `PlayBeat Daily Status ${dayOf()} — ${money(0)} of ${money(TARGET)}`,
+      subject: `PlayBeat Daily Status ${dayOf()} — ${money(verifiedRevenue)} of ${money(TARGET)}`,
       text: html,
     }),
   });
@@ -184,7 +198,7 @@ async function main() {
   const r = await buildReport();
   const out = AS_MARKDOWN ? renderMarkdown(r) : renderText(r);
   console.log(out);
-  if (EMAIL_TO) await sendEmail(out);
+  if (EMAIL_TO) await sendEmail(out, r.verifiedRevenue);
 }
 
 main().catch((err) => {
