@@ -416,11 +416,7 @@ describe('Worker tenant principal authentication', () => {
       SITE_PIN: 'legacy-another-pin-test-fixture',
     };
     const valid = await createSession(env.PLAYBEAT_PIN);
-    const result = await resolvePrincipal(
-      db,
-      { headers: { cookie: `${ACCESS_COOKIE}=${valid}` } },
-      { env },
-    );
+    const result = await resolvePrincipal(db, { headers: { cookie: `${ACCESS_COOKIE}=${valid}` } }, { env });
     expect(result).toMatchObject({
       ok: true,
       principal: { orgId: boot.orgId, role: 'owner', via: 'workspace-session' },
