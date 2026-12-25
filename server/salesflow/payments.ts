@@ -27,6 +27,58 @@ export type RefundResult =
   | { ok: true; outcome: 'recorded' | 'duplicate'; refund: FlowRefund; payment: FlowPayment }
   | { ok: false; error: string };
 
+export function latestCollectionQuote(state: EcosystemState, deal: FlowDeal) {
+  return flow(state)
+    .flowQuotes.filter(
+      (quote) =>
+        quote.dealId === deal.id &&
+        quote.currency === deal.currency &&
+        Boolean(quote.demo) === Boolean(deal.demo) &&
+        (quote.status === 'sent' || quote.status === 'approved'),
+    )
+    .sort((a, b) => b.id - a.id)[0];
+}
+
+/** A contract balance is not necessarily due today; later milestones may have future due dates. */
+export function dealCollectionBalance(state: EcosystemState, deal: FlowDeal) {
+  const quote = latestCollectionQuote(state, deal);
+  const total = round2(Math.max(0, quote?.total ?? deal.pipelineValue));
+  const net = dealNetCollected(state, deal.id).net;
+  return { quote, total, net, remaining: round2(Math.max(0, total - net)) };
+}
+
+function applyConfirmedPayment(state: EcosystemState, deal: FlowDeal, payment: FlowPayment, actor: string) {
+  const { provider, currency, amount, demo } = payment;
+  const lead = findLead(state, deal.leadId);
+  // Synthetic money may be logged, but never advances a real deal.
+  if (Boolean(deal.demo) === demo && deal.stage !== 'closed_lost') {
+    const balance = dealCollectionBalance(state, deal);
+    if (balance.total > 0 && balance.remaining === 0) {
+      deal.stage = 'closed_won';
+      deal.closedAt = deal.closedAt || payment.receivedAt;
+      if (lead && lead.stage !== 'Won') lead.stage = 'Won';
+    } else if (deal.stage !== 'closed_won') {
+      deal.stage = 'awaiting_payment';
+    }
+  }
+  logActivity(
+    state,
+    deal,
+    'payment_confirmed',
+    `Payment ${amount} ${currency} confirmed via ${provider}${demo ? ' (synthetic)' : ''}`,
+    actor,
+  );
+  recordFunnelEvent(state, {
+    event: 'payment_confirmed',
+    source: deal.source,
+    campaign: deal.utm?.campaign,
+    currency,
+    value: amount,
+    demo,
+  });
+  appendAudit(state, actor, `Payment recorded: ${amount} ${currency} on deal #${deal.id}`);
+}
+
 function refundedSoFar(state: EcosystemState, paymentId: number): number {
   return flow(state)
     .flowRefunds.filter((refund) => refund.paymentId === paymentId)
@@ -75,7 +127,31 @@ export function recordPayment(state: EcosystemState, raw: unknown, actor: string
       (externalId && row.externalId === externalId && row.dealId === deal.id),
   );
   if (replay) {
-    // Replayed delivery: acknowledge, change nothing, emit no revenue event.
+    if (
+      replay.dealId !== deal.id ||
+      replay.currency !== currency ||
+      replay.provider !== provider ||
+      replay.amount !== round2(amount) ||
+      Boolean(replay.demo) !== demo ||
+      (quote && replay.quoteId !== quote.id)
+    ) {
+      return {
+        ok: false,
+        error: 'Payment reference already belongs to a different amount, currency, deal or provider.',
+      };
+    }
+    // One verified pending deposit can be promoted to confirmed using its same reference.
+    // A later repeat remains idempotent, and an older delivery cannot advance the state.
+    if (replay.status === 'pending' && status === 'confirmed') {
+      const receivedAt = typeof body.receivedAt === 'string' ? body.receivedAt : nowIso();
+      if (receivedAt < replay.receivedAt) return { ok: true, outcome: 'duplicate', payment: replay, deal };
+      replay.status = 'confirmed';
+      replay.receivedAt = receivedAt;
+      replay.recordedAt = nowIso();
+      if (typeof body.note === 'string' && body.note.trim()) replay.note = body.note.trim().slice(0, 300);
+      applyConfirmedPayment(state, deal, replay, actor);
+      return { ok: true, outcome: 'recorded', payment: replay, deal };
+    }
     return { ok: true, outcome: 'duplicate', payment: replay, deal };
   }
 
@@ -99,30 +175,12 @@ export function recordPayment(state: EcosystemState, raw: unknown, actor: string
   if (typeof body.note === 'string' && body.note.trim()) payment.note = body.note.trim().slice(0, 300);
   payments.push(payment);
 
-  const lead = findLead(state, deal.leadId);
   if (status === 'confirmed') {
-    deal.stage = 'closed_won';
-    deal.closedAt = payment.receivedAt;
-    deal.pipelineValue = Math.max(deal.pipelineValue, payment.amount);
-    logActivity(
-      state,
-      deal,
-      'payment_confirmed',
-      `Payment ${payment.amount} ${currency} confirmed via ${provider}${demo ? ' (synthetic)' : ''}`,
-      actor,
-    );
-    if (lead && lead.stage !== 'Won') lead.stage = 'Won';
-    recordFunnelEvent(state, {
-      event: 'payment_confirmed',
-      source: deal.source,
-      campaign: deal.utm?.campaign,
-      currency,
-      value: payment.amount,
-      demo,
-    });
-    appendAudit(state, actor, `Payment recorded: ${payment.amount} ${currency} on deal #${deal.id}`);
+    applyConfirmedPayment(state, deal, payment, actor);
   } else {
-    deal.stage = 'awaiting_payment';
+    if (Boolean(deal.demo) === demo && deal.stage !== 'closed_won' && deal.stage !== 'closed_lost') {
+      deal.stage = 'awaiting_payment';
+    }
     logActivity(
       state,
       deal,
@@ -221,10 +279,21 @@ export function dealNetCollected(
   const deal = findDeal(state, dealId);
   const currency = deal?.currency || 'USD';
   const gross = flow(state)
-    .flowPayments.filter((payment) => payment.dealId === dealId && COLLECTED_STATUSES.has(payment.status))
+    .flowPayments.filter(
+      (payment) =>
+        payment.dealId === dealId &&
+        payment.currency === currency &&
+        Boolean(payment.demo) === Boolean(deal?.demo) &&
+        COLLECTED_STATUSES.has(payment.status),
+    )
     .reduce((sum, payment) => sum + payment.amount, 0);
   const refunded = flow(state)
-    .flowRefunds.filter((refund) => refund.dealId === dealId)
+    .flowRefunds.filter(
+      (refund) =>
+        refund.dealId === dealId &&
+        refund.currency === currency &&
+        Boolean(refund.demo) === Boolean(deal?.demo),
+    )
     .reduce((sum, refund) => sum + refund.amount, 0);
   return { gross: round2(gross), refunded: round2(refunded), net: round2(gross - refunded), currency };
 }
