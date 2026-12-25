@@ -9,7 +9,7 @@ import {
   mutateUpdateLead,
   saveDb,
 } from '../db.ts';
-import { updateCloudflareAgentLeadStage } from '../cloudflare.ts';
+import { updateCloudflareAgentLeadEmail, updateCloudflareAgentLeadStage } from '../cloudflare.ts';
 import {
   parseCampaign,
   parseCreateLead,
@@ -45,7 +45,32 @@ export function registerCrmRoutes(app: Express, ctx: RouteContext): void {
     const hydrated = ctx.mergeIntoState(base, eco);
     const targetLead = hydrated.leads.find((l) => l.id === id);
 
-    if (targetLead?.externalId && patch.stage) {
+    if (
+      targetLead?.externalId &&
+      targetLead.source?.endsWith('playbeat-sales-agent') &&
+      patch.email !== undefined &&
+      patch.email !== targetLead.email
+    ) {
+      // A merged legacy row masks local shadows. A contact edit must write to its canonical source.
+      const otherChanges = (Object.keys(patch) as Array<keyof typeof patch>).filter(
+        (key) => key !== 'email' && patch[key] !== targetLead[key],
+      );
+      if (otherChanges.length) {
+        return res
+          .status(409)
+          .json({ error: 'Save legacy contact email separately from other lead changes.' });
+      }
+      if (!(await updateCloudflareAgentLeadEmail(targetLead.externalId, patch.email))) {
+        return res
+          .status(503)
+          .json({ error: 'Legacy contact update was not confirmed by the source database.' });
+      }
+      ctx.invalidateEcosystemCache();
+      const refreshed = await ctx.fetchEcosystemCached(true);
+      return res.json(ctx.mergeIntoState(base, refreshed));
+    }
+
+    if (targetLead?.externalId && patch.stage && patch.stage !== targetLead.stage) {
       await updateCloudflareAgentLeadStage(targetLead.externalId, patch.stage);
       ctx.invalidateEcosystemCache();
     }
@@ -73,26 +98,24 @@ export function registerCrmRoutes(app: Express, ctx: RouteContext): void {
     return res.json(ctx.mergeIntoState(state, eco));
   });
 
-  // Waterfall enrichment batch runner
+  // Contact-readiness audit. No external contact verification provider is wired to this route.
+  // Never fabricate confirmation flags or inflate scores just because an operator runs the audit.
   app.post('/api/leads/enrich-all', async (_req, res) => {
-    const state = await loadDb();
-    let updatedCount = 0;
-    state.leads = state.leads.map((lead) => {
-      if (!lead.enriched) {
-        updatedCount += 1;
-        return {
-          ...lead,
-          enriched: true,
-          whatsappVerified: true,
-          score: Math.min(98, lead.score + 9),
-        };
-      }
-      return lead;
-    });
-    appendAudit(state, 'Waterfall Engine', `Enriched ${updatedCount} pending local B2B lead records`);
-    const saved = await saveDb(state);
+    const base = await loadDb();
     const eco = await ctx.fetchEcosystemCached(false);
-    return res.json({ state: ctx.mergeIntoState(saved, eco), updatedCount });
+    const state = ctx.mergeIntoState(base, eco);
+    const missingContactCount = state.leads.filter(
+      (lead) =>
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email || '') && !/^\+\d{8,15}$/.test(lead.phone || ''),
+    ).length;
+    const unverifiedCount = state.leads.filter((lead) => !lead.enriched && !lead.whatsappVerified).length;
+    return res.json({
+      state,
+      updatedCount: 0,
+      missingContactCount,
+      unverifiedCount,
+      message: `Contact readiness checked: ${missingContactCount} lack contact details; ${unverifiedCount} lack verification. No provider verification performed or flags changed.`,
+    });
   });
 
   // Campaigns
@@ -126,7 +149,7 @@ export function registerCrmRoutes(app: Express, ctx: RouteContext): void {
       'PlayBeat Admin',
       `Automation rule "${rule.name}" switched ${rule.enabled ? 'ON' : 'OFF'}`,
     );
-    return res.json(await saveDb(state));
+    return res.json(ctx.mergeIntoState(await saveDb(state), await ctx.fetchEcosystemCached(false)));
   });
 
   // Notifications
