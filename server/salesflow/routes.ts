@@ -35,11 +35,13 @@ import {
 } from './workflow.ts';
 import { actorOf, errorStatus, idOf } from './routeHelpers.ts';
 import { registerPaymentRoutes } from './paymentRoutes.ts';
+import { registerOpportunityRoutes } from './opportunityRoutes.ts';
 import { registerApprovalRoutes } from './approvalRoutes.ts';
 export { errorStatus } from './routeHelpers.ts';
 export { recordProviderEvent, markProviderEvent, type LedgerResult } from './providerLedger.ts';
 export function registerSalesFlowRoutes(app: Express, ctx: RouteContext): void {
   const run = createSalesFlowRunner(ctx);
+  registerOpportunityRoutes(app, ctx);
 
   // ---- Rep queue dashboard ---------------------------------------------------
   app.get('/api/flow/queue', async (req, res) =>

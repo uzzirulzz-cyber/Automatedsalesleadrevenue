@@ -1,0 +1,334 @@
+import type { RelationalDb } from '../db/relational.ts';
+import type { EcosystemState } from '../../src/types.ts';
+import {
+  OPPORTUNITY_LANES,
+  type OpportunityInput,
+  type OpportunityRow,
+  type Settlement,
+  type OwnerEvent,
+  type OpportunityBoard,
+} from '../../src/types/opportunities.ts';
+import { assessOpportunity, laneFor } from './opportunityRules.ts';
+import type { RequestPrincipal } from '../tenant/context.ts';
+
+type DbRow = {
+  id: string;
+  lane: number;
+  payload_json: string;
+  stage: OpportunityRow['stage'];
+  assessment_json: string | null;
+  last_cycle_day: string | null;
+  stalled_cycles: number;
+  proposal_id: string | null;
+  won_ref: string | null;
+  settlement_json: string | null;
+  owner_events_json: string;
+  version: number;
+};
+const parse = (r: DbRow): OpportunityRow => ({
+  id: r.id,
+  lane: r.lane,
+  input: JSON.parse(r.payload_json),
+  stage: r.stage,
+  assessment: r.assessment_json ? JSON.parse(r.assessment_json) : null,
+  lastCycleDay: r.last_cycle_day,
+  stalledCycles: r.stalled_cycles,
+  proposalId: r.proposal_id,
+  wonRef: r.won_ref,
+  settlement: r.settlement_json ? JSON.parse(r.settlement_json) : null,
+  ownerEvents: JSON.parse(r.owner_events_json),
+  version: r.version,
+});
+const find = async (db: RelationalDb, org: string, id: string) => {
+  const row = await db
+    .prepare('SELECT * FROM crm_opportunities WHERE org_id=? AND id=?')
+    .bind(org, id)
+    .first<DbRow>();
+  return row ? parse(row) : null;
+};
+export async function intakeOpportunity(
+  db: RelationalDb,
+  org: string,
+  input: OpportunityInput,
+): Promise<{ item: OpportunityRow; duplicate: boolean }> {
+  const id = crypto.randomUUID(),
+    now = new Date().toISOString();
+  const result = await db
+    .prepare(
+      `WITH lanes(lane) AS (VALUES (0),(1),(2),(3),(4),(5),(6),(7),(8),(9)), choice AS (
+        SELECT l.lane FROM lanes l LEFT JOIN crm_opportunities o ON o.org_id=? AND o.lane=l.lane AND o.stage IN ('queued','screened','ready')
+        GROUP BY l.lane ORDER BY count(o.id), ((l.lane-?+10)%10) LIMIT 1
+      ) INSERT INTO crm_opportunities(org_id,id,platform,listing_id,canonical_url,lane,payload_json,created_at,updated_at)
+      SELECT ?,?,?,?,?,lane,?,?,? FROM choice WHERE true ON CONFLICT DO NOTHING`,
+    )
+    .bind(
+      org,
+      laneFor(input.platform + ':' + input.listingId),
+      org,
+      id,
+      input.platform,
+      input.listingId,
+      input.url,
+      JSON.stringify(input),
+      now,
+      now,
+    )
+    .run();
+  if (!result.success) throw new Error('Opportunity intake failed.');
+  const row = await db
+    .prepare(
+      'SELECT * FROM crm_opportunities WHERE org_id=? AND ((platform=? AND listing_id=?) OR canonical_url=?) ORDER BY id LIMIT 1',
+    )
+    .bind(org, input.platform, input.listingId, input.url)
+    .first<DbRow>();
+  if (!row) throw new Error('Opportunity intake could not be read back.');
+  return { item: parse(row), duplicate: result.meta.changes === 0 };
+}
+export async function reviseOpportunity(
+  db: RelationalDb,
+  org: string,
+  id: string,
+  version: number,
+  input: OpportunityInput,
+) {
+  const current = await find(db, org, id);
+  if (!current) return false;
+  if (current.stage !== 'queued' && current.stage !== 'screened' && current.stage !== 'ready') return false;
+  if (
+    current.input.platform !== input.platform ||
+    current.input.listingId !== input.listingId ||
+    current.input.url !== input.url
+  )
+    return false;
+  const result = await db
+    .prepare(
+      "UPDATE crm_opportunities SET payload_json=?, stage=CASE WHEN stage='ready' THEN 'screened' ELSE stage END, assessment_json=NULL, updated_at=?, version=version+1 WHERE org_id=? AND id=? AND version=? AND stage IN ('queued','screened','ready')",
+    )
+    .bind(JSON.stringify(input), new Date().toISOString(), org, id, version)
+    .run();
+  return result.success && result.meta.changes === 1;
+}
+export async function runOpportunityCycle(
+  db: RelationalDb,
+  org: string,
+  concurrency: number,
+  perLane: number,
+  now = new Date(),
+) {
+  const day = now.toISOString().slice(0, 10);
+  const laneResults = Array.from({ length: 10 }, (_, lane) => ({ lane, screened: 0 }));
+  const screenLane = async (lane: number) => {
+    const rows = (
+      await db
+        .prepare(
+          "SELECT * FROM crm_opportunities WHERE org_id=? AND lane=? AND stage IN ('queued','screened','ready') AND (last_cycle_day IS NULL OR last_cycle_day<? OR assessment_json IS NULL) ORDER BY created_at,id LIMIT ?",
+        )
+        .bind(org, lane, day, perLane)
+        .all<DbRow>()
+    ).results;
+    for (const raw of rows) {
+      const item = parse(raw),
+        assessment = assessOpportunity(item.input, now);
+      const stalls = assessment.ready ? 0 : item.stalledCycles + (item.lastCycleDay === day ? 0 : 1);
+      const result = await db
+        .prepare(
+          "UPDATE crm_opportunities SET stage=CASE WHEN stage='queued' THEN 'screened' ELSE stage END,assessment_json=?,last_cycle_day=?,stalled_cycles=?,updated_at=?,version=version+1 WHERE org_id=? AND id=? AND version=?",
+        )
+        .bind(JSON.stringify(assessment), day, stalls, now.toISOString(), org, item.id, item.version)
+        .run();
+      if (result.success && result.meta.changes === 1) laneResults[lane].screened++;
+    }
+  };
+  const bounded = Math.max(1, Math.min(10, Math.floor(concurrency) || 1)),
+    batch = Math.max(1, Math.min(10, Math.floor(perLane) || 1));
+  // At most ten shards and ten records per shard; each wave completes before scheduling another.
+  perLane = batch;
+  for (let start = 0; start < 10; start += bounded)
+    await Promise.all(Array.from({ length: Math.min(bounded, 10 - start) }, (_, i) => screenLane(start + i)));
+  return laneResults;
+}
+export function interactiveOwner(p: Pick<RequestPrincipal, 'role' | 'via'>) {
+  return p.role === 'owner' && (p.via === 'workspace-session' || p.via === 'oauth-session');
+}
+function applicablePayment(state: EcosystemState, id: number) {
+  const payment = state.flowPayments?.find(
+    (p) => p.id === id && !p.demo && p.provider !== 'demo' && p.status === 'confirmed' && p.amount > 0,
+  );
+  if (!payment || state.flowRefunds?.some((r) => r.paymentId === payment.id)) return undefined;
+  const deal = state.flowDeals?.find((d) => d.id === payment.dealId && !d.demo);
+  return deal ? payment : undefined;
+}
+export async function ownerTransition(
+  db: RelationalDb,
+  org: string,
+  principal: RequestPrincipal,
+  state: EcosystemState,
+  id: string,
+  raw: Record<string, unknown>,
+  now = new Date(),
+) {
+  if (!interactiveOwner(principal))
+    return {
+      status: 403,
+      error: 'Authenticated interactive owner required; no machine or delegated submission.',
+    };
+  const current = await find(db, org, id);
+  const stage = raw.stage,
+    evidence = typeof raw.evidence === 'string' ? raw.evidence.trim().slice(0, 1000) : '';
+  if (!current) return { status: 404, error: 'Opportunity not found.' };
+  if (raw.version !== current.version)
+    return { status: 409, error: 'Opportunity changed; refresh and review again.' };
+  if (!evidence || raw.confirmation !== 'OWNER_RECORDED_EVIDENCE')
+    return { status: 400, error: 'Human owner must attest to evidence already obtained.' };
+  let proposalId = current.proposalId,
+    wonRef = current.wonRef,
+    settlement = current.settlement;
+  if (stage === 'ready' || stage === 'sent') {
+    const predecessor = stage === 'ready' ? 'screened' : 'ready';
+    const assessment = assessOpportunity(current.input, now);
+    if (
+      current.stage !== predecessor ||
+      current.lastCycleDay !== now.toISOString().slice(0, 10) ||
+      !current.assessment?.ready ||
+      !assessment.ready
+    )
+      return { status: 400, error: 'Prior stage and a fresh passing nine-gate recheck required.' };
+    if (stage === 'sent') {
+      proposalId = typeof raw.proposalId === 'string' ? raw.proposalId.trim().slice(0, 180) : '';
+      if (!proposalId) return { status: 400, error: 'Actual owner-submitted platform proposal ID required.' };
+    }
+  } else if (stage === 'won') {
+    if (current.stage !== 'sent' || !current.proposalId)
+      return {
+        status: 400,
+        error: 'Only an owner-submitted proposal with buyer award evidence can be recorded Won.',
+      };
+    wonRef = typeof raw.wonRef === 'string' ? raw.wonRef.trim().slice(0, 180) : '';
+    if (!wonRef) return { status: 400, error: 'Actual buyer award or accepted contract reference required.' };
+  } else if (stage === 'settled') {
+    if (current.stage !== 'won' || !current.wonRef)
+      return { status: 400, error: 'Owner-recorded Won must precede settlement.' };
+    const payment = applicablePayment(state, Number(raw.paymentId));
+    const receipt = typeof raw.receipt === 'string' ? raw.receipt.trim().slice(0, 180) : '';
+    const ledgerReference =
+      typeof raw.ledgerReference === 'string' ? raw.ledgerReference.trim().slice(0, 180) : '';
+    if (
+      !payment ||
+      !receipt ||
+      !ledgerReference ||
+      Number(raw.dealId) !== payment.dealId ||
+      !payment.note?.includes('receipt:' + receipt) ||
+      ![payment.externalId, payment.reference, payment.idempotencyKey].includes(ledgerReference)
+    )
+      return {
+        status: 400,
+        error:
+          'Existing non-demo confirmed payment and attached receipt reference required. Escrow is not cash.',
+      };
+    // The owner must explicitly associate a real ledger payment with this exact opportunity.
+    settlement = {
+      paymentId: payment.id,
+      dealId: payment.dealId,
+      receipt,
+      ledgerReference,
+      amount: payment.amount,
+      currency: payment.currency,
+      confirmedBy: principal.userId,
+    };
+  } else return { status: 400, error: 'Invalid owner stage.' };
+  const event: OwnerEvent = { stage, actor: principal.userId, at: now.toISOString(), evidence };
+  // Unique proposal/payment keys prevent double reporting; conflicts leave existing records untouched.
+  const duplicate = await db
+    .prepare(
+      'SELECT id FROM crm_opportunities WHERE org_id=? AND id<>? AND ((platform=? AND proposal_id=?) OR payment_id=?)',
+    )
+    .bind(org, id, current.input.platform, proposalId, settlement?.paymentId ?? null)
+    .first();
+  if (duplicate)
+    return { status: 409, error: 'Proposal or payment already recorded against another opportunity.' };
+  try {
+    const result = await db
+      .prepare(
+        'UPDATE crm_opportunities SET stage=?,proposal_id=?,won_ref=?,payment_id=?,settlement_json=?,owner_events_json=?,updated_at=?,version=version+1 WHERE org_id=? AND id=? AND version=?',
+      )
+      .bind(
+        stage,
+        proposalId,
+        wonRef,
+        settlement?.paymentId ?? null,
+        settlement ? JSON.stringify(settlement) : null,
+        JSON.stringify([...current.ownerEvents, event]),
+        now.toISOString(),
+        org,
+        id,
+        current.version,
+      )
+      .run();
+    if (!result.success || result.meta.changes !== 1)
+      return { status: 409, error: 'Opportunity changed; refresh and recheck evidence.' };
+  } catch {
+    return { status: 409, error: 'Owner event conflicted with existing evidence; no change recorded.' };
+  }
+  return { status: 200, item: await find(db, org, id) };
+}
+export async function opportunityBoard(
+  db: RelationalDb,
+  org: string,
+  state: EcosystemState,
+  now = new Date(),
+): Promise<OpportunityBoard> {
+  const items = (
+    await db
+      .prepare('SELECT * FROM crm_opportunities WHERE org_id=? ORDER BY created_at,id')
+      .bind(org)
+      .all<DbRow>()
+  ).results.map(parse);
+  const today = now.toISOString().slice(0, 10),
+    horizon = new Date(+now + 7 * 86400000).toISOString().slice(0, 10);
+  const open = items.filter((i) => ['queued', 'screened', 'ready'].includes(i.stage));
+  return {
+    items,
+    lanes: OPPORTUNITY_LANES.map((name, index) => ({
+      name,
+      index,
+      screened: items.filter((i) => i.lane === index && i.lastCycleDay).length,
+      pending: open.filter((i) => i.lane === index && (i.lastCycleDay !== today || !i.assessment)).length,
+    })),
+    report: {
+      screened: items.filter((i) => i.lastCycleDay).length,
+      submitted: items.flatMap((i) => (i.proposalId ? [{ id: i.id, proposalId: i.proposalId }] : [])),
+      won: items.flatMap((i) => (i.wonRef ? [{ id: i.id, wonRef: i.wonRef }] : [])),
+      settled: items.flatMap((i) => {
+        const payment = i.settlement && applicablePayment(state, i.settlement.paymentId);
+        return i.stage === 'settled' &&
+          i.settlement &&
+          payment &&
+          payment.dealId === i.settlement.dealId &&
+          payment.note?.includes('receipt:' + i.settlement.receipt) &&
+          payment.amount === i.settlement.amount &&
+          payment.currency === i.settlement.currency &&
+          [payment.externalId, payment.reference, payment.idempotencyKey].includes(
+            i.settlement.ledgerReference,
+          )
+          ? [{ id: i.id, settlement: i.settlement }]
+          : [];
+      }),
+      stalled: open
+        .filter((i) => i.stalledCycles > 1)
+        .map((i) => ({
+          id: i.id,
+          cycles: i.stalledCycles,
+          blocker: i.assessment?.blocker || 'Evidence recheck overdue — escalate',
+          owner: i.assessment?.owner || i.input.owner || 'Workspace owner (assign a named person)',
+        })),
+      deadlines: open
+        .filter((i) => i.input.deadline >= today && i.input.deadline <= horizon)
+        .map((i) => ({
+          id: i.id,
+          deadline: i.input.deadline,
+          title: i.input.title,
+          detail: i.input.deadlineDetail,
+        })),
+    },
+  };
+}

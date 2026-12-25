@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ClipboardList, RefreshCw, ChevronDown, ChevronRight, Layers } from 'lucide-react';
 import { api } from '../../lib/api';
 import type { LegacyRecoverySummary, RepQueue, SalesRep } from '../../types';
+import { OpportunityQualification } from './salesworker/OpportunityQualification';
 import { AiAssist } from './salesworker/AiAssist';
 import { RowActions } from './salesworker/RowActions';
 import { OutreachPanel } from './salesworker/OutreachPanel';
@@ -142,6 +143,7 @@ export const SalesWorkerView: React.FC<SalesWorkerViewProps> = ({ onNotify }) =>
         </div>
       </div>
 
+      <OpportunityQualification />
       {loadError && <InlineError message={loadError} />}
 
       {queue && (
