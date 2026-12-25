@@ -98,13 +98,13 @@ export const AiAssist: React.FC<AiAssistProps> = ({ items, onDone, onNotify }) =
           onClick={() =>
             void guard(async () => {
               const res = await api.enrichAllLeads();
-              onNotify('success', `Waterfall enriched ${res.updatedCount} lead records.`);
+              onNotify('success', res.message);
               await onDone();
             })
           }
           className={btnCls}
         >
-          Enrich all leads
+          Check contact readiness
         </button>
       </div>
 
