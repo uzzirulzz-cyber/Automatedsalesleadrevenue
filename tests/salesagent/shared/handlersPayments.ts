@@ -76,9 +76,13 @@ export const paymentHandlers: Array<[RegExp, Handler]> = [
       ),
   ],
   [
-    /^select coalesce\(sum\(price\),0\) n from quotes/,
+    /^select coalesce\(sum\(q\.price\),0\) n from quotes q/,
     (db) => {
-      const paid = new Set(allRows(db.payments).map((x) => String(x.quote_id)));
+      const paid = new Set(
+        allRows(db.payments)
+          .filter((x) => ['pending', 'verified'].includes(x.status))
+          .map((x) => String(x.quote_id)),
+      );
       return sumRow(
         allRows(db.quotes).filter((q) => ['issued', 'sent'].includes(q.status) && !paid.has(String(q.id))),
         'price',
