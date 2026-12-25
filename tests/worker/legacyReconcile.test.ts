@@ -8,7 +8,10 @@ const h = vi.hoisted(() => ({
   db: vi.fn(),
 }));
 vi.mock('../../server/cloudflare.ts', () => ({ getCloudflareEcosystemData: h.fetch }));
-vi.mock('../../server/db/relational.ts', () => ({ getRelationalDb: h.db }));
+vi.mock('../../server/db/relational.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../server/db/relational.ts')>()),
+  getRelationalDb: h.db,
+}));
 vi.mock('../../server/tenant/identity.ts', () => ({ getOrg: h.getOrg }));
 vi.mock('../../server/tenant/store.ts', () => ({
   loadTenantStateSnapshot: h.snapshot,
