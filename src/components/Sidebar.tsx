@@ -50,6 +50,25 @@ export const NAV_ITEMS: Array<{
   { id: 'help', label: 'Help & Support', icon: HelpCircle },
 ];
 
+const NAV_GROUPS: Array<{ label: string; pages: NavPage[] }> = [
+  { label: 'Overview', pages: ['dashboard', 'trade', 'bi'] },
+  {
+    label: 'Growth',
+    pages: [
+      'leadpulse',
+      'whatsapp',
+      'communications',
+      'crm',
+      'salesworker',
+      'storefront',
+      'domainIntegrations',
+      'automation',
+    ],
+  },
+  { label: 'Finance', pages: ['wallet', 'points', 'revenueflow', 'analytics', 'adsenseAnalytics'] },
+  { label: 'System', pages: ['security', 'settings', 'help'] },
+];
+
 interface SidebarProps {
   activePage: NavPage;
   onNavigate: (page: NavPage) => void;
@@ -85,26 +104,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const content = (
-    <aside className="workspace-sidebar flex h-full w-60 shrink-0 flex-col border-r backdrop-blur-xl">
+    <aside className="workspace-sidebar premium-sidebar flex h-full w-[232px] shrink-0 flex-col border-r backdrop-blur-xl">
       {/* Brand Lockup */}
-      <div className="px-4 pt-4 pb-3 border-b border-white/10">
+      <div className="premium-brand px-3 pt-4 pb-3">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => handleSelect('dashboard')}
-            className="flex items-center gap-2.5 text-left focus:outline-none"
+            className="premium-brand-lockup flex w-full items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-amber-300"
           >
-            <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0d6efd]">
+            <div className="premium-brand-mark relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
               <svg viewBox="0 0 24 24" className="h-5 w-5 text-white" fill="currentColor">
                 <path d="M6.5 4.2a1.2 1.2 0 0 1 1.82-1.02l11.2 6.8a1.2 1.2 0 0 1 0 2.04l-11.2 6.8A1.2 1.2 0 0 1 6.5 17.8V4.2Z" />
               </svg>
             </div>
             <div>
-              <div className="font-heading text-[17px] font-extrabold tracking-tight text-white leading-none">
-                PLAYBEAT
+              <div className="font-heading text-[14px] font-bold tracking-tight text-white leading-none">
+                PlayBeat
               </div>
               <div className="mt-1 text-[9.5px] font-semibold tracking-[0.16em] text-slate-300 uppercase">
-                GLOBAL ECOSYSTEM
+                Global Ecosystem
               </div>
             </div>
           </button>
@@ -117,47 +136,51 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="mt-2.5 text-[9.5px] font-bold tracking-[0.11em] text-sky-400 uppercase">
-          EVERYTHING DIGITAL. ONE PLATFORM.
+        <div className="mt-2.5 px-1 text-[10px] font-medium tracking-wide text-slate-400">
+          playbeat.digital · Workspace
         </div>
       </div>
 
       {/* Navigation Links */}
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-1">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = activePage === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleSelect(item.id)}
-              className={`group flex w-full items-center justify-between rounded-lg px-3 py-2 text-[13px] font-medium transition-all ${
-                active
-                  ? 'bg-[#1a3552] text-white ring-1 ring-sky-300/20'
-                  : 'text-slate-300/90 hover:bg-white/5 hover:text-white'
-              }`}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Icon
-                  className={`h-4 w-4 shrink-0 ${
-                    active ? 'text-sky-200' : 'text-slate-400 group-hover:text-sky-300'
-                  }`}
-                />
-                <span className="truncate">{item.label}</span>
-              </span>
-              {item.id === 'whatsapp' && unreadChats > 0 && (
-                <span
-                  className={`font-mono-num ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                    active ? 'bg-white/20 text-white' : 'bg-emerald-500/20 text-emerald-300'
-                  }`}
-                >
-                  {unreadChats}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <nav aria-label="Workspace" className="premium-nav flex-1 overflow-y-auto px-2.5 pb-3">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label} role="group" aria-label={group.label} className="premium-nav-group">
+            <div className="premium-nav-label">{group.label}</div>
+            {group.pages
+              .map((page) => NAV_ITEMS.find((item) => item.id === page)!)
+              .map((item) => {
+                const Icon = item.icon;
+                const active = activePage === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelect(item.id)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`premium-nav-link group flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all ${active ? 'premium-nav-active' : ''}`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon
+                        className={`h-4 w-4 shrink-0 ${
+                          active ? 'text-amber-200' : 'text-slate-400 group-hover:text-amber-100'
+                        }`}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.id === 'whatsapp' && unreadChats > 0 && (
+                      <span
+                        className={`font-mono-num ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                          active ? 'bg-white/20 text-white' : 'bg-emerald-500/20 text-emerald-300'
+                        }`}
+                      >
+                        {unreadChats}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+          </div>
+        ))}
       </nav>
 
       <div className="border-t border-white/10 p-2.5">
