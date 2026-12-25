@@ -29,7 +29,6 @@ export function AdsenseGa4View(props: AdsenseGa4ViewProps) {
     adsenseReport,
     ga4Report,
     authStatus,
-    form,
     fetchAccounts,
     adsenseScopeGranted,
     ga4ScopeGranted,
