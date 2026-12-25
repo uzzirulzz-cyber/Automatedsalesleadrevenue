@@ -1,3 +1,4 @@
+# Staging deployment validation: build, migrate the isolated D1, and deploy.
 # Isolated sales-repair staging. Never attach a production route, DB or provider secret.
 name = "playbeat-sales-repair-staging"
 account_id = "334b708ffc14a0b4d48ebfa47634b423"
