@@ -37,6 +37,7 @@ export const SalesWorkerView: React.FC<SalesWorkerViewProps> = ({ onNotify }) =>
   const [queue, setQueue] = useState<RepQueue | null>(null);
   const [reps, setReps] = useState<SalesRep[]>([]);
   const [legacyRecovery, setLegacyRecovery] = useState<LegacyRecoverySummary | null>(null);
+  const [reconciling, setReconciling] = useState(false);
   const [repId, setRepId] = useState('');
   const [horizon, setHorizon] = useState('14');
   const [loading, setLoading] = useState(true);
@@ -158,7 +159,27 @@ export const SalesWorkerView: React.FC<SalesWorkerViewProps> = ({ onNotify }) =>
         </div>
       )}
 
-      {legacyRecovery && <LegacyRecoveryPanel recovery={legacyRecovery} />}
+      {legacyRecovery && (
+        <LegacyRecoveryPanel
+          recovery={legacyRecovery}
+          reconciling={reconciling}
+          onReconcile={async () => {
+            setReconciling(true);
+            try {
+              const result = await api.reconcileLegacySalesLeads();
+              onNotify(
+                'success',
+                `Reconciled: ${result.imported} historical leads added, ${result.updated} updated, ${result.alreadyPresent} already present, ${result.duplicateCandidates} possible duplicates skipped.`,
+              );
+              await load();
+            } catch (err: unknown) {
+              onNotify('error', errorMessage(err, 'Legacy reconciliation failed.'));
+            } finally {
+              setReconciling(false);
+            }
+          }}
+        />
+      )}
 
       <AiAssist items={allRows} onDone={onDone} onNotify={onNotify} />
 
@@ -280,7 +301,15 @@ const QueueRowCard: React.FC<{
   </li>
 );
 
-function LegacyRecoveryPanel({ recovery }: { recovery: LegacyRecoverySummary }) {
+function LegacyRecoveryPanel({
+  recovery,
+  reconciling,
+  onReconcile,
+}: {
+  recovery: LegacyRecoverySummary;
+  reconciling: boolean;
+  onReconcile: () => Promise<void>;
+}) {
   return (
     <section className="space-y-3 rounded-xl border border-amber-500/30 bg-[#0b1322]/60 p-4">
       <h2 className="font-semibold text-amber-200">Legacy sales-agent recovery queue</h2>
@@ -295,6 +324,13 @@ function LegacyRecoveryPanel({ recovery }: { recovery: LegacyRecoverySummary }) 
         </p>
       ) : (
         <>
+          <button type="button" className={btnCls} disabled={reconciling} onClick={() => void onReconcile()}>
+            {reconciling ? 'Reconciling…' : 'Reconcile historical leads into Sales Worker'}
+          </button>
+          <p className="text-xs text-slate-400">
+            Adds only unmatched historical leads to the Sales Desk. Never sends outreach, grants consent or
+            creates payments.
+          </p>
           <p className="text-xs text-slate-300">
             Snapshot {recovery.verifiedAt ? fmtDateTime(recovery.verifiedAt) : 'unknown'} · visible rows only:{' '}
             {recovery.leadCount} leads · {recovery.missingContactCount} need contact verification ·{' '}
