@@ -82,7 +82,7 @@ describe('AI route module (server/routes/ai.ts)', () => {
     expect(scored.body.rationale).toBe('Strong enterprise fit with budget signals.');
     expect(scored.body.nextAction).toBe('Book a Thursday demo');
     const updated = scored.body.state.leads.find((l: any) => l.id === leadId);
-    expect(updated.enriched).toBe(true);
+    expect(updated.enriched).toBe(createdLead.body.lead.enriched); // scoring cannot verify contact details
     expect(updated.notes).toContain('AI Next Action: Book a Thursday demo');
     expect(scored.body.state.audits[0].action).toBe('Scored lead Ada Route: 87/100');
   }, 10_000);
