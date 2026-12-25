@@ -6,9 +6,9 @@ import type {
   RepQueue,
   RepQueueItem,
 } from '../../src/types.ts';
-import { COLLECTED_STATUSES } from './payments.ts';
+import { dealCollectionBalance } from './payments.ts';
 import { findDeal, findLead, repName } from './lookup.ts';
-import { flow, nowIso, round2 } from './state.ts';
+import { flow, nowIso } from './state.ts';
 
 export function dealForDraft(state: EcosystemState, draft: OutreachDraft): FlowDeal | undefined {
   if (draft.dealId) return findDeal(state, draft.dealId);
@@ -52,9 +52,12 @@ export function buildRepQueue(
   const store = flow(state);
   const matchesRep = (deal: FlowDeal) => !options.repId || deal.repId === options.repId;
   const paidDealIds = new Set(
-    store.flowPayments
-      .filter((payment) => COLLECTED_STATUSES.has(payment.status))
-      .map((payment) => payment.dealId),
+    store.flowDeals
+      .filter((deal) => {
+        const balance = dealCollectionBalance(state, deal);
+        return balance.total > 0 && balance.remaining === 0;
+      })
+      .map((deal) => deal.id),
   );
 
   const assigned = store.flowDeals.filter((deal) => (options.repId ? deal.repId === options.repId : true));
@@ -113,23 +116,15 @@ export function buildRepQueue(
     });
 
   const awaitingPayment = store.flowDeals
-    .filter((deal) => matchesRep(deal) && deal.stage === 'awaiting_payment' && !paidDealIds.has(deal.id))
-    .map((deal) => {
-      const openQuote = store.flowQuotes
-        .filter(
-          (quote) => quote.dealId === deal.id && (quote.status === 'sent' || quote.status === 'approved'),
-        )
-        .sort((a, b) => b.id - a.id)[0];
-      const received = store.flowPayments
-        .filter((payment) => payment.dealId === deal.id && COLLECTED_STATUSES.has(payment.status))
-        .reduce((sum, payment) => sum + payment.amount, 0);
-      return {
-        ...toQueueItem(state, deal, 'Awaiting payment'),
-        quoteId: openQuote?.id,
-        reference: openQuote?.reference,
-        amountDue: round2((openQuote?.total ?? deal.pipelineValue) - received),
-      };
-    });
+    .filter((deal) => matchesRep(deal) && (deal.stage === 'awaiting_payment' || deal.stage === 'closed_won'))
+    .map((deal) => ({ deal, balance: dealCollectionBalance(state, deal) }))
+    .filter(({ balance }) => balance.remaining > 0)
+    .map(({ deal, balance }) => ({
+      ...toQueueItem(state, deal, 'Remaining contract balance; verify milestone due dates', now),
+      quoteId: balance.quote?.id,
+      reference: balance.quote?.reference,
+      amountDue: balance.remaining,
+    }));
 
   const drafts = store.outreachDrafts
     .filter((draft) => draft.status === 'draft')

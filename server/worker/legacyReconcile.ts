@@ -21,7 +21,14 @@ export async function runLegacyReconciliation(env: CloudflareWorkerEnvironment):
       console.warn('legacy_reconciliation_unavailable: source snapshot incomplete');
       return;
     }
-    if (result.imported + result.updated === 0) return;
+    if (result.imported + result.updated === 0) {
+      console.info('legacy_reconciliation_completed', {
+        imported: 0,
+        updated: 0,
+        duplicates: result.duplicateCandidates || 0,
+      });
+      return;
+    }
     if (!(await saveTenantStateIfVersion(db, org.id, snapshot.state, snapshot.version))) {
       console.warn('legacy_reconciliation_conflict: retry on next scheduled run');
       return;

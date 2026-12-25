@@ -48,4 +48,19 @@ describe('durable legacy reconciliation cron', () => {
     await runLegacyReconciliation({ LEGACY_RECONCILIATION_ENABLED: 'true' } as never);
     expect(h.save).not.toHaveBeenCalled();
   });
+  it('emits a sanitized success heartbeat even with nothing new to persist', async () => {
+    h.reconcile.mockReturnValue({ status: 'reconciled', imported: 0, updated: 0, duplicateCandidates: 5 });
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      await runLegacyReconciliation({ LEGACY_RECONCILIATION_ENABLED: 'true' } as never);
+      expect(info).toHaveBeenCalledWith('legacy_reconciliation_completed', {
+        imported: 0,
+        updated: 0,
+        duplicates: 5,
+      });
+      expect(h.save).not.toHaveBeenCalled();
+    } finally {
+      info.mockRestore();
+    }
+  });
 });
