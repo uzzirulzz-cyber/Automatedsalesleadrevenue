@@ -14,6 +14,7 @@ import {
   parseSendMessageInput,
 } from '../requestValidation';
 import type { RouteContext } from './context.ts';
+import { composeApprovedEmail } from '../communications/compose.ts';
 
 /**
  * Unified Communications — providers and inbox routes.
@@ -99,6 +100,18 @@ export function registerCommunicationsRoutes(app: Express, _ctx: RouteContext): 
       return res.json({ messages });
     } catch (err: any) {
       return res.status(500).json({ error: err?.message || 'Failed to load messages.' });
+    }
+  });
+
+  app.post('/api/communications/compose-email', async (req, res) => {
+    try {
+      const result = await composeApprovedEmail(req.body, process.env as Record<string, string | undefined>);
+      if ('error' in result) return res.status(400).json({ error: result.error });
+      return res.json(result);
+    } catch {
+      return res
+        .status(500)
+        .json({ error: 'Email outcome could not be verified. Check provider emails before retrying.' });
     }
   });
 

@@ -216,6 +216,12 @@ export const api = {
     );
   },
 
+  composeApprovedEmail: (payload: { to: string; subject: string; body: string; approved: true }) =>
+    request<{ message: CommunicationMessage; conversation: CommunicationConversation; duplicate: boolean }>(
+      '/api/communications/compose-email',
+      { method: 'POST', body: JSON.stringify(payload) },
+    ),
+
   sendCommunicationMessage: (payload: {
     channel: CommunicationChannel;
     providerId: string;
