@@ -391,3 +391,28 @@ export interface SalesFlowCollections {
   adsenseEarnings?: AdsenseEarningSnapshot[];
   adSpend?: AdSpendSnapshot[];
 }
+
+/** Read-only, workspace-owner reconciliation of the separate historical agent store. */
+export interface LegacyRecoverySummary {
+  status: 'available' | 'unavailable';
+  verifiedAt: string | null;
+  leadCount: number;
+  missingContactCount: number;
+  duplicateCandidateCount: number;
+  draftsAwaitingReview: number;
+  openQuoteCount: number;
+  quotes: Array<{
+    id: string;
+    company: string;
+    reference: string;
+    price: number;
+    createdAt: string;
+    paymentState: 'unclaimed' | 'pending' | 'rejected';
+  }>;
+  leadsToReview: Array<{
+    externalId: string;
+    company: string;
+    score: number;
+    nextAction: string;
+  }>;
+}
