@@ -9,6 +9,9 @@ routes = [{ pattern = "org.playbeat.digital", custom_domain = true }]
 [triggers]
 crons = ["0 * * * *"]
 
+[observability]
+enabled = true
+
 [observability.logs]
 enabled = true
 invocation_logs = false
@@ -41,8 +44,9 @@ META_BUSINESS_ID = "1094938612975300"
 META_WABA_ID = "2677349212726568"
 META_WA_PHONE_NUMBER_ID = "1414014905138151"
 # Sales Agent config
-# Enable only after staging validation of default-org reconciliation.
-LEGACY_RECONCILIATION_ENABLED = "false"
+# Production owner approved after a complete live snapshot and duplicate-safe reconciliation.
+# Isolated staging must override this to false and omit cron triggers.
+LEGACY_RECONCILIATION_ENABLED = "true"
 USDT_ADDRESS = "TGTiqyvzVeJ2epbcugsY5o2YdbAX6k4M59"
 SITE_URL = "https://playbeat.digital"
 DAILY_SALES_TARGET = "3"
