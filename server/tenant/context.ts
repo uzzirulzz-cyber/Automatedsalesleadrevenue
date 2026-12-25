@@ -117,6 +117,8 @@ async function resolvePrincipalInner(
   const defaultOrgSlug = options.defaultOrgSlug || 'default';
   let userId = '';
   let via: RequestPrincipal['via'] = 'bearer';
+  const workerMode =
+    options.env?.CLOUDFLARE_WORKER === 'true' || process.env.CLOUDFLARE_WORKER === 'true';
 
   const authorization = headerValue(req, 'authorization');
   const bearer = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
@@ -146,7 +148,15 @@ async function resolvePrincipalInner(
   // The Worker PIN layer authenticates the whole workspace; its sessions act as the
   // default organization's owner, matching the access the PIN already grants.
   if (!userId) {
-    const pin = typeof options.env?.SITE_PIN === 'string' ? options.env.SITE_PIN : process.env.SITE_PIN;
+    // The outer Worker gate signs with PLAYBEAT_PIN; validate that exact credential here.
+    // SITE_PIN remains a local/Node compatibility option and must not authenticate a Worker.
+    const pin = workerMode
+      ? typeof options.env?.PLAYBEAT_PIN === 'string'
+        ? options.env.PLAYBEAT_PIN
+        : process.env.PLAYBEAT_PIN
+      : typeof options.env?.SITE_PIN === 'string'
+        ? options.env.SITE_PIN
+        : process.env.SITE_PIN;
     if (pin && (await hasWorkspaceSession(headerValue(req, 'cookie'), pin))) {
       userId = await resolveWorkspaceOwnerUserId(db, defaultOrgSlug);
       via = 'workspace-session';
@@ -156,7 +166,7 @@ async function resolvePrincipalInner(
   if (!userId) {
     // Local development only. Under enforcement (production, OPERATOR_AUTH_MODE=required)
     // there is no fallback and the request is rejected below.
-    if (!operatorAuthEnabled()) {
+    if (!workerMode && !operatorAuthEnabled()) {
       userId = await resolveWorkspaceOwnerUserId(db, defaultOrgSlug);
       via = 'dev-fallback';
     } else {
