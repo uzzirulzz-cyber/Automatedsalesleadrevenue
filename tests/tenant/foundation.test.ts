@@ -35,7 +35,9 @@ import {
 import {
   ensureTenantState,
   loadTenantState,
+  loadTenantStateSnapshot,
   saveTenantState,
+  saveTenantStateIfVersion,
   tenantStateMeta,
 } from '../../server/tenant/store.ts';
 import { can, capabilities, ROLE_PERMISSIONS } from '../../server/tenant/roles.ts';
@@ -425,6 +427,17 @@ describe('tenant state isolation and backup/restore', () => {
     expect(meta!.version).toBe(2);
     expect((await tenantStateMeta(db, orgB.id))!.version).toBe(1);
     await expect(saveTenantState(db, boot.orgId, { nonsense: true } as never)).rejects.toThrow(/malformed/);
+  });
+
+  it('rejects a stale reconciliation version instead of losing a concurrent tenant update', async () => {
+    const { db, boot } = await seededFoundation();
+    const first = await loadTenantStateSnapshot(db, boot.orgId);
+    const second = await loadTenantStateSnapshot(db, boot.orgId);
+    first.state.settings.organization = 'First update';
+    second.state.settings.organization = 'Stale update';
+    expect(await saveTenantStateIfVersion(db, boot.orgId, first.state, first.version)).toBe(true);
+    expect(await saveTenantStateIfVersion(db, boot.orgId, second.state, second.version)).toBe(false);
+    expect((await loadTenantState(db, boot.orgId)).settings.organization).toBe('First update');
   });
 
   it('backs up and restores a tenant database with integrity intact', async () => {
