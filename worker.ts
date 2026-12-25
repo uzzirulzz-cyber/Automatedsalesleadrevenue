@@ -9,7 +9,11 @@ import { runLegacyReconciliation } from './server/worker/legacyReconcile.ts';
 
 export default {
   scheduled(_event: unknown, env: CloudflareWorkerEnvironment, ctx: CloudflareExecutionContextLike): void {
-    ctx.waitUntil(Promise.all([runLegacyReconciliation(env), runScheduledOpportunityQualification(env)]));
+    ctx.waitUntil(
+      Promise.all([runLegacyReconciliation(env), runScheduledOpportunityQualification(env)]).then(
+        () => undefined,
+      ),
+    );
   },
   async fetch(
     request: Request,

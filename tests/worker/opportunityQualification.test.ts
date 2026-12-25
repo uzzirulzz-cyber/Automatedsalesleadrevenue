@@ -87,7 +87,7 @@ describe('existing Worker schedule runs bounded internal opportunity screening o
       info.mockRestore();
     }
   });
-  it('fails closed without binding or migration and rechecks a previously passing gate when evidence expires mid-day', async () => {
+  it('fails closed without binding or migration and rechecks a previously passing gate when evidence expires between hourly slots', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       await runScheduledOpportunityQualification({
@@ -123,7 +123,7 @@ describe('existing Worker schedule runs bounded internal opportunity screening o
         deadline: '2027-01-01',
         gates: Array.from({ length: 9 }, () => ({
           status: 'pass',
-          checkedAt: '2026-12-24T10:30:00Z',
+          checkedAt: '2026-12-25T09:05:00Z',
           evidence: 'Test ref',
         })),
         scope: 'Scope',
@@ -134,11 +134,11 @@ describe('existing Worker schedule runs bounded internal opportunity screening o
       });
       const row = await intakeOpportunity(db, org.id, input);
       // Existing records in this test may have today's cycle; the new record is unscreened.
-      await runOpportunityCycle(db, org.id, 10, 10, new Date('2026-12-25T09:00:00Z'));
-      let board = await opportunityBoard(db, org.id, createDefaultState(), new Date('2026-12-25T09:00:00Z'));
+      await runOpportunityCycle(db, org.id, 10, 10, new Date('2026-12-25T09:05:00Z'));
+      let board = await opportunityBoard(db, org.id, createDefaultState(), new Date('2026-12-25T09:05:00Z'));
       expect(board.items.find((i) => i.id === row.item.id)?.assessment?.ready).toBe(true);
-      await runOpportunityCycle(db, org.id, 10, 10, new Date('2026-12-25T11:00:00Z'));
-      board = await opportunityBoard(db, org.id, createDefaultState(), new Date('2026-12-25T11:00:00Z'));
+      await runOpportunityCycle(db, org.id, 10, 10, new Date('2026-12-25T10:00:00Z'));
+      board = await opportunityBoard(db, org.id, createDefaultState(), new Date('2026-12-25T10:00:00Z'));
       expect(board.items.find((i) => i.id === row.item.id)?.assessment?.ready).toBe(false);
       expect(board.items.find((i) => i.id === row.item.id)?.assessment?.blocker).toContain(
         'Recheck evidence',

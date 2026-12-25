@@ -16,10 +16,11 @@ type DbRow = {
   payload_json: string;
   stage: OpportunityRow['stage'];
   assessment_json: string | null;
-  last_cycle_day: string | null;
+  last_cycle_slot: string | null;
   stalled_cycles: number;
   proposal_id: string | null;
   won_ref: string | null;
+  linked_deal_id: number | null;
   settlement_json: string | null;
   owner_events_json: string;
   version: number;
@@ -30,10 +31,11 @@ const parse = (r: DbRow): OpportunityRow => ({
   input: JSON.parse(r.payload_json),
   stage: r.stage,
   assessment: r.assessment_json ? JSON.parse(r.assessment_json) : null,
-  lastCycleDay: r.last_cycle_day,
+  lastCycleSlot: r.last_cycle_slot,
   stalledCycles: r.stalled_cycles,
   proposalId: r.proposal_id,
   wonRef: r.won_ref,
+  linkedDealId: r.linked_deal_id,
   settlement: r.settlement_json ? JSON.parse(r.settlement_json) : null,
   ownerEvents: JSON.parse(r.owner_events_json),
   version: r.version,
@@ -114,26 +116,35 @@ export async function runOpportunityCycle(
   perLane: number,
   now = new Date(),
 ) {
-  const day = now.toISOString().slice(0, 10);
+  const slot = now.toISOString().slice(0, 13);
   const laneResults = Array.from({ length: 10 }, (_, lane) => ({ lane, screened: 0 }));
   const screenLane = async (lane: number) => {
     const rows = (
       await db
         .prepare(
-          "SELECT * FROM crm_opportunities WHERE org_id=? AND lane=? AND stage IN ('queued','screened','ready') AND (last_cycle_day IS NULL OR last_cycle_day<? OR assessment_json IS NULL OR (json_extract(assessment_json,'$.ready')=1 AND EXISTS (SELECT 1 FROM json_each(payload_json,'$.gates') g WHERE datetime(json_extract(g.value,'$.checkedAt')) < datetime(?,'-1 day')))) ORDER BY created_at,id LIMIT ?",
+          "SELECT * FROM crm_opportunities WHERE org_id=? AND lane=? AND stage IN ('queued','screened','ready') AND (last_cycle_slot IS NULL OR last_cycle_slot<? OR assessment_json IS NULL) ORDER BY COALESCE(last_cycle_slot,''),created_at,id LIMIT ?",
         )
-        .bind(org, lane, day, now.toISOString(), perLane)
+        .bind(org, lane, slot, perLane)
         .all<DbRow>()
     ).results;
     for (const raw of rows) {
       const item = parse(raw),
         assessment = assessOpportunity(item.input, now);
-      const stalls = assessment.ready ? 0 : item.stalledCycles + (item.lastCycleDay === day ? 0 : 1);
+      const stalls = assessment.ready ? 0 : item.stalledCycles + (item.lastCycleSlot === slot ? 0 : 1);
       const result = await db
         .prepare(
-          "UPDATE crm_opportunities SET stage=CASE WHEN stage='queued' THEN 'screened' ELSE stage END,assessment_json=?,last_cycle_day=?,stalled_cycles=?,updated_at=?,version=version+1 WHERE org_id=? AND id=? AND version=?",
+          "UPDATE crm_opportunities SET stage=CASE WHEN stage='queued' OR (stage='ready' AND ?=0) THEN 'screened' ELSE stage END,assessment_json=?,last_cycle_slot=?,stalled_cycles=?,updated_at=?,version=version+1 WHERE org_id=? AND id=? AND version=?",
         )
-        .bind(JSON.stringify(assessment), day, stalls, now.toISOString(), org, item.id, item.version)
+        .bind(
+          assessment.ready ? 1 : 0,
+          JSON.stringify(assessment),
+          slot,
+          stalls,
+          now.toISOString(),
+          org,
+          item.id,
+          item.version,
+        )
         .run();
       if (result.success && result.meta.changes === 1) laneResults[lane].screened++;
     }
@@ -149,6 +160,30 @@ export async function runOpportunityCycle(
 export function interactiveOwner(p: Pick<RequestPrincipal, 'role' | 'via'>) {
   return p.role === 'owner' && (p.via === 'workspace-session' || p.via === 'oauth-session');
 }
+function linkedDealMatches(
+  state: EcosystemState,
+  dealId: number | null,
+  url: string,
+  award: string | null,
+): boolean {
+  if (!dealId || !award) return false;
+  const deal = state.flowDeals?.find((d) => d.id === dealId && !d.demo);
+  const lead = deal && state.leads.find((l) => l.id === deal.leadId && !l.demo);
+  if (!lead) return false;
+  const lines = (lead.notes || '').split(/\r?\n/).map((l) => l.trim());
+  return lines.includes('opportunity:' + url) && lines.includes('award:' + award);
+}
+const freshHumanGates = (input: OpportunityInput, now: Date) =>
+  input.gates.every((g, i) => {
+    const checked = Date.parse(g.checkedAt);
+    const continuousRule =
+      i === 5 || i === 6 || (i === 8 && g.status === 'na' && input.kind === 'marketplace');
+    return (
+      g.pass &&
+      Boolean(g.evidence) &&
+      (continuousRule || (Number.isFinite(checked) && checked <= +now && +now - checked <= 15 * 60000))
+    );
+  });
 function applicablePayment(state: EcosystemState, id: number) {
   const payment = state.flowPayments?.find(
     (p) => p.id === id && !p.demo && p.provider !== 'demo' && p.status === 'confirmed' && p.amount > 0,
@@ -181,18 +216,34 @@ export async function ownerTransition(
     return { status: 400, error: 'Human owner must attest to evidence already obtained.' };
   let proposalId = current.proposalId,
     wonRef = current.wonRef,
+    linkedDealId = current.linkedDealId,
     settlement = current.settlement;
   if (stage === 'ready' || stage === 'sent') {
     const predecessor = stage === 'ready' ? 'screened' : 'ready';
     const assessment = assessOpportunity(current.input, now);
     if (
       current.stage !== predecessor ||
-      current.lastCycleDay !== now.toISOString().slice(0, 10) ||
+      current.lastCycleSlot !== now.toISOString().slice(0, 13) ||
       !current.assessment?.ready ||
-      !assessment.ready
+      !assessment.ready ||
+      !freshHumanGates(current.input, now) ||
+      raw.gateAttestation !== 'ALL_NINE_GATES_RECHECKED_NOW'
     )
-      return { status: 400, error: 'Prior stage and a fresh passing nine-gate recheck required.' };
+      return {
+        status: 400,
+        error:
+          'Prior stage, same-hour completed screen, evidence checked within 15 minutes and fresh owner nine-gate attestation required.',
+      };
     if (stage === 'sent') {
+      if (
+        !current.ownerEvents.some(
+          (e) => e.stage === 'ready' && e.at.slice(0, 13) === now.toISOString().slice(0, 13),
+        )
+      )
+        return {
+          status: 400,
+          error: 'Current-hour human Ready approval required before recording submission.',
+        };
       proposalId = typeof raw.proposalId === 'string' ? raw.proposalId.trim().slice(0, 180) : '';
       if (!proposalId) return { status: 400, error: 'Actual owner-submitted platform proposal ID required.' };
     }
@@ -204,6 +255,16 @@ export async function ownerTransition(
       };
     wonRef = typeof raw.wonRef === 'string' ? raw.wonRef.trim().slice(0, 180) : '';
     if (!wonRef) return { status: 400, error: 'Actual buyer award or accepted contract reference required.' };
+    linkedDealId = Number(raw.dealId);
+    if (
+      !Number.isSafeInteger(linkedDealId) ||
+      !linkedDealMatches(state, linkedDealId, current.input.url, wonRef)
+    )
+      return {
+        status: 400,
+        error:
+          'Matching genuine CRM deal required; its lead notes must contain exact separate opportunity:<canonical URL> and award:<accepted award reference> lines.',
+      };
   } else if (stage === 'settled') {
     if (current.stage !== 'won' || !current.wonRef)
       return { status: 400, error: 'Owner-recorded Won must precede settlement.' };
@@ -216,6 +277,8 @@ export async function ownerTransition(
       !receipt ||
       !ledgerReference ||
       Number(raw.dealId) !== payment.dealId ||
+      payment.dealId !== linkedDealId ||
+      !linkedDealMatches(state, linkedDealId, current.input.url, wonRef) ||
       !payment.note?.includes('receipt:' + receipt) ||
       ![payment.externalId, payment.reference, payment.idempotencyKey].includes(ledgerReference)
     )
@@ -239,21 +302,22 @@ export async function ownerTransition(
   // Unique proposal/payment keys prevent double reporting; conflicts leave existing records untouched.
   const duplicate = await db
     .prepare(
-      'SELECT id FROM crm_opportunities WHERE org_id=? AND id<>? AND ((platform=? AND proposal_id=?) OR payment_id=?)',
+      'SELECT id FROM crm_opportunities WHERE org_id=? AND id<>? AND ((platform=? AND proposal_id=?) OR payment_id=? OR linked_deal_id=?)',
     )
-    .bind(org, id, current.input.platform, proposalId, settlement?.paymentId ?? null)
+    .bind(org, id, current.input.platform, proposalId, settlement?.paymentId ?? null, linkedDealId)
     .first();
   if (duplicate)
-    return { status: 409, error: 'Proposal or payment already recorded against another opportunity.' };
+    return { status: 409, error: 'Proposal, deal or payment already recorded against another opportunity.' };
   try {
     const result = await db
       .prepare(
-        'UPDATE crm_opportunities SET stage=?,proposal_id=?,won_ref=?,payment_id=?,settlement_json=?,owner_events_json=?,updated_at=?,version=version+1 WHERE org_id=? AND id=? AND version=?',
+        'UPDATE crm_opportunities SET stage=?,proposal_id=?,won_ref=?,linked_deal_id=?,payment_id=?,settlement_json=?,owner_events_json=?,updated_at=?,version=version+1 WHERE org_id=? AND id=? AND version=?',
       )
       .bind(
         stage,
         proposalId,
         wonRef,
+        linkedDealId,
         settlement?.paymentId ?? null,
         settlement ? JSON.stringify(settlement) : null,
         JSON.stringify([...current.ownerEvents, event]),
@@ -281,7 +345,13 @@ export async function opportunityBoard(
       .prepare('SELECT * FROM crm_opportunities WHERE org_id=? ORDER BY created_at,id')
       .bind(org)
       .all<DbRow>()
-  ).results.map(parse);
+  ).results
+    .map(parse)
+    .map((item) =>
+      item.assessment?.ready && item.lastCycleSlot !== now.toISOString().slice(0, 13)
+        ? { ...item, assessment: assessOpportunity(item.input, now) }
+        : item,
+    );
   const today = now.toISOString().slice(0, 10),
     horizon = new Date(+now + 7 * 86400000).toISOString().slice(0, 10);
   const open = items.filter((i) => ['queued', 'screened', 'ready'].includes(i.stage));
@@ -290,11 +360,17 @@ export async function opportunityBoard(
     lanes: OPPORTUNITY_LANES.map((name, index) => ({
       name,
       index,
-      screened: items.filter((i) => i.lane === index && i.lastCycleDay).length,
-      pending: open.filter((i) => i.lane === index && (i.lastCycleDay !== today || !i.assessment)).length,
+      screened: items.filter((i) => i.lane === index && i.lastCycleSlot).length,
+      screenedThisCycle: items.filter(
+        (i) => i.lane === index && i.lastCycleSlot === now.toISOString().slice(0, 13),
+      ).length,
+      pending: open.filter(
+        (i) => i.lane === index && (i.lastCycleSlot !== now.toISOString().slice(0, 13) || !i.assessment),
+      ).length,
     })),
     report: {
-      screened: items.filter((i) => i.lastCycleDay).length,
+      screened: items.filter((i) => i.lastCycleSlot).length,
+      screenedThisCycle: items.filter((i) => i.lastCycleSlot === now.toISOString().slice(0, 13)).length,
       submitted: items.flatMap((i) => (i.proposalId ? [{ id: i.id, proposalId: i.proposalId }] : [])),
       won: items.flatMap((i) => (i.wonRef ? [{ id: i.id, wonRef: i.wonRef }] : [])),
       settled: items.flatMap((i) => {
@@ -303,6 +379,8 @@ export async function opportunityBoard(
           i.settlement &&
           payment &&
           payment.dealId === i.settlement.dealId &&
+          i.linkedDealId === payment.dealId &&
+          linkedDealMatches(state, i.linkedDealId, i.input.url, i.wonRef) &&
           payment.note?.includes('receipt:' + i.settlement.receipt) &&
           payment.amount === i.settlement.amount &&
           payment.currency === i.settlement.currency &&

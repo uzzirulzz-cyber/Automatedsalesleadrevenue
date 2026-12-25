@@ -162,14 +162,15 @@ export const OpportunityQualification: React.FC = () => {
               <div className="pb-subtile rounded-lg p-2 text-xs" key={l.index}>
                 <b className="text-slate-100">{l.name}</b>
                 <p className="text-slate-400">
-                  Screened {l.screened} · pending {l.pending}
+                  Screened {l.screened} total · {l.screenedThisCycle} this UTC hour · pending {l.pending}
                 </p>
               </div>
             ))}
           </div>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
             {[
-              ['Screened', r.screened],
+              ['Screened total', r.screened],
+              ['Screened this UTC hour', r.screenedThisCycle],
               ['Owner-submitted', r.submitted.length],
               ['Owner-recorded won', r.won.length],
               ['Settled receipts', r.settled.length],
@@ -242,7 +243,7 @@ export const OpportunityQualification: React.FC = () => {
                     concurrency: Number(concurrency),
                     perLane: Number(perLane),
                   });
-                  return `Screened ${res.lanes.reduce((sum, l) => sum + l.screened, 0)} opportunity records this cycle.`;
+                  return `Screened ${res.lanes.reduce((sum, l) => sum + l.screened, 0)} opportunity records this UTC hourly cycle.`;
                 })
               }
             >
@@ -303,6 +304,7 @@ export const OpportunityQualification: React.FC = () => {
                       {item.input.title}
                     </a>{' '}
                     · {board.lanes[item.lane]?.name} · {label[item.stage]}
+                    {item.stage === 'ready' && !item.assessment?.ready ? ' (stale; Hold)' : ''}
                     <p>
                       {item.assessment?.ready
                         ? 'Evidence gates pass; awaiting human action'
@@ -389,13 +391,27 @@ export const OpportunityQualification: React.FC = () => {
                     />
                   )}
                   {nextStage === 'won' && (
-                    <input
-                      aria-label="Award reference"
-                      placeholder="Actual buyer award / accepted contract"
-                      className={inputCls}
-                      value={award}
-                      onChange={(e) => setAward(e.target.value)}
-                    />
+                    <>
+                      <p className="text-xs text-amber-200">
+                        Link an existing genuine CRM deal. Its lead notes must include separate exact lines
+                        opportunity:{selected.input.url} and award:&lt;accepted award reference&gt;.
+                      </p>
+                      <input
+                        aria-label="Existing genuine CRM deal ID"
+                        placeholder="Matching CRM deal ID"
+                        type="number"
+                        className={inputCls}
+                        value={dealId}
+                        onChange={(e) => setDealId(e.target.value)}
+                      />
+                      <input
+                        aria-label="Award reference"
+                        placeholder="Actual buyer award / accepted contract"
+                        className={inputCls}
+                        value={award}
+                        onChange={(e) => setAward(e.target.value)}
+                      />
+                    </>
                   )}
                   {nextStage === 'settled' && (
                     <>
@@ -433,7 +449,8 @@ export const OpportunityQualification: React.FC = () => {
                   )}
                   <label className="flex gap-2 text-xs text-slate-300">
                     <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />{' '}
-                    I personally verified this evidence/action; no automatic submission or money movement.
+                    I personally verified this evidence/action. For Ready or Sent I rechecked all nine gates
+                    now; no automatic submission or money movement.
                   </label>
                   <button
                     type="button"
@@ -445,6 +462,7 @@ export const OpportunityQualification: React.FC = () => {
                           version: selected.version,
                           stage: nextStage,
                           confirmation: 'OWNER_RECORDED_EVIDENCE',
+                          gateAttestation: 'ALL_NINE_GATES_RECHECKED_NOW',
                           evidence,
                           proposalId: proposal,
                           wonRef: award,

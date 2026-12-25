@@ -81,19 +81,21 @@ export type OpportunityRow = {
   input: OpportunityInput;
   stage: OpportunityStage;
   assessment: OpportunityAssessment | null;
-  lastCycleDay: string | null;
+  lastCycleSlot: string | null;
   stalledCycles: number;
   proposalId: string | null;
   wonRef: string | null;
+  linkedDealId: number | null;
   settlement: Settlement | null;
   ownerEvents: OwnerEvent[];
   version: number;
 };
 export type OpportunityBoard = {
-  lanes: { name: string; index: number; screened: number; pending: number }[];
+  lanes: { name: string; index: number; screened: number; screenedThisCycle: number; pending: number }[];
   items: OpportunityRow[];
   report: {
     screened: number;
+    screenedThisCycle: number;
     submitted: { id: string; proposalId: string }[];
     won: { id: string; wonRef: string }[];
     settled: { id: string; settlement: Settlement }[];

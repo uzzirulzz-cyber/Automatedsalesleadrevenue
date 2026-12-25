@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setupTenantHttp } from './httpFixture';
 import { OPPORTUNITY_GATES } from '../../src/types/opportunities.ts';
 import { assessOpportunity, laneFor, parseOpportunity } from '../../server/salesflow/opportunityRules.ts';
@@ -12,8 +12,12 @@ import { sign } from '../../server/worker/auth.ts';
 const endpoint = '/api/flow/opportunities';
 let fixture: Awaited<ReturnType<typeof setupTenantHttp>>;
 beforeAll(async () => {
+  vi.setSystemTime(new Date('2026-12-25T10:05:00Z'));
   fixture = await setupTenantHttp();
 }, 120000);
+afterAll(() => {
+  vi.useRealTimers();
+});
 function candidate(id: string, pass = true) {
   const now = new Date();
   return {
@@ -176,6 +180,7 @@ describe('10-lane opportunity workflow through tenant HTTP API', () => {
       stage,
       evidence: 'Human evidence fixture',
       confirmation: 'OWNER_RECORDED_EVIDENCE',
+      gateAttestation: 'ALL_NINE_GATES_RECHECKED_NOW',
       ...extra,
     });
     expect((await admin.post(route).send(statusBody('ready'))).status).toBe(403);
@@ -189,6 +194,10 @@ describe('10-lane opportunity workflow through tenant HTTP API', () => {
     try {
       expect((await human(statusBody('sent', { proposalId: 'fixture-proposal' }))).status).toBe(400);
       expect((await human(statusBody('ready', { evidence: '' }))).status).toBe(400);
+      expect((await human(statusBody('ready', { gateAttestation: '' }))).status).toBe(400);
+      vi.setSystemTime(new Date('2026-12-25T10:21:00Z'));
+      expect((await human(statusBody('ready'))).status).toBe(400);
+      vi.setSystemTime(new Date('2026-12-25T10:05:00Z'));
       const ready = await human(statusBody('ready'));
       expect(ready.status).toBe(200);
       item = ready.body.item;
@@ -204,28 +213,88 @@ describe('10-lane opportunity workflow through tenant HTTP API', () => {
         ).status,
       ).toBe(409);
       expect((await human(statusBody('won'))).status).toBe(400);
-      const won = await human(statusBody('won', { wonRef: 'fixture-accepted-contract' }));
-      expect(won.status).toBe(200);
-      item = won.body.item;
-      expect(
-        (
-          await human(
-            statusBody('settled', {
-              paymentId: 1,
-              receipt: 'fixture-receipt',
-              ledgerReference: 'fixture-cleared',
-            }),
-          )
-        ).status,
-      ).toBe(400);
+      expect((await admin.get(endpoint)).body.board.report.settled).toEqual([]);
       const state = await loadTenantState(db, alphaOrgId);
       const lead = captureLead(state, {
         company: 'Test buyer only',
         name: 'Test fixture',
         dealValue: 100,
         currency: 'USD',
+        notes: 'opportunity:' + item.input.url + '\naward:fixture-accepted-contract',
+      });
+      const unrelated = captureLead(state, {
+        company: 'Unrelated buyer',
+        name: 'Unrelated fixture',
+        dealValue: 100,
+        currency: 'USD',
       });
       if (!lead.ok) throw new Error(lead.error);
+      if (!unrelated.ok) throw new Error(unrelated.error);
+      await saveTenantState(db, alphaOrgId, state);
+      expect(
+        (await human(statusBody('won', { wonRef: 'fixture-accepted-contract', dealId: unrelated.deal.id })))
+          .status,
+      ).toBe(400);
+      const won = await human(
+        statusBody('won', { wonRef: 'fixture-accepted-contract', dealId: lead.deal.id }),
+      );
+      expect(won.status).toBe(200);
+      item = won.body.item;
+      expect(item.linkedDealId).toBe(lead.deal.id);
+      const pending = recordPayment(
+        state,
+        {
+          dealId: lead.deal.id,
+          amount: 100,
+          currency: 'USD',
+          provider: 'manual',
+          status: 'pending',
+          externalId: 'fixture-escrow',
+          note: 'receipt:fixture-prefund',
+        },
+        'test',
+      );
+      const unrelatedPayment = recordPayment(
+        state,
+        {
+          dealId: unrelated.deal.id,
+          amount: 100,
+          currency: 'USD',
+          provider: 'manual',
+          status: 'confirmed',
+          externalId: 'fixture-unrelated',
+          note: 'receipt:fixture-unrelated',
+        },
+        'test',
+      );
+      if (!pending.ok) throw new Error(pending.error);
+      if (!unrelatedPayment.ok) throw new Error(unrelatedPayment.error);
+      await saveTenantState(db, alphaOrgId, state);
+      expect(
+        (
+          await human(
+            statusBody('settled', {
+              paymentId: pending.payment.id,
+              dealId: lead.deal.id,
+              receipt: 'fixture-prefund',
+              ledgerReference: 'fixture-escrow',
+            }),
+          )
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await human(
+            statusBody('settled', {
+              paymentId: unrelatedPayment.payment.id,
+              dealId: unrelated.deal.id,
+              receipt: 'fixture-unrelated',
+              ledgerReference: 'fixture-unrelated',
+            }),
+          )
+        ).status,
+      ).toBe(400);
+      expect((await admin.get(endpoint)).body.board.report.settled).toEqual([]);
       const payment = recordPayment(
         state,
         {
@@ -294,7 +363,7 @@ describe('10-lane opportunity workflow through tenant HTTP API', () => {
   });
   it('rechecks later cycles and escalates stalled opportunities with an owner and blocker', async () => {
     const { db, alphaOrgId } = fixture;
-    const later = new Date(Date.now() + 2 * 86400000);
+    const later = new Date(Date.now() + 2 * 3600000);
     await runOpportunityCycle(db, alphaOrgId, 10, 10, later);
     const board = await opportunityBoard(db, alphaOrgId, await loadTenantState(db, alphaOrgId), later);
     expect(board.report.stalled.length).toBeGreaterThan(0);

@@ -89,14 +89,18 @@ export function assessOpportunity(v: OpportunityInput, now = new Date()): Opport
   const gates = OPPORTUNITY_GATES.map((gate, i) => {
     const g = v.gates[i],
       checked = Date.parse(g?.checkedAt || '');
+    const continuousRule = i === 5 || i === 6 || (i === 8 && g?.status === 'na' && v.kind === 'marketplace');
     let blocker = !g?.pass
       ? g?.status === 'fail'
         ? 'Evidence fails this gate'
         : 'Not confirmed (unknown)'
       : !g.evidence
         ? 'Evidence reference missing'
-        : !Number.isFinite(checked) || checked > +now || +now - checked > 86400000
-          ? 'Recheck evidence (24h limit)'
+        : !continuousRule &&
+            (!Number.isFinite(checked) ||
+              checked > +now ||
+              new Date(checked).toISOString().slice(0, 13) !== now.toISOString().slice(0, 13))
+          ? 'Recheck evidence in this UTC hourly cycle'
           : '';
     if (!blocker && i === 0 && !v.account) blocker = 'Name the authorized account';
     if (!blocker && i === 1 && (v.fee === null || !v.feeUnit))
