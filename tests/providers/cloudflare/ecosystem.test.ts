@@ -159,14 +159,14 @@ describe('ecosystem.ts — getCloudflareEcosystemData', () => {
       amountOnchain: 495.5,
       status: 'confirmed',
     });
-    expect(data.wallets.verifiedUsdtBalance).toBe(495.5);
+    expect(data.wallets.verifiedUsdtBalance).toBe(0); // status alone cannot settle an amount-mismatched invoice
     const tronRail = data.wallets.rails.find((r) => r.type === 'tron_trc20');
     expect(tronRail).toMatchObject({
       id: 'cf-tron-trc20',
       addressOrAccount: TRON_WALLET,
       networkOrRouting: 'TRON (TRC-20 USDT)',
       currency: 'USDT',
-      confirmedBalance: 495.5,
+      confirmedBalance: 0,
       source: 'Cloudflare D1 · playbeat-sales-agent',
     });
     const bankRail = data.wallets.rails.find((r) => r.type === 'bank_transfer');
