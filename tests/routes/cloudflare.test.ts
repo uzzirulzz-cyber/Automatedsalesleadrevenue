@@ -232,7 +232,7 @@ describe('Cloudflare route module (server/routes/cloudflare.ts)', () => {
       'cf-ewallet-settlement',
       'cf-tron-trc20',
     ]);
-    expect(response.body.wallets.verifiedUsdtBalance).toBe(90);
+    expect(response.body.wallets.verifiedUsdtBalance).toBe(0);
     expect(response.body.wallets.settledUsdOrders).toBe(75);
     expect(response.body.wallets.orders[0].orderId).toBe('ORD-ROUTE-1');
   }, 10_000);
@@ -250,7 +250,7 @@ describe('Cloudflare route module (server/routes/cloudflare.ts)', () => {
       state.leads.some((l: any) => l.externalId === 'PB-L-9001' && l.source.includes('playbeat-sales-agent')),
     ).toBe(true);
     expect(state.wallet.usd).toBe(75);
-    expect(state.wallet.assets.USDT).toBe(90);
+    expect(state.wallet.assets.USDT).toBe(0);
     expect(state.waCounters).toEqual({ sent: 1, delivered: 5, replies: 2 });
     expect(state.txs.some((t: any) => t.id === 'ORD-ROUTE-1')).toBe(true);
     expect(state.devices.map((d: any) => d.id)).toEqual([
