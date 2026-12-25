@@ -16,4 +16,5 @@ export {
 export {
   getCloudflareEcosystemData,
   updateCloudflareAgentLeadStage,
+  updateCloudflareAgentLeadEmail,
 } from './providers/cloudflare/ecosystem.ts';
