@@ -1,5 +1,5 @@
 import { errorMessage } from '../lib/errorMessage';
-import { buildLeadEditPatch } from '../lib/leadEdit';
+import { buildLeadEditPatch, parseLeadDealValue } from '../lib/leadEdit';
 import React, { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { api, type FlowLeadCaptureResult } from '../lib/api';
@@ -42,6 +42,7 @@ export const LeadFormModal: React.FC<{
     setBusy(true);
     setCaptureError('');
     try {
+      const amount = parseLeadDealValue(dealValue);
       if (editing) {
         const patch = buildLeadEditPatch(editing, {
           name,
@@ -51,7 +52,7 @@ export const LeadFormModal: React.FC<{
           country,
           industry,
           stage,
-          dealValue: Number(dealValue),
+          dealValue: amount,
           notes,
         });
         if (Object.keys(patch).length > 0) await onSave(patch, editing.id);
@@ -77,7 +78,7 @@ export const LeadFormModal: React.FC<{
                 at: new Date().toISOString(),
                 evidence: consentEvidence.trim() || undefined,
               },
-        dealValue: Number(dealValue) || 15000,
+        dealValue: amount,
         demo: isDemo,
       });
       setCaptureResult(res);
@@ -186,10 +187,14 @@ export const LeadFormModal: React.FC<{
             <label className="block text-slate-400 mb-1">Estimated Deal (USD)</label>
             <input
               type="number"
+              min="0"
+              max="1000000000000"
+              step="0.01"
               value={dealValue}
               onChange={(e) => setDealValue(e.target.value)}
               className="font-mono-num w-full rounded-xl border border-sky-400/20 bg-[#08132c] px-3 py-2 text-white"
             />
+            <p className="mt-1 text-[10px] text-slate-400">Leave at 0 until a genuine estimate is known.</p>
           </div>
           {!editing && (
             <div>

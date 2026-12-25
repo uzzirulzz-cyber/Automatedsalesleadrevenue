@@ -8,6 +8,7 @@
 // actions in the audit trail.
 
 import type { Express } from 'express';
+import { buildCrmPipeline } from '../../src/lib/crmPipeline.ts';
 import { buildReport } from '../salesagent/report.ts';
 import type { RouteContext } from '../routes/context.ts';
 import { recordAudit } from '../tenant/audit.ts';
@@ -216,6 +217,12 @@ export function registerSalesFlowRoutes(app: Express, ctx: RouteContext): void {
   );
 
   // ---- Deals -------------------------------------------------------------------
+  // The legacy /api/state document is not the tenant workflow store. Read the board
+  // through the same organization-scoped RBAC runner as Revenue Flow.
+  app.get('/api/flow/crm-pipeline', async (req, res) =>
+    run(req, res, 'deals.read', (state) => ({ body: { cards: buildCrmPipeline(state) } })),
+  );
+
   app.get('/api/flow/deals/:id', async (req, res) =>
     run(req, res, 'deals.read', (state) => {
       const deal = findDeal(state, idOf(req.params.id));
