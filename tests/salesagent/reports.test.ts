@@ -46,8 +46,8 @@ describe('sales agent routes (fake D1)', () => {
     expect(res.text).toContain('# PLAYBEAT DIGITAL — DAILY SALES REPORT');
     expect(res.text).toContain('Confirmed sales | **0**');
     expect(res.text).toContain('1 awaiting finality ($1400.00)');
-    // quote has a payment row attached -> not invoiced-open
-    expect(res.text).toContain('invoiced-open $0.00');
+    // Pending claims are separately tracked, but a rejected attempt must not hide an open invoice.
+    expect(res.text).toContain('invoiced-open $1400.00');
     expect(res.text).toContain('storefront HTTP 200 not recorded today');
     // problems board: missing observations, unevidenced scores, manual sending, rejected payment
     expect(res.text).toContain('lack a verified observation');
@@ -74,14 +74,14 @@ describe('sales agent routes (fake D1)', () => {
     expect(res.body.tasks).toHaveLength(9);
     expect(res.body.targets.find((t: any) => t.name === 'Verified revenue today')).toMatchObject({
       actual: 0,
-      target: 1000,
+      target: 5000,
     });
-    // malformed numeric env vars fall back to the coded defaults (3 / 1000 / 30000 / 90)
+    // malformed numeric env vars fall back to the coded defaults (3 / 5000 / 150000 / 90)
     const names = res.body.targets.map((t: any) => [t.name, t.target]);
     expect(names).toEqual([
       ['Confirmed sales today', 3],
-      ['Verified revenue today', 1000],
-      ['Month-to-date revenue', 30000],
+      ['Verified revenue today', 5000],
+      ['Month-to-date revenue', 150000],
       ['Month-to-date transactions', 90],
     ]);
     const todayRes = await request(app).get('/api/sales/report').set(auth).query({ format: 'json' });
