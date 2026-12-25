@@ -1,7 +1,13 @@
 import type { CloudflareEcosystemData } from '../../../src/types.ts';
 import type { getCfEnv } from './client.ts';
 import { d1Query, kvGetJson } from './d1.ts';
-import { isProbeOrDummyRecord, mapAgentStageToLeadStage, stableNumericId } from './mapping.ts';
+import {
+  isProbeOrDummyRecord,
+  isSettledStorefrontOrder,
+  isVerifiedAgentPayment,
+  mapAgentStageToLeadStage,
+  stableNumericId,
+} from './mapping.ts';
 
 type CfEnv = ReturnType<typeof getCfEnv>;
 
@@ -38,6 +44,10 @@ export async function extractSalesAgentData(
       'SELECT id, quote_id, reference, txid, network, amount_expected, amount_onchain, status, detail, created_at FROM payments ORDER BY created_at DESC',
     ),
   ]);
+
+  target.crm.salesAgentSnapshotComplete = [agentLeads, agentQuotes, agentOutreach, agentPayments].every(
+    (result) => result.status === 'fulfilled',
+  );
 
   if (agentLeads.status === 'fulfilled') {
     for (const row of agentLeads.value) {
@@ -122,7 +132,9 @@ export async function extractSalesAgentData(
     let receivedUsdt = 0;
     target.wallets.payments = agentPayments.value.map((p) => {
       const onchainAmt = Number(p.amount_onchain || 0);
-      receivedUsdt += onchainAmt;
+      if (isVerifiedAgentPayment(p.status, onchainAmt, Number(p.amount_expected || 0))) {
+        receivedUsdt += onchainAmt;
+      }
       return {
         id: String(p.id),
         quoteId: String(p.quote_id || ''),
@@ -319,11 +331,7 @@ export async function extractKvData(
       const orderId = String(o.orderId || '');
       if (isProbeOrDummyRecord([email, orderId, String(o.customerMobile || '')])) continue;
       const amt = Number(o.totalUsd || 0);
-      if (
-        String(o.status || '')
-          .toUpperCase()
-          .includes('PAID')
-      ) {
+      if (isSettledStorefrontOrder(o.status) && Number.isFinite(amt) && amt > 0) {
         settledUsd += amt;
       }
       target.wallets.orders.push({
