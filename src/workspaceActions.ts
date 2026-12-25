@@ -27,7 +27,11 @@ export function createWorkspaceActions({
     destination: string,
   ) => {
     try {
-      const updated = await api.walletTransaction({ kind, amount, destination });
+      const updated = await api.walletTransaction({
+        kind,
+        amount,
+        destination,
+      });
       setState(updated);
       notify('success', `${kind.toUpperCase()} of $${amount.toLocaleString()} USD settled.`);
     } catch (err: any) {
@@ -43,7 +47,12 @@ export function createWorkspaceActions({
     unitPrice: number,
   ) => {
     try {
-      const updated = await api.executeTrade({ side, symbol, quantity, unitPrice });
+      const updated = await api.executeTrade({
+        side,
+        symbol,
+        quantity,
+        unitPrice,
+      });
       setState(updated);
       notify('success', `${side.toUpperCase()} ${quantity.toFixed(4)} ${symbol} executed.`);
     } catch (err: any) {
@@ -57,7 +66,10 @@ export function createWorkspaceActions({
       if (existingId) {
         const updated = await api.updateLead(existingId, payload);
         setState(updated);
-        notify('success', `Updated lead ${payload.name}.`);
+        notify(
+          'success',
+          `Updated lead ${updated.leads.find((lead) => lead.id === existingId)?.name || 'record'}.`,
+        );
       } else {
         const res = await api.createLead(payload);
         setState(res.state);
@@ -172,7 +184,11 @@ export function createWorkspaceActions({
 
   const handleEarnPoints = async (points: number, reason: string) => {
     try {
-      const updated = await api.pointsAction({ action: 'earn', points, reason });
+      const updated = await api.pointsAction({
+        action: 'earn',
+        points,
+        reason,
+      });
       setState(updated);
       notify('success', `Credited +${points} points: ${reason}`);
     } catch (err: any) {
@@ -182,7 +198,10 @@ export function createWorkspaceActions({
 
   const handleConvertPoints = async (pts: number) => {
     try {
-      const updated = await api.pointsAction({ action: 'convert', points: pts });
+      const updated = await api.pointsAction({
+        action: 'convert',
+        points: pts,
+      });
       setState(updated);
       notify('success', `Converted ${pts.toLocaleString()} pts into $${(pts / 100).toFixed(2)} USD.`);
     } catch (err: any) {
