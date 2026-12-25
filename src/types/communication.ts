@@ -20,6 +20,7 @@ export interface CommunicationMessage {
   body: string;
   status: 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
   providerMessageId?: string;
+  idempotencyKey?: string;
   timestamp: string;
   attachments?: CommunicationAttachment[];
   leadId?: number;

@@ -112,7 +112,10 @@ export function registerPaymentRoutes(app: Express, ctx: RouteContext) {
           status: result.outcome === 'recorded' ? 201 : 200,
           body: {
             outcome: result.outcome,
-            counted: result.outcome === 'recorded' && ledger.disposition !== 'out_of_order',
+            counted:
+              result.outcome === 'recorded' &&
+              result.payment.status === 'confirmed' &&
+              ledger.disposition !== 'out_of_order',
             delivery: ledger,
             payment: result.payment,
             dealId: result.deal.id,

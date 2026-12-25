@@ -30,7 +30,11 @@ const QUEUES: Array<{ key: keyof RepQueue; title: string; hint: string }> = [
   { key: 'assignedLeads', title: 'Assigned leads', hint: 'Open deals owned by this rep' },
   { key: 'overdueFollowUps', title: 'Overdue follow-ups', hint: 'Next-action due date has passed' },
   { key: 'quotesDue', title: 'Quotes due', hint: 'Quotes expiring inside the horizon window' },
-  { key: 'awaitingPayment', title: 'Deals awaiting payment', hint: 'Sent quotes with money outstanding' },
+  {
+    key: 'awaitingPayment',
+    title: 'Deals awaiting payment',
+    hint: 'Remaining balances; check milestone due dates',
+  },
 ];
 
 export const SalesWorkerView: React.FC<SalesWorkerViewProps> = ({ onNotify }) => {
@@ -276,7 +280,7 @@ const QueueRowCard: React.FC<{
             <span className="font-mono-num text-slate-200">
               {fmtMoney(item.pipelineValue, item.currency)}
             </span>
-            {item.amountDue !== undefined && <> · due {fmtMoney(item.amountDue, item.currency)}</>}
+            {item.amountDue !== undefined && <> · remaining {fmtMoney(item.amountDue, item.currency)}</>}
           </span>
           <span>
             Source: <span className="text-slate-200">{item.source}</span>
