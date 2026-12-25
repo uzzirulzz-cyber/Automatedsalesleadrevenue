@@ -117,8 +117,7 @@ async function resolvePrincipalInner(
   const defaultOrgSlug = options.defaultOrgSlug || 'default';
   let userId = '';
   let via: RequestPrincipal['via'] = 'bearer';
-  const workerMode =
-    options.env?.CLOUDFLARE_WORKER === 'true' || process.env.CLOUDFLARE_WORKER === 'true';
+  const workerMode = options.env?.CLOUDFLARE_WORKER === 'true' || process.env.CLOUDFLARE_WORKER === 'true';
 
   const authorization = headerValue(req, 'authorization');
   const bearer = authorization.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
