@@ -26,7 +26,7 @@ export async function extractSalesAgentData(
     d1Query<Record<string, any>>(
       env.accountId,
       salesAgentDb.uuid,
-      'SELECT id, business, industry, country, website, channel, email, decision_name, decision_role, primary_sku, score, stage, expected_value, observation, notes, last_contacted, next_follow_up, created_at FROM leads ORDER BY created_at DESC',
+      'SELECT id, business, industry, country, website, channel, email, decision_name, decision_role, primary_sku, score, stage, expected_value, observation, notes, last_contacted, next_follow_up, created_at, do_not_contact FROM leads ORDER BY created_at DESC',
     ),
     d1Query<Record<string, any>>(
       env.accountId,
@@ -75,6 +75,7 @@ export async function extractSalesAgentData(
         // The legacy source has contact hints, but no contact-verification receipt.
         enriched: false,
         whatsappVerified: false,
+        optOut: Number(row.do_not_contact || 0) === 1,
         notes: notesText,
         followUp: String(row.next_follow_up || '').slice(0, 10),
         createdAt: String(row.created_at || '').slice(0, 10),
