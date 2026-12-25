@@ -19,6 +19,7 @@ import { seedDemoPipeline } from './demo.ts';
 import { captureLead, importLeads, recordOptOut } from './intake.ts';
 import { findDeal, findLead } from './lookup.ts';
 import { buildLegacyRecovery, mayReadLegacyRecovery } from './legacyRecovery.ts';
+import { reconcileLegacySalesLeads } from './legacyImport.ts';
 import { dealNetCollected } from './payments.ts';
 import { revenueSummary } from './revenue.ts';
 import { scoreLeadRules, stageForScore } from './scoring.ts';
@@ -59,6 +60,41 @@ export function registerSalesFlowRoutes(app: Express, ctx: RouteContext): void {
         },
       };
     }),
+  );
+
+  app.post('/api/flow/legacy-reconcile', async (req, res) =>
+    run(
+      req,
+      res,
+      'leads.import',
+      async (state, { principal }) => {
+        if (!mayReadLegacyRecovery(principal)) {
+          return {
+            status: 403,
+            body: { error: 'Legacy reconciliation is restricted to the default workspace owner.' },
+          };
+        }
+        if (bodyOf(req).confirmation !== 'RECONCILE_HISTORICAL_LEADS') {
+          return { status: 400, body: { error: 'Explicit reconciliation confirmation required.' } };
+        }
+        const result = reconcileLegacySalesLeads(
+          state,
+          await ctx.fetchEcosystemCached(true).catch(() => null),
+        );
+        if (result.status === 'unavailable') {
+          return {
+            status: 503,
+            body: { error: 'Complete source snapshot unavailable; no records changed.' },
+          };
+        }
+        return { body: result };
+      },
+      {
+        write: true,
+        optimisticWrite: true,
+        audit: { action: 'legacy.leads_reconciled', targetType: 'tenant_state' },
+      },
+    ),
   );
 
   app.get('/api/flow/reps', async (req, res) =>
