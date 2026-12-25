@@ -4,11 +4,12 @@
 // server/worker/handler.ts. This file stays the thin composition entry.
 
 import { handleFetch } from './server/worker/handler.ts';
+import { runScheduledOpportunityQualification } from './server/worker/opportunityQualification.ts';
 import { runLegacyReconciliation } from './server/worker/legacyReconcile.ts';
 
 export default {
   scheduled(_event: unknown, env: CloudflareWorkerEnvironment, ctx: CloudflareExecutionContextLike): void {
-    ctx.waitUntil(runLegacyReconciliation(env));
+    ctx.waitUntil(Promise.all([runLegacyReconciliation(env), runScheduledOpportunityQualification(env)]));
   },
   async fetch(
     request: Request,

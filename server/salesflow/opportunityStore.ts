@@ -4,7 +4,6 @@ import {
   OPPORTUNITY_LANES,
   type OpportunityInput,
   type OpportunityRow,
-  type Settlement,
   type OwnerEvent,
   type OpportunityBoard,
 } from '../../src/types/opportunities.ts';
@@ -121,9 +120,9 @@ export async function runOpportunityCycle(
     const rows = (
       await db
         .prepare(
-          "SELECT * FROM crm_opportunities WHERE org_id=? AND lane=? AND stage IN ('queued','screened','ready') AND (last_cycle_day IS NULL OR last_cycle_day<? OR assessment_json IS NULL) ORDER BY created_at,id LIMIT ?",
+          "SELECT * FROM crm_opportunities WHERE org_id=? AND lane=? AND stage IN ('queued','screened','ready') AND (last_cycle_day IS NULL OR last_cycle_day<? OR assessment_json IS NULL OR (json_extract(assessment_json,'$.ready')=1 AND EXISTS (SELECT 1 FROM json_each(payload_json,'$.gates') g WHERE datetime(json_extract(g.value,'$.checkedAt')) < datetime(?,'-1 day')))) ORDER BY created_at,id LIMIT ?",
         )
-        .bind(org, lane, day, perLane)
+        .bind(org, lane, day, now.toISOString(), perLane)
         .all<DbRow>()
     ).results;
     for (const raw of rows) {
