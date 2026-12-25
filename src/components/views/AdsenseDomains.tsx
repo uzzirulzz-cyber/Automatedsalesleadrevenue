@@ -1,9 +1,10 @@
-import { Plus, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 
 import { ADSENSE_DOMAINS, type useAdsenseGa4 } from './useAdsenseGa4';
 export function AdsenseDomains({
   accounts,
   sites,
+  properties,
   selectedAccount,
   setSelectedAccount,
   mappings,
@@ -66,7 +67,10 @@ export function AdsenseDomains({
                     ...form,
                     adsenseAccountId: e.target.value,
                     adsenseAccountName: accounts.find((a) => a.id === e.target.value)?.name || '',
+                    adsenseSiteId: '',
+                    adsenseSiteName: '',
                   });
+                  setSelectedAccount(e.target.value || null);
                 }}
               >
                 <option value="">Select account…</option>
@@ -103,6 +107,7 @@ export function AdsenseDomains({
               <label className="block text-xs font-medium text-slate-400 mb-1">GA4 Property ID</label>
               <input
                 name="ga4PropertyId"
+                list="known-ga4-properties"
                 placeholder="e.g. 123456789"
                 className="w-full px-3 py-2 rounded-lg bg-[#030912]/60 border border-white/10 text-sm text-slate-200 focus:ring-1 focus:ring-sky-400 outline-none"
                 value={form.ga4PropertyId}
@@ -110,6 +115,13 @@ export function AdsenseDomains({
                   setForm({ ...form, ga4PropertyId: e.target.value });
                 }}
               />
+              <datalist id="known-ga4-properties">
+                {properties.map((property) => (
+                  <option key={property.id} value={property.id}>
+                    {property.displayName}
+                  </option>
+                ))}
+              </datalist>
               <p className="text-[10px] text-slate-500 mt-1">
                 GA4 property ID (numeric). Found in GA4 Admin settings.
               </p>
@@ -156,11 +168,11 @@ export function AdsenseDomains({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
             <div>
               <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider">
-                Register Ecosystem Domains in AdSense
+                Verify Priority Domains in AdSense
               </h3>
               <p className="text-xs text-slate-500 mt-1">
-                Add all 7 ecosystem domains as sites to the selected AdSense account. Required before ad
-                serving and revenue generation can begin.
+                Check the six current PlayBeat domains in the selected publisher account. Add missing sites in
+                Google AdSense; listing is not approval.
               </p>
             </div>
             <div className="flex items-end gap-2">
@@ -186,8 +198,8 @@ export function AdsenseDomains({
                 }
                 className="flex items-center gap-2 px-3 py-2 rounded-lg bg-sky-500 text-slate-900 font-semibold text-sm disabled:opacity-50 hover:bg-sky-400"
               >
-                <Plus className="h-3 w-3" />
-                {Object.values(addingSites).some(Boolean) ? 'Adding…' : 'Add All 7 Domains'}
+                <RefreshCw className="h-3 w-3" />
+                {Object.values(addingSites).some(Boolean) ? 'Checking…' : 'Verify All Six'}
               </button>
             </div>
           </div>
@@ -211,14 +223,14 @@ export function AdsenseDomains({
                       </td>
                       <td className="py-3 text-right">
                         {adding ? (
-                          <span className="text-xs text-sky-400 animate-pulse">Adding…</span>
+                          <span className="text-xs text-sky-400 animate-pulse">Checking…</span>
                         ) : alreadyAdded ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 text-[10px] font-bold">
-                            Added
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-500/10 text-slate-200 border border-slate-500/20 text-[10px] font-bold">
+                            Listed
                             {site ? ` · ${site.state}` : ''}
                           </span>
                         ) : (
-                          <span className="text-[10px] text-slate-500">Pending</span>
+                          <span className="text-[10px] text-slate-500">Not listed / not checked</span>
                         )}
                       </td>
                     </tr>
@@ -229,13 +241,13 @@ export function AdsenseDomains({
           </div>
           {!adsenseScopeGranted && (
             <p className="text-[10px] text-slate-500 mt-3">
-              Connect Google OAuth with AdSense scope first, then select an account to add domains.
+              Connect Google with the read-only AdSense and GA4 scopes, then choose a publisher account.
             </p>
           )}
           {addedSites.length > 0 && (
             <p className="text-[10px] text-emerald-400 mt-3">
-              {addedSites.length} of {ADSENSE_DOMAINS.length} domain(s) added. Sites may take up to 24 hours
-              to be reviewed by AdSense before ad serving begins.
+              {addedSites.length} of {ADSENSE_DOMAINS.length} priority domains listed. Only sites marked READY
+              are eligible for ad serving.
             </p>
           )}
         </div>

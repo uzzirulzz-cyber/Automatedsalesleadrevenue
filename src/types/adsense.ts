@@ -13,12 +13,30 @@ export interface AdsenseSite {
   id: string;
   name: string;
   domain: string;
-  state: 'VERIFIED' | 'PENDING_REVIEW' | 'REJECTED' | 'READY';
+  state:
+    | 'VERIFIED'
+    | 'PENDING_REVIEW'
+    | 'REJECTED'
+    | 'READY'
+    | 'REQUIRES_REVIEW'
+    | 'GETTING_READY'
+    | 'NEEDS_ATTENTION'
+    | 'STATE_UNSPECIFIED';
+  resourceName?: string;
   platformHost?: string;
+}
+
+export interface AdsensePayment {
+  id: string;
+  accountId: string;
+  status: 'unpaid' | 'paid';
+  date?: string;
+  amountFormatted: string;
 }
 
 export interface AdsenseMetric {
   requests: number;
+  pageViews?: number;
   impressions: number;
   clicks: number;
   estimatedEarningsUsd: number;
@@ -33,6 +51,7 @@ export interface AdsenseReport {
   domain?: string;
   startDate: string;
   endDate: string;
+  currency?: string;
   metrics: AdsenseMetric;
   rows: Array<{
     date: string;
@@ -68,6 +87,7 @@ export interface Ga4Report {
   domain?: string;
   startDate: string;
   endDate: string;
+  currency?: string;
   metrics: Ga4Metric;
   rows: Array<{
     date: string;
@@ -88,6 +108,7 @@ export interface GoogleAdsenseGa4DomainMapping {
   ga4PropertyName?: string;
   active: boolean;
   lastSyncedAt?: string;
+  lastResult?: GoogleAdsenseGa4SyncResult;
   syncStatus: 'idle' | 'syncing' | 'success' | 'failed';
   syncError?: string;
   createdAt: string;
@@ -96,6 +117,10 @@ export interface GoogleAdsenseGa4DomainMapping {
 
 export interface GoogleAdsenseGa4SyncResult {
   domain: string;
-  adsense: { synced: boolean; metrics?: AdsenseMetric; error?: string };
-  ga4: { synced: boolean; metrics?: Ga4Metric; error?: string };
+  startDate?: string;
+  endDate?: string;
+  currency?: string;
+  checkedAt?: string;
+  adsense: { synced: boolean; metrics?: AdsenseMetric; rows?: AdsenseReport['rows']; error?: string };
+  ga4: { synced: boolean; metrics?: Ga4Metric; rows?: Ga4Report['rows']; error?: string };
 }

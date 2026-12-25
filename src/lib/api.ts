@@ -13,6 +13,7 @@ import type {
   Lead,
   TradeAssetSymbol,
   AdsenseAccount,
+  AdsensePayment,
   AdsenseSite,
   AdsenseReport,
   Ga4Property,
@@ -267,6 +268,11 @@ export const api = {
   // Google AdSense + GA4
   getAdsenseAccounts: () => request<{ accounts: AdsenseAccount[] }>('/api/adsense/accounts'),
 
+  getAdsensePayments: (accountId: string) =>
+    request<{ payments: AdsensePayment[] }>(
+      `/api/adsense/accounts/${encodeURIComponent(accountId)}/payments`,
+    ),
+
   getAdsenseSites: (accountId: string) =>
     request<{ sites: AdsenseSite[] }>(`/api/adsense/accounts/${encodeURIComponent(accountId)}/sites`),
 
@@ -288,10 +294,10 @@ export const api = {
 
   getGa4Properties: () => request<{ properties: Ga4Property[] }>('/api/ga4/properties'),
 
-  runGa4Report: (params: { propertyId: string; startDate: string; endDate: string }) =>
+  runGa4Report: (params: { propertyId: string; startDate: string; endDate: string; domain?: string }) =>
     request<{ report: Ga4Report }>(`/api/ga4/properties/${encodeURIComponent(params.propertyId)}/report`, {
       method: 'POST',
-      body: JSON.stringify({ startDate: params.startDate, endDate: params.endDate }),
+      body: JSON.stringify({ startDate: params.startDate, endDate: params.endDate, domain: params.domain }),
     }),
 
   getAdsenseGa4Mappings: () =>

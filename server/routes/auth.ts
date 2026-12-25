@@ -71,7 +71,7 @@ export function registerAuthRoutes(app: Express, _ctx: RouteContext): void {
       scopeMode === 'gcp'
         ? 'openid email profile https://www.googleapis.com/auth/cloud-platform.read-only'
         : scopeMode === 'adsense'
-          ? 'openid email profile https://www.googleapis.com/auth/adsense'
+          ? 'openid email profile https://www.googleapis.com/auth/adsense.readonly https://www.googleapis.com/auth/analytics.readonly'
           : 'openid email profile';
 
     const params = new URLSearchParams({

@@ -16,6 +16,12 @@ export function AdsenseGa4View(props: AdsenseGa4ViewProps) {
     tab,
     setTab,
     accounts,
+    properties,
+    selectedAccount,
+    setSelectedAccount,
+    payments,
+    paymentsError,
+    fetchPayments,
     mappings,
     syncResults,
     loading,
@@ -26,6 +32,7 @@ export function AdsenseGa4View(props: AdsenseGa4ViewProps) {
     form,
     fetchAccounts,
     adsenseScopeGranted,
+    ga4ScopeGranted,
     handleConnectAdSense,
     handleSync,
     handleGenerateAdsenseReport,
@@ -59,7 +66,7 @@ export function AdsenseGa4View(props: AdsenseGa4ViewProps) {
       {/* OAuth / AdSense connection status */}
       <div
         className={`rounded-lg border p-3 ${
-          authStatus?.connected && adsenseScopeGranted
+          authStatus?.connected && adsenseScopeGranted && ga4ScopeGranted
             ? 'bg-emerald-500/10 border-emerald-500/20'
             : 'bg-slate-800/40 border-white/10'
         }`}
@@ -67,40 +74,43 @@ export function AdsenseGa4View(props: AdsenseGa4ViewProps) {
         <div className="flex items-center justify-between gap-3 mb-1">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4" />
-            <span className="text-sm font-medium text-slate-200">Google OAuth (AdSense scope)</span>
+            <span className="text-sm font-medium text-slate-200">Google OAuth (AdSense + GA4)</span>
           </div>
           <div className="flex items-center gap-2 text-xs">
             <span
               className={`px-2 py-0.5 rounded-full ${
-                authStatus?.connected && adsenseScopeGranted
+                authStatus?.connected && adsenseScopeGranted && ga4ScopeGranted
                   ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
                   : 'bg-slate-500/10 text-slate-400 border border-white/10'
               }`}
             >
-              {authStatus?.connected && adsenseScopeGranted ? 'AdSense scope granted' : 'Not connected'}
+              {authStatus?.connected && adsenseScopeGranted && ga4ScopeGranted
+                ? 'AdSense and GA4 scopes granted'
+                : 'Incomplete authorization'}
             </span>
             {authStatus?.connected && !adsenseScopeGranted && (
-              <span className="text-slate-400">Identity only — AdSense scope required</span>
+              <span className="text-slate-400">AdSense read-only grant required</span>
             )}
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {!authStatus?.connected || !adsenseScopeGranted ? (
+          {!authStatus?.connected || !adsenseScopeGranted || !ga4ScopeGranted ? (
             <button
               onClick={handleConnectAdSense}
               disabled={loading}
               className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-sky-500 text-slate-900 font-semibold text-sm disabled:opacity-50 hover:bg-sky-400"
             >
-              <Link className="h-3 w-3" /> Connect Google (AdSense)
+              <Link className="h-3 w-3" /> Connect Google (AdSense + GA4)
             </button>
           ) : (
-            <span className="text-xs text-emerald-400">Ready to add sites</span>
+            <span className="text-xs text-emerald-400">Ready to verify sites and report</span>
           )}
           {authStatus?.user && <span className="text-xs text-slate-400">· {authStatus.user.email}</span>}
         </div>
         {!authStatus?.connected && (
           <p className="text-[10px] text-slate-500 mt-2">
-            OAuth tokens are stored server-side only. AdSense write scope is required to add sites.
+            OAuth tokens stay server-side. AdSense and GA4 are requested read-only; manage sites in Google
+            AdSense.
           </p>
         )}
       </div>
@@ -135,8 +145,8 @@ export function AdsenseGa4View(props: AdsenseGa4ViewProps) {
           <MetricCard label="AdSense Accounts" value={accounts.length} color="text-emerald-400" />
           <MetricCard
             label="GA4 Properties"
-            value={form.ga4PropertyId ? 1 : 0}
-            subtext="Enter property ID in Domains tab"
+            value={properties.length}
+            subtext="Accessible properties; map a hostname in Domains"
             color="text-blue-400"
           />
           <MetricCard
@@ -156,6 +166,67 @@ export function AdsenseGa4View(props: AdsenseGa4ViewProps) {
         </div>
       )}
 
+      {tab === 'overview' && (
+        <section className="bg-[#0b1322]/60 border border-white/10 rounded-xl p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 className="font-semibold text-slate-200">Publisher payments (account level)</h3>
+              <p className="text-xs text-slate-400">
+                Google-reported unpaid earnings and credited payments. Never allocated to websites or added to
+                CRM sales cash.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Publisher payment account"
+                value={selectedAccount || ''}
+                onChange={(e) => setSelectedAccount(e.target.value || null)}
+                className="rounded-lg bg-[#030912] border border-white/10 text-sm p-2"
+              >
+                <option value="">Choose publisher…</option>
+                {accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name} ({account.id})
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={fetchPayments}
+                disabled={!selectedAccount}
+                className="rounded-lg border border-white/10 px-3 py-2 text-xs disabled:opacity-50"
+              >
+                Refresh payments
+              </button>
+            </div>
+          </div>
+          {!selectedAccount ? (
+            <p className="text-xs text-slate-400">Choose a publisher to see its payment records.</p>
+          ) : paymentsError ? (
+            <p className="text-xs text-amber-300">Unavailable: {paymentsError}</p>
+          ) : payments === null ? (
+            <p className="text-xs text-slate-400">Loading publisher payments…</p>
+          ) : payments.length === 0 ? (
+            <p className="text-xs text-slate-400">Google returned no AdSense payment records.</p>
+          ) : (
+            <div className="space-y-1">
+              {payments.map((payment) => (
+                <div
+                  key={payment.id}
+                  className="flex items-center justify-between rounded-lg border border-white/10 p-2 text-sm"
+                >
+                  <span>
+                    {payment.status === 'unpaid'
+                      ? 'Unpaid current earnings'
+                      : `Credited ${payment.date} (billing timezone)`}
+                  </span>
+                  <strong>{payment.amountFormatted}</strong>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       {tab === 'domains' && <AdsenseDomains {...model} />}
       {/* Sync Tab */}
       {tab === 'sync' && (
@@ -165,8 +236,8 @@ export function AdsenseGa4View(props: AdsenseGa4ViewProps) {
             <h3 className="text-sm font-semibold text-slate-300">Manual Sync</h3>
           </div>
           <p className="text-sm text-slate-400 mb-4">
-            Pull latest AdSense and GA4 metrics for all active domain mappings. Results are stored per mapping
-            and reflected in the Domains tab.
+            Pull 30 completed days of AdSense estimates and GA4 traffic for active mapped hostnames. Results
+            persist across refreshes; they are not settled CRM sales.
           </p>
           <button
             onClick={handleSync}
@@ -185,48 +256,105 @@ export function AdsenseGa4View(props: AdsenseGa4ViewProps) {
                 {syncResults.map((r) => (
                   <div
                     key={r.domain}
-                    className="flex items-center justify-between rounded-lg bg-[#030912]/60 border border-white/10 px-3 py-2.5 text-xs"
+                    className="rounded-lg bg-[#030912]/60 border border-white/10 px-3 py-2.5 text-xs"
                   >
-                    <div>
-                      <div className="font-medium text-slate-200">{r.domain}</div>
-                      <div className="flex gap-3 text-[10px]">
-                        <span
-                          className={`px-1.5 py-0.5 rounded ${
-                            r.adsense.synced
-                              ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
-                              : 'bg-slate-500/10 text-slate-500 border border-white/10'
-                          }`}
-                        >
-                          AdSense: {r.adsense.synced ? 'OK' : '–'}
-                        </span>
-                        <span
-                          className={`px-1.5 py-0.5 rounded ${
-                            r.ga4.synced
-                              ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
-                              : 'bg-slate-500/10 text-slate-500 border border-white/10'
-                          }`}
-                        >
-                          GA4: {r.ga4.synced ? 'OK' : '–'}
-                        </span>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="font-medium text-slate-200">{r.domain}</div>
+                        <div className="text-[10px] text-slate-400">
+                          {r.startDate && r.endDate
+                            ? `${r.startDate} to ${r.endDate}`
+                            : 'Date window unavailable'}
+                          {r.checkedAt ? ` · checked ${new Date(r.checkedAt).toLocaleString()}` : ''}
+                        </div>
+                        <div className="flex gap-3 text-[10px]">
+                          <span
+                            className={`px-1.5 py-0.5 rounded ${
+                              r.adsense.synced
+                                ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
+                                : 'bg-slate-500/10 text-slate-500 border border-white/10'
+                            }`}
+                          >
+                            AdSense:{' '}
+                            {r.adsense.synced ? 'Reported' : r.adsense.error ? 'Unavailable' : 'Not mapped'}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded ${
+                              r.ga4.synced
+                                ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
+                                : 'bg-slate-500/10 text-slate-500 border border-white/10'
+                            }`}
+                          >
+                            GA4: {r.ga4.synced ? 'Reported' : r.ga4.error ? 'Unavailable' : 'Not mapped'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        {r.adsense.metrics && (
+                          <div className="text-[10px] text-emerald-300 font-mono">
+                            ${r.adsense.metrics.estimatedEarningsUsd.toFixed(2)} estimated ads ·{' '}
+                            {r.adsense.metrics.impressions.toLocaleString()} impressions
+                          </div>
+                        )}
+                        {r.ga4.metrics && (
+                          <div className="text-[10px] text-blue-300 font-mono">
+                            {r.ga4.metrics.sessions.toLocaleString()} sessions ·{' '}
+                            {r.ga4.metrics.screenPageViews.toLocaleString()} views
+                          </div>
+                        )}
+                        {(r.adsense.error || r.ga4.error) && (
+                          <div className="text-[10px] text-rose-400 mt-0.5">
+                            {r.adsense.error || r.ga4.error}
+                          </div>
+                        )}
                       </div>
                     </div>
-                    <div className="text-right">
-                      {r.adsense.metrics && (
-                        <div className="text-[10px] text-emerald-300 font-mono">
-                          ${r.adsense.metrics.estimatedEarningsUsd.toFixed(2)} earnings
+                    {((r.adsense.rows?.length || 0) > 0 || (r.ga4.rows?.length || 0) > 0) && (
+                      <details className="mt-3 border-t border-white/10 pt-2">
+                        <summary className="cursor-pointer text-sky-300">Daily provider records</summary>
+                        <div className="mt-2 overflow-x-auto">
+                          <table className="w-full text-left text-[11px]">
+                            <thead>
+                              <tr className="text-slate-400">
+                                <th>Date / hostname</th>
+                                <th>Source</th>
+                                <th>Views</th>
+                                <th>Impressions / sessions</th>
+                                <th>Revenue (USD)</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {r.adsense.rows?.map((row, index) => (
+                                <tr key={`ads-${row.date}-${row.domain}-${index}`}>
+                                  <td>
+                                    {row.date} · {row.domain}
+                                  </td>
+                                  <td>AdSense estimated</td>
+                                  <td>{row.metrics.pageViews?.toLocaleString() ?? '—'}</td>
+                                  <td>{row.metrics.impressions.toLocaleString()} impressions</td>
+                                  <td>${row.metrics.estimatedEarningsUsd.toFixed(2)}</td>
+                                </tr>
+                              ))}
+                              {r.ga4.rows?.map((row, index) => (
+                                <tr key={`ga4-${row.date}-${row.domain}-${index}`}>
+                                  <td>
+                                    {row.date} · {row.domain}
+                                  </td>
+                                  <td>GA4 reported</td>
+                                  <td>{row.metrics.screenPageViews.toLocaleString()}</td>
+                                  <td>{row.metrics.sessions.toLocaleString()} sessions</td>
+                                  <td>${row.metrics.totalRevenueUsd.toFixed(2)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                          <p className="mt-2 text-slate-400">
+                            GA4 revenue may include advertising; do not add it to AdSense estimates or settled
+                            sales.
+                          </p>
                         </div>
-                      )}
-                      {r.ga4.metrics && (
-                        <div className="text-[10px] text-blue-300 font-mono">
-                          {r.ga4.metrics.sessions} sessions
-                        </div>
-                      )}
-                      {(r.adsense.error || r.ga4.error) && (
-                        <div className="text-[10px] text-rose-400 mt-0.5">
-                          {r.adsense.error || r.ga4.error}
-                        </div>
-                      )}
-                    </div>
+                      </details>
+                    )}
                   </div>
                 ))}
               </div>
@@ -257,6 +385,7 @@ export function AdsenseGa4View(props: AdsenseGa4ViewProps) {
               <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
+                  disabled
                   className="rounded bg-[#030912] border border-white/20 text-sky-400 focus:ring-sky-400"
                 />
                 <span className="text-xs text-slate-400">Coming soon</span>
