@@ -201,7 +201,7 @@ export function makeEco(overrides: Partial<CloudflareEcosystemData> = {}): Cloud
           reference: 'REF-1',
           txid: 'tx1',
           network: 'TRON',
-          amountExpected: 100,
+          amountExpected: 100.5,
           amountOnchain: 100.5,
           status: 'confirmed',
           detail: 'TRC20 settled',
