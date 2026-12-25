@@ -1,4 +1,5 @@
 import type { CloudflareEcosystemData, DeviceNode, EcosystemState, Transaction } from '../../src/types.ts';
+import { buildCrmPipeline } from '../../src/lib/crmPipeline.ts';
 import { isSettledStorefrontOrder, isVerifiedAgentPayment } from '../providers/cloudflare/mapping.ts';
 
 /**
@@ -86,6 +87,8 @@ export function mergeCloudflareIntoState(base: EcosystemState, eco: CloudflareEc
       },
     },
     leads: mergedLeads,
+    // The editable legacy source view remains intact. The CRM pipeline uses persisted deals, not raw rows.
+    crmPipeline: buildCrmPipeline(base),
     txs: [...cfTxs, ...localOnlyTxs],
     devices: [...zoneNodes, ...d1Nodes, ...workerNodes],
     audits: mergedAudits,

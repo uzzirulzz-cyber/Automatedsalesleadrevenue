@@ -305,6 +305,7 @@ export default function App() {
             {activePage === 'crm' && (
               <CrmCustomersView
                 state={state}
+                onOpenSalesWorker={() => setActivePage('salesworker')}
                 onAddLead={() => setLeadModal({ open: true, editing: null })}
                 onEditLead={(lead) => setLeadModal({ open: true, editing: lead })}
                 onStageChange={handleStageChange}

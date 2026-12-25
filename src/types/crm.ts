@@ -50,6 +50,20 @@ export interface Lead {
   currency?: string;
 }
 
+/** Read-only projection of persisted workflow deals for the CRM board. */
+export interface CrmPipelineCard {
+  dealId: number;
+  leadId: number;
+  name: string;
+  company: string;
+  stage: import('./salesflow.ts').DealStage;
+  source: string;
+  currency: string;
+  pipelineValue: number;
+  score?: number;
+  leadMissing: boolean;
+}
+
 export interface Transaction {
   id: string;
   type: 'deposit' | 'withdraw' | 'transfer' | 'trade' | 'points-convert';
@@ -164,6 +178,8 @@ export interface EcosystemState extends SalesFlowCollections {
     ledger: PointsEntry[];
   };
   leads: Lead[];
+  /** Response-only projection; raw source contacts remain in leads. */
+  crmPipeline?: CrmPipelineCard[];
   txs: Transaction[];
   campaigns: Campaign[];
   chats: WhatsAppChat[];
