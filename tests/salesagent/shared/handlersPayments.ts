@@ -76,6 +76,10 @@ export const paymentHandlers: Array<[RegExp, Handler]> = [
       ),
   ],
   [
+    /^select count\(\*\) n from quotes where status in \('issued','sent'\)/,
+    (db) => countRow(allRows(db.quotes).filter((q) => ['issued', 'sent'].includes(q.status)).length),
+  ],
+  [
     /^select coalesce\(sum\(q\.price\),0\) n from quotes q/,
     (db) => {
       const paid = new Set(
