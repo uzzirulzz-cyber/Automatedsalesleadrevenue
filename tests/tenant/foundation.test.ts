@@ -42,6 +42,7 @@ import {
 } from '../../server/tenant/store.ts';
 import { can, capabilities, ROLE_PERMISSIONS } from '../../server/tenant/roles.ts';
 import { createDefaultState } from '../../server/db.ts';
+import { ACCESS_COOKIE, createSession } from '../../server/worker/auth.ts';
 
 function tempPath(name: string): string {
   return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'playbeat-tenant-')), name);
@@ -403,6 +404,29 @@ describe('invitations', () => {
         'member.added',
       ]),
     );
+  });
+});
+
+describe('Worker tenant principal authentication', () => {
+  it('validates the exact Worker PIN session and rejects legacy PIN or missing cookies', async () => {
+    const { db, boot } = await seededFoundation();
+    const env = {
+      CLOUDFLARE_WORKER: 'true',
+      PLAYBEAT_PIN: 'worker-pin-test-fixture',
+      SITE_PIN: 'legacy-another-pin-test-fixture',
+    };
+    const valid = await createSession(env.PLAYBEAT_PIN);
+    const result = await resolvePrincipal(db, { headers: { cookie: `${ACCESS_COOKIE}=${valid}` } }, { env });
+    expect(result).toMatchObject({
+      ok: true,
+      principal: { orgId: boot.orgId, role: 'owner', via: 'workspace-session' },
+    });
+
+    const legacy = await createSession(env.SITE_PIN);
+    for (const cookie of [`${ACCESS_COOKIE}=${legacy}`, '', `${ACCESS_COOKIE}=invalid`]) {
+      const denied = await resolvePrincipal(db, { headers: { cookie } }, { env });
+      expect(denied).toMatchObject({ ok: false, status: 401, code: 'unauthorized' });
+    }
   });
 });
 
