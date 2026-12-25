@@ -29,6 +29,8 @@
  *   PB_AUTO_QUOTE     "1" to auto-generate quotes for interested leads
  */
 
+import { reportMetrics } from './sales-report-metrics.js';
+
 const API_BASE = (process.env.PB_API_BASE || 'https://org.playbeat.digital').replace(/\/+$/, '');
 const ADMIN_TOKEN = process.env.PB_ADMIN_TOKEN;
 if (!ADMIN_TOKEN) {
@@ -187,19 +189,18 @@ async function agent04() {
 }
 
 // ---------- Agent 05: delivery progression ----------
-async function agent05(report) {
-  const sales = report && report.data && report.data.tasks ? null : null;
+async function agent05() {
   // Delivery states come from the daily report; move verified+confirmed sales forward.
   const rep = await api('GET', '/report?format=json');
-  const data = rep || {};
-  const delivered = Number(data.delivered ?? data.orders_delivered ?? 0);
+  const metrics = reportMetrics(rep, new Date().toISOString().slice(0, 10));
+  const delivered = metrics.delivered;
   log(
     'AGENT-05',
-    `report: revenue_today=$${Number(data.revenue_today ?? 0).toFixed(2)}  target=$${DAILY_REVENUE_TARGET}  delivered=${delivered}`,
+    `report: verified_revenue_today=${metrics.verifiedRevenue === null ? 'unavailable' : `${metrics.verifiedRevenue.toFixed(2)} USDT`}  target=${DAILY_REVENUE_TARGET} USDT  delivered=${delivered ?? 'unavailable'}`,
   );
   log(
     'AGENT-05',
-    `pipeline: ${JSON.stringify({ leads: data.leads ?? '—', quotes: data.quotes_open ?? '—', sales: data.sales_open ?? '—' }).slice(0, 200)}`,
+    `pipeline: ${JSON.stringify({ leads: metrics.leadsTotal ?? 'unavailable', quotes: metrics.openQuotes ?? 'unavailable', confirmed_sales: metrics.confirmedSales ?? 'unavailable' }).slice(0, 200)}`,
   );
   log(
     'AGENT-05',
