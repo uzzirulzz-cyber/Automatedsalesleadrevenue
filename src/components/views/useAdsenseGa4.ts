@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AdsenseAccount,
+  AdsensePayment,
   AdsenseSite,
   AdsenseReport,
   EcosystemState,
   Ga4Report,
+  Ga4Property,
   GoogleAdsenseGa4DomainMapping,
   GoogleAdsenseGa4SyncResult,
   AdsenseGa4NavTab,
@@ -14,14 +16,12 @@ import { api } from '../../lib/api';
 
 /** Ecosystem domains that must be registered in AdSense for revenue generation. */
 export const ADSENSE_DOMAINS = [
-  'creedbixby.lat',
-  'diginode.info',
-  'magxtv.click',
-  'makethisdeal.biz',
-  'org.playbeat.digital',
-  'playbeatarena.online',
   'playbeat.digital',
   'playbeat.live',
+  'playbeatarena.asia',
+  'playbeatdigital.world',
+  'playbeattv.buzz',
+  'magxtv.click',
 ];
 
 export interface AdsenseGa4ViewProps {
@@ -35,7 +35,10 @@ export function useAdsenseGa4({ onNotify, onRefresh }: AdsenseGa4ViewProps) {
   const [tab, setTab] = useState<AdsenseGa4NavTab>('overview');
   const [accounts, setAccounts] = useState<AdsenseAccount[]>([]);
   const [sites, setSites] = useState<AdsenseSite[]>([]);
+  const [properties, setProperties] = useState<Ga4Property[]>([]);
   const [selectedAccount, setSelectedAccount] = useState<string | null>(null);
+  const [payments, setPayments] = useState<AdsensePayment[] | null>(null);
+  const [paymentsError, setPaymentsError] = useState('');
   const [mappings, setMappings] = useState<GoogleAdsenseGa4DomainMapping[]>([]);
   const [syncResults, setSyncResults] = useState<GoogleAdsenseGa4SyncResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -81,14 +84,24 @@ export function useAdsenseGa4({ onNotify, onRefresh }: AdsenseGa4ViewProps) {
   }, []);
 
   const adsenseScopeGranted = authStatus?.grantedScopes?.some((s: string) => s.includes('adsense'));
+  const ga4ScopeGranted = authStatus?.grantedScopes?.some((s: string) => s.includes('analytics.readonly'));
 
-  const handleConnectAdSense = useCallback(() => {
+  const fetchProperties = useCallback(async () => {
+    try {
+      const data = await api.getGa4Properties();
+      setProperties(data.properties || []);
+    } catch (err: any) {
+      onNotify('error', err?.message || 'Unable to list GA4 properties.');
+    }
+  }, [onNotify]);
+
+  const handleConnectAdSense = useCallback(async () => {
     const width = 600;
     const height = 700;
     const left = (window.screen.width - width) / 2;
     const top = (window.screen.height - height) / 2;
     const popup = window.open(
-      `/api/auth/url?scopeMode=adsense`,
+      'about:blank',
       'adsense_oauth',
       `width=${width},height=${height},left=${left},top=${top}`,
     );
@@ -96,14 +109,28 @@ export function useAdsenseGa4({ onNotify, onRefresh }: AdsenseGa4ViewProps) {
       onNotify('error', 'Popup blocked. Please allow popups for this site.');
       return;
     }
+    try {
+      const response = await fetch('/api/auth/url?scopeMode=adsense', { credentials: 'same-origin' });
+      const data = await response.json();
+      if (!response.ok || !data.url) throw new Error(data.error || 'Unable to start Google OAuth.');
+      const target = new URL(data.url);
+      if (target.origin !== 'https://accounts.google.com')
+        throw new Error('Unexpected Google OAuth destination.');
+      popup.location.href = target.href;
+    } catch (err: any) {
+      popup.close();
+      onNotify('error', err?.message || 'Unable to start Google OAuth.');
+      return;
+    }
     const poll = setInterval(() => {
       if (popup.closed) {
         clearInterval(poll);
         void fetchAuthStatus();
         void fetchAccounts();
+        void fetchProperties();
       }
     }, 1000);
-  }, [fetchAuthStatus, fetchAccounts, onNotify]);
+  }, [fetchAuthStatus, fetchAccounts, fetchProperties, onNotify]);
 
   const handleAddSitesToAdSense = async () => {
     if (!selectedAccount) {
@@ -114,41 +141,60 @@ export function useAdsenseGa4({ onNotify, onRefresh }: AdsenseGa4ViewProps) {
       onNotify('error', 'AdSense OAuth scope not granted. Click "Connect Google (AdSense)" first.');
       return;
     }
-    setAddingSites({});
+    setAddingSites(Object.fromEntries(ADSENSE_DOMAINS.map((domain) => [domain, true])));
     setAddedSites([]);
-    for (const domain of ADSENSE_DOMAINS) {
-      setAddingSites((prev) => ({ ...prev, [domain]: true }));
-      try {
-        await api.createAdsenseSite({ accountId: selectedAccount, domain });
-        setAddedSites((prev) => [...prev, domain]);
-        onNotify('success', `Added ${domain} to AdSense account ${selectedAccount}.`);
-      } catch (err: any) {
-        onNotify('error', `Failed to add ${domain}: ${err?.message || 'unknown error'}.`);
-      } finally {
-        setAddingSites((prev) => {
-          const next = { ...prev };
-          delete next[domain];
-          return next;
-        });
+    try {
+      const data = await api.getAdsenseSites(selectedAccount);
+      const listed = data.sites || [];
+      setSites(listed);
+      const matched = ADSENSE_DOMAINS.filter((domain) => listed.some((site) => site.domain === domain));
+      setAddedSites(matched);
+      const missing = ADSENSE_DOMAINS.filter((domain) => !matched.includes(domain));
+      if (missing.length) {
+        onNotify(
+          'error',
+          `${matched.length} of ${ADSENSE_DOMAINS.length} listed. Add ${missing.join(', ')} in Google AdSense Sites.`,
+        );
+      } else {
+        onNotify('success', 'All six priority domains are listed. Site approval is shown separately.');
       }
+    } catch (err: any) {
+      onNotify('error', err?.message || 'Unable to verify priority AdSense sites.');
+    } finally {
+      setAddingSites({});
     }
-    await fetchSites();
   };
 
   const fetchSites = useCallback(async () => {
     if (!selectedAccount) return;
     try {
       const data = await api.getAdsenseSites(selectedAccount);
-      setSites(data.sites || []);
+      const listed = data.sites || [];
+      setSites(listed);
+      setAddedSites(ADSENSE_DOMAINS.filter((domain) => listed.some((site) => site.domain === domain)));
     } catch (err: any) {
       onNotify('error', err?.message || 'Unable to load AdSense sites.');
     }
   }, [selectedAccount, onNotify]);
 
+  const fetchPayments = useCallback(async () => {
+    if (!selectedAccount) return;
+    setPayments(null);
+    setPaymentsError('');
+    try {
+      const data = await api.getAdsensePayments(selectedAccount);
+      setPayments(data.payments);
+    } catch (err: any) {
+      setPaymentsError(err?.message || 'Publisher payment history unavailable.');
+    }
+  }, [selectedAccount]);
+
   const fetchMappings = useCallback(async () => {
     try {
       const data = await api.getAdsenseGa4Mappings();
-      setMappings(data.mappings || []);
+      const loaded = data.mappings || [];
+      setMappings(loaded);
+      setSyncResults(loaded.flatMap((mapping) => (mapping.lastResult ? [mapping.lastResult] : [])));
     } catch (err: any) {
       onNotify('error', err?.message || 'Unable to load domain mappings.');
     }
@@ -228,6 +274,7 @@ export function useAdsenseGa4({ onNotify, onRefresh }: AdsenseGa4ViewProps) {
         propertyId: form.ga4PropertyId,
         startDate,
         endDate,
+        domain: form.domain.trim() || undefined,
       });
       setGa4Report(data.report);
     } catch (err: any) {
@@ -236,6 +283,24 @@ export function useAdsenseGa4({ onNotify, onRefresh }: AdsenseGa4ViewProps) {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    setSites([]);
+    setAddedSites([]);
+    setPayments(null);
+    setPaymentsError('');
+    void fetchSites();
+    void fetchPayments();
+  }, [fetchSites, fetchPayments]);
+
+  useEffect(() => {
+    if (
+      authStatus?.connected &&
+      authStatus.grantedScopes?.some((scope) => scope.includes('analytics.readonly'))
+    ) {
+      void fetchProperties();
+    }
+  }, [authStatus, fetchProperties]);
 
   // Aggregate metrics across mappings
   const connectedDomains = mappings.filter((m) => m.active).length;
@@ -252,8 +317,12 @@ export function useAdsenseGa4({ onNotify, onRefresh }: AdsenseGa4ViewProps) {
     setTab,
     accounts,
     sites,
+    properties,
     selectedAccount,
     setSelectedAccount,
+    payments,
+    paymentsError,
+    fetchPayments,
     mappings,
     syncResults,
     loading,
@@ -267,6 +336,7 @@ export function useAdsenseGa4({ onNotify, onRefresh }: AdsenseGa4ViewProps) {
     setForm,
     fetchAccounts,
     adsenseScopeGranted,
+    ga4ScopeGranted,
     handleConnectAdSense,
     handleAddSitesToAdSense,
     handleSaveMapping,

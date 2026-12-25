@@ -5,6 +5,7 @@ import {
   createAdsenseSite,
   generateAdsenseReport,
   listAdsenseAccounts,
+  listAdsensePayments,
   listAdsenseSites,
   listGa4Properties,
   runGa4Report,
@@ -78,7 +79,7 @@ export function registerAdsenseRoutes(app: Express, _ctx: RouteContext): void {
     },
   );
 
-  // Add a site to an AdSense account
+  // Verify a site already listed in AdSense (the v2 API does not support adding sites).
   app.post(
     '/api/adsense/accounts/:accountId/sites',
     validate('params', adsenseAccountIdParam),
@@ -92,7 +93,23 @@ export function registerAdsenseRoutes(app: Express, _ctx: RouteContext): void {
         const site = await createAdsenseSite(session, accountId, domain.trim());
         return res.json({ site });
       } catch (err: any) {
-        return res.status(500).json({ error: err?.message || 'Failed to add AdSense site.' });
+        return res.status(500).json({ error: err?.message || 'Failed to verify AdSense site.' });
+      }
+    },
+  );
+
+  // Publisher-level payments: no domain attribution and no CRM cash accounting.
+  app.get(
+    '/api/adsense/accounts/:accountId/payments',
+    validate('params', adsenseAccountIdParam),
+    async (req, res) => {
+      try {
+        const session = requireSession(req.cookies?.['oauth_session'] as string | undefined);
+        const { accountId } = req.validated!.params as { accountId: string };
+        const payments = await listAdsensePayments(session, accountId);
+        return res.json({ payments });
+      } catch (err: any) {
+        return res.status(500).json({ error: err?.message || 'Failed to load publisher payments.' });
       }
     },
   );
@@ -120,7 +137,7 @@ export function registerAdsenseRoutes(app: Express, _ctx: RouteContext): void {
     },
   );
 
-  // List GA4 properties (placeholder - user supplies property ID)
+  // List accessible GA4 property summaries through Analytics Admin API.
   app.get('/api/ga4/properties', async (req, res) => {
     try {
       const sid = req.cookies?.['oauth_session'] as string | undefined;
@@ -142,8 +159,12 @@ export function registerAdsenseRoutes(app: Express, _ctx: RouteContext): void {
         const sid = req.cookies?.['oauth_session'] as string | undefined;
         const session = requireSession(sid);
         const { propertyId } = req.validated!.params as { propertyId: string };
-        const { startDate, endDate } = req.validated!.body as { startDate: string; endDate: string };
-        const report = await runGa4Report(session, propertyId, startDate, endDate);
+        const { startDate, endDate, domain } = req.validated!.body as {
+          startDate: string;
+          endDate: string;
+          domain?: string;
+        };
+        const report = await runGa4Report(session, propertyId, startDate, endDate, domain);
         return res.json({ report });
       } catch (err: any) {
         return res.status(500).json({ error: err?.message || 'GA4 report failed.' });
@@ -203,9 +224,22 @@ export function registerAdsenseRoutes(app: Express, _ctx: RouteContext): void {
         ga4PropertyId: ga4PropertyId ? String(ga4PropertyId) : undefined,
         ga4PropertyName: ga4PropertyName ? String(ga4PropertyName) : undefined,
         active: Boolean(active),
-        lastSyncedAt: existing >= 0 ? mappings[existing].lastSyncedAt : undefined,
-        syncStatus: existing >= 0 ? mappings[existing].syncStatus : 'idle',
-        syncError: existing >= 0 ? mappings[existing].syncError : undefined,
+        lastSyncedAt:
+          existing >= 0 &&
+          mappings[existing].adsenseAccountId === adsenseAccountId &&
+          mappings[existing].adsenseSiteId === adsenseSiteId &&
+          mappings[existing].ga4PropertyId === ga4PropertyId
+            ? mappings[existing].lastSyncedAt
+            : undefined,
+        lastResult:
+          existing >= 0 &&
+          mappings[existing].adsenseAccountId === adsenseAccountId &&
+          mappings[existing].adsenseSiteId === adsenseSiteId &&
+          mappings[existing].ga4PropertyId === ga4PropertyId
+            ? mappings[existing].lastResult
+            : undefined,
+        syncStatus: 'idle',
+        syncError: undefined,
         createdAt: existing >= 0 ? mappings[existing].createdAt : now,
         updatedAt: now,
       };
@@ -234,7 +268,10 @@ export function registerAdsenseRoutes(app: Express, _ctx: RouteContext): void {
       const mappings = loadMappings(dbState);
       const activeMappings = mappings.filter((m) => m.active);
       const results: GoogleAdsenseGa4SyncResult[] = [];
-      const nextMappings = [...mappings];
+      const updated = new Map<
+        string,
+        { mapping: GoogleAdsenseGa4DomainMapping; result: GoogleAdsenseGa4SyncResult }
+      >();
 
       for (const mapping of activeMappings) {
         const result = await syncDomainAdsenseGa4(session, mapping.domain, {
@@ -243,22 +280,29 @@ export function registerAdsenseRoutes(app: Express, _ctx: RouteContext): void {
           ga4PropertyId: mapping.ga4PropertyId,
         });
         results.push(result);
-        const idx = nextMappings.findIndex((m) => m.id === mapping.id);
-        if (idx >= 0) {
-          nextMappings[idx] = {
-            ...nextMappings[idx],
-            lastSyncedAt: new Date().toISOString(),
-            syncStatus:
-              (result.adsense.synced || result.ga4.synced) && !result.adsense.error && !result.ga4.error
-                ? 'success'
-                : 'failed',
-            syncError: result.adsense.error || result.ga4.error || undefined,
-            updatedAt: new Date().toISOString(),
-          };
-        }
+        updated.set(mapping.id, { mapping, result });
       }
 
-      const saved = saveMappings(dbState, nextMappings);
+      // Reload after provider calls so a slow report cannot overwrite unrelated recent CRM updates.
+      const latest = await loadDb();
+      const nextMappings = loadMappings(latest).map((current) => {
+        const update = updated.get(current.id);
+        if (!update || current.updatedAt !== update.mapping.updatedAt) return current;
+        const { result } = update;
+        const anySuccess = result.adsense.synced || result.ga4.synced;
+        return {
+          ...current,
+          lastResult: result,
+          lastSyncedAt: anySuccess ? result.checkedAt : current.lastSyncedAt,
+          syncStatus:
+            anySuccess && !result.adsense.error && !result.ga4.error
+              ? ('success' as const)
+              : ('failed' as const),
+          syncError: result.adsense.error || result.ga4.error || undefined,
+          updatedAt: new Date().toISOString(),
+        };
+      });
+      const saved = saveMappings(latest, nextMappings);
       await appendAudit(
         saved,
         'AdSense/GA4',

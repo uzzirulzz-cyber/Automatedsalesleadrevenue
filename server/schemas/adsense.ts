@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { positiveIdParam } from './common.ts';
 
-export const adsenseAccountIdParam = positiveIdParam.describe('AdSense account ID');
+export const adsenseAccountIdParam = z
+  .object({
+    accountId: z.string().regex(/^(?:pub-)?[0-9]+$/, 'Invalid AdSense publisher account ID.'),
+  })
+  .strict();
 
 export const adsenseSiteBody = z
   .object({
@@ -21,12 +25,13 @@ export const adsenseReportQuery = z
   })
   .strict();
 
-export const ga4PropertyIdParam = positiveIdParam.describe('GA4 property ID');
+export const ga4PropertyIdParam = z.object({ propertyId: positiveIdParam }).strict();
 
 export const ga4ReportBody = z
   .object({
     startDate: z.string().min(1, 'startDate is required.'),
     endDate: z.string().min(1, 'endDate is required.'),
+    domain: z.string().min(1).max(253).optional(),
   })
   .strict();
 

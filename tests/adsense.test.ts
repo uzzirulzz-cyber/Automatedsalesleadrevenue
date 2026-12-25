@@ -1,484 +1,359 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AdsenseAccount, AdsenseSite } from '../src/types.ts';
 import {
   createAdsenseSite,
   generateAdsenseReport,
   listAdsenseAccounts,
+  listAdsensePayments,
   listAdsenseSites,
   listGa4Properties,
   runGa4Report,
   syncDomainAdsenseGa4,
 } from '../server/adsense.ts';
+import { adsenseAccountIdParam, ga4PropertyIdParam } from '../server/schemas/adsense.ts';
 
-interface Reply {
-  ok?: boolean;
-  status?: number;
-  payload?: unknown;
-  badJson?: boolean;
-}
+const SESSION = { accessToken: 'test-access-fixture' };
+const ACCOUNT = 'pub-1234567890';
+const DOMAIN = 'example.com';
+const PROPERTY = '123456789';
+const START = '2026-01-01';
+const END = '2026-01-30';
 
-function stubUrlFetch(routes: Record<string, Reply>, fallback: Reply = {}) {
-  const resolved = { ok: true, status: 200, payload: {}, ...fallback };
-  const mock = vi.fn(async (input: any, _init?: any) => {
-    const url = String(input);
-    for (const key of Object.keys(routes)) {
-      if (url.includes(key)) {
-        const reply = routes[key]!;
-        if (reply.badJson) {
-          return {
-            ok: reply.ok ?? true,
-            status: reply.status ?? 200,
-            json: async () => {
-              throw new Error('invalid JSON payload');
-            },
-          };
-        }
-        return {
-          ok: reply.ok ?? true,
-          status: reply.status ?? 200,
-          json: async () => reply.payload,
-        };
-      }
-    }
-    return { ok: resolved.ok, status: resolved.status, json: async () => resolved.payload };
+type Reply = { ok?: boolean; status?: number; payload?: unknown };
+function mockGoogle(handler: (url: URL, init: RequestInit) => Reply) {
+  const mock = vi.fn(async (input: string, init: RequestInit = {}) => {
+    const reply = handler(new URL(input), init);
+    return { ok: reply.ok ?? true, status: reply.status ?? 200, json: async () => reply.payload };
   });
   vi.stubGlobal('fetch', mock);
   return mock;
 }
 
-const SESSION = { accessToken: 'test-access-token' };
+const site = {
+  name: `accounts/${ACCOUNT}/sites/0001`,
+  reportingDimensionId: '1001',
+  domain: DOMAIN,
+  state: 'REQUIRES_REVIEW',
+};
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+const adHeaders = [
+  { name: 'DATE', type: 'DIMENSION' },
+  { name: 'OWNED_SITE_DOMAIN_NAME', type: 'DIMENSION' },
+  { name: 'AD_REQUESTS', type: 'METRIC_TALLY' },
+  { name: 'PAGE_VIEWS', type: 'METRIC_TALLY' },
+  { name: 'IMPRESSIONS', type: 'METRIC_TALLY' },
+  { name: 'CLICKS', type: 'METRIC_TALLY' },
+  { name: 'ESTIMATED_EARNINGS', type: 'METRIC_CURRENCY', currencyCode: 'USD' },
+];
+const adCells = (values: string[]) => ({ cells: values.map((value) => ({ value })) });
+function adFixture(domain = DOMAIN) {
+  return {
+    headers: adHeaders,
+    rows: [adCells([START, domain, '1000', '450', '800', '16', '12.34'])],
+    totals: adCells(['', '', '1000', '450', '800', '16', '12.34']),
+    totalMatchedRows: '1',
+  };
+}
 
-describe('listAdsenseAccounts', () => {
-  it('maps AdSense accounts from the API response', async () => {
-    stubUrlFetch({
-      '/accounts': {
-        payload: {
-          accounts: [{ id: '123', name: 'My Account', status: 'ACTIVE', timezone: 'UTC', currency: 'USD' }],
-        },
+const gaNames = [
+  'sessions',
+  'totalUsers',
+  'newUsers',
+  'screenPageViews',
+  'averageSessionDuration',
+  'bounceRate',
+  'keyEvents',
+  'totalRevenue',
+];
+const gaCells = (values: string[]) => ({ metricValues: values.map((value) => ({ value })) });
+function gaFixture(domain = DOMAIN) {
+  return {
+    dimensionHeaders: [{ name: 'date' }, { name: 'hostName' }],
+    metricHeaders: gaNames.map((name) => ({ name })),
+    rows: [
+      {
+        dimensionValues: [{ value: '20260101' }, { value: domain }],
+        ...gaCells(['100', '60', '30', '200', '120', '0.45', '5', '18.50']),
       },
-    });
+    ],
+    totals: [gaCells(['100', '60', '30', '200', '120', '0.45', '5', '18.50'])],
+    rowCount: 1,
+    metadata: { currencyCode: 'USD' },
+  };
+}
 
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Google reporting resource identifiers', () => {
+  it('validates route parameter objects and real publisher IDs', () => {
+    expect(adsenseAccountIdParam.parse({ accountId: ACCOUNT })).toEqual({ accountId: ACCOUNT });
+    expect(adsenseAccountIdParam.safeParse({ accountId: '../wrong' }).success).toBe(false);
+    expect(ga4PropertyIdParam.parse({ propertyId: PROPERTY })).toEqual({ propertyId: PROPERTY });
+    expect(ga4PropertyIdParam.safeParse({ propertyId: 'not-a-property' }).success).toBe(false);
+  });
+
+  it('maps account resource names/state and follows provider pagination', async () => {
+    const mock = mockGoogle((url) =>
+      url.searchParams.has('pageToken')
+        ? { payload: { accounts: [{ name: 'accounts/pub-999', state: 'CLOSED' }] } }
+        : {
+            payload: {
+              accounts: [
+                {
+                  name: `accounts/${ACCOUNT}`,
+                  displayName: 'Example',
+                  state: 'READY',
+                  timeZone: { id: 'Asia/Karachi' },
+                },
+              ],
+              nextPageToken: 'next',
+            },
+          },
+    );
     const accounts = await listAdsenseAccounts(SESSION);
     expect(accounts).toEqual([
+      { id: ACCOUNT, name: 'Example', status: 'active', timezone: 'Asia/Karachi', currency: 'Not reported' },
       {
-        id: '123',
-        name: 'My Account',
-        status: 'ACTIVE',
-        timezone: 'UTC',
-        currency: 'USD',
-      } as unknown as AdsenseAccount,
+        id: 'pub-999',
+        name: 'pub-999',
+        status: 'disabled',
+        timezone: 'Not reported',
+        currency: 'Not reported',
+      },
+    ]);
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects a repeated provider pagination token', async () => {
+    mockGoogle(() => ({ payload: { accounts: [], nextPageToken: 'repeat' } }));
+    await expect(listAdsenseAccounts(SESSION)).rejects.toThrow('repeated pagination token');
+  });
+
+  it('uses the official site identifier and preserves review status', async () => {
+    mockGoogle((url) => {
+      expect(url.pathname).toBe(`/v2/accounts/${ACCOUNT}/sites`);
+      return { payload: { sites: [site] } };
+    });
+    expect(await listAdsenseSites(SESSION, ACCOUNT)).toEqual([
+      { id: '1001', name: DOMAIN, domain: DOMAIN, state: 'REQUIRES_REVIEW', resourceName: site.name },
     ]);
   });
 
-  it('defaults missing fields', async () => {
-    stubUrlFetch({
-      '/accounts': { payload: { accounts: [{ id: '456' }] } },
+  it('verifies existing sites read-only and never invents a site creation', async () => {
+    const mock = mockGoogle((_url, init) => {
+      expect(init.method).toBe('GET');
+      return { payload: { sites: [site] } };
     });
-
-    const accounts = await listAdsenseAccounts(SESSION);
-    expect(accounts[0].name).toBe('456');
-    expect(accounts[0].status).toBe('pending');
-    expect(accounts[0].timezone).toBe('UTC');
-    expect(accounts[0].currency).toBe('USD');
+    expect((await createAdsenseSite(SESSION, ACCOUNT, DOMAIN)).state).toBe('REQUIRES_REVIEW');
+    await expect(createAdsenseSite(SESSION, ACCOUNT, 'missing.example')).rejects.toThrow('not listed');
+    expect(mock).toHaveBeenCalledTimes(2);
   });
 
-  it('throws when the session has no access token', async () => {
-    await expect(listAdsenseAccounts({ accessToken: '' } as any)).rejects.toThrow(
-      'Google OAuth not connected',
-    );
-  });
-});
-
-describe('listAdsenseSites', () => {
-  it('maps AdSense sites from the API response', async () => {
-    stubUrlFetch({
-      '/accounts/123/sites': {
-        payload: {
-          sites: [
-            {
-              id: 'site-1',
-              name: 'Example Site',
-              domain: 'example.com',
-              state: 'APPROVED',
-              platformHost: 'www.example.com',
-            },
-          ],
-        },
-      },
-    });
-
-    const sites = await listAdsenseSites(SESSION, '123');
-    expect(sites).toEqual([
-      {
-        id: 'site-1',
-        name: 'Example Site',
-        domain: 'example.com',
-        state: 'APPROVED',
-        platformHost: 'www.example.com',
-      } as unknown as AdsenseSite,
-    ]);
-  });
-
-  it('defaults missing site fields', async () => {
-    stubUrlFetch({
-      '/accounts/123/sites': { payload: { sites: [{ id: 'site-2' }] } },
-    });
-
-    const sites = await listAdsenseSites(SESSION, '123');
-    expect(sites[0].domain).toBe('');
-    expect(sites[0].state).toBe('PENDING_REVIEW');
-    expect(sites[0].platformHost).toBeUndefined();
-  });
-});
-
-describe('createAdsenseSite', () => {
-  it('creates a site and maps the response', async () => {
-    stubUrlFetch({
-      '/accounts/123/sites': {
-        payload: {
-          name: 'accounts/123/sites/site-3',
-          domain: 'newsite.com',
-          state: 'APPROVED',
-          platformHost: 'www.newsite.com',
-        },
-      },
-    });
-
-    const site = await createAdsenseSite(SESSION, '123', 'newsite.com');
-    expect(site.id).toBe('accounts/123/sites/site-3');
-    expect(site.domain).toBe('newsite.com');
-    expect(site.state).toBe('APPROVED');
-    expect(site.platformHost).toBe('www.newsite.com');
-  });
-
-  it('maps create site response with fallback to input domain', async () => {
-    stubUrlFetch({
-      '/accounts/123/sites': {
-        payload: { name: 'accounts/123/sites/site-4' },
-      },
-    });
-
-    const site = await createAdsenseSite(SESSION, '123', 'example.com');
-    expect(site.id).toBe('accounts/123/sites/site-4');
-    expect(site.domain).toBe('example.com');
-    expect(site.name).toBe('example.com');
-  });
-});
-
-describe('generateAdsenseReport', () => {
-  it('generates a report with rows and totals', async () => {
-    stubUrlFetch({
-      '/accounts/123/reports:generate': {
-        payload: {
-          totals: [
-            { value: '1000' }, // requests
-            { value: '200' }, // unused
-            { value: '50' }, // clicks
-            { value: '10000' }, // impressions
-            { value: '0.05' }, // ctr
-            { value: '0.50' }, // cpc
-            { value: '5.00' }, // rpm
-          ],
-          rows: [
-            {
-              dimensionValues: [{ value: '2024-01-01' }, { value: 'example.com' }],
-              metricValues: [
-                { value: '100' },
-                { value: '20' },
-                { value: '5' },
-                { value: '1000' },
-                { value: '0.05' },
-                { value: '0.50' },
-                { value: '5.00' },
-              ],
-            },
-          ],
-        },
-      },
-    });
-
-    const report = await generateAdsenseReport(SESSION, '123', '2024-01-01', '2024-01-31');
-    expect(report.accountId).toBe('123');
-    expect(report.metrics.requests).toBe(1000);
-    expect(report.metrics.impressions).toBe(10000);
-    expect(report.rows).toHaveLength(1);
-    expect(report.rows[0].date).toBe('2024-01-01');
-    expect(report.rows[0].domain).toBe('example.com');
-  });
-
-  it('applies siteId filter when provided', async () => {
-    let capturedUrl = '';
-    const mock = vi.fn(async (input: any) => {
-      capturedUrl = String(input);
+  it('preserves publisher paid and unpaid amounts without attributing them to domains', async () => {
+    mockGoogle((url) => {
+      expect(url.pathname).toBe(`/v2/accounts/${ACCOUNT}/payments`);
       return {
-        ok: true,
-        status: 200,
-        json: async () => ({ totals: [], rows: [] }),
+        payload: {
+          payments: [
+            { name: `accounts/${ACCOUNT}/payments/unpaid`, amount: '€12.34' },
+            { name: `accounts/${ACCOUNT}/payments/2026-01-21`, amount: '€105.67' },
+            { name: `accounts/${ACCOUNT}/payments/youtube-unpaid`, amount: '$25.00' },
+          ],
+        },
       };
     });
-    vi.stubGlobal('fetch', mock);
-
-    await generateAdsenseReport(SESSION, '123', '2024-01-01', '2024-01-31', 'site-99');
-    expect(capturedUrl).toContain('filter=siteId%3Dsite-99');
-    vi.unstubAllGlobals();
+    expect(await listAdsensePayments(SESSION, ACCOUNT)).toEqual([
+      {
+        id: `accounts/${ACCOUNT}/payments/unpaid`,
+        accountId: ACCOUNT,
+        status: 'unpaid',
+        amountFormatted: '€12.34',
+      },
+      {
+        id: `accounts/${ACCOUNT}/payments/2026-01-21`,
+        accountId: ACCOUNT,
+        status: 'paid',
+        date: '2026-01-21',
+        amountFormatted: '€105.67',
+      },
+    ]);
   });
 
-  it('returns empty metrics when no totals', async () => {
-    stubUrlFetch({
-      '/accounts/123/reports:generate': { payload: { totals: [], rows: [] } },
+  it('lists GA4 properties from the Admin account summaries API', async () => {
+    mockGoogle((url) => {
+      expect(url.origin).toBe('https://analyticsadmin.googleapis.com');
+      expect(url.pathname).toBe('/v1beta/accountSummaries');
+      return {
+        payload: {
+          accountSummaries: [
+            { propertySummaries: [{ property: `properties/${PROPERTY}`, displayName: 'Example Analytics' }] },
+          ],
+        },
+      };
     });
+    expect(await listGa4Properties(SESSION)).toEqual([
+      {
+        id: PROPERTY,
+        name: `properties/${PROPERTY}`,
+        displayName: 'Example Analytics',
+        status: 'active',
+        timezone: 'Not reported',
+        currency: 'Not reported',
+      },
+    ]);
+  });
 
-    const report = await generateAdsenseReport(SESSION, '123', '2024-01-01', '2024-01-31');
-    expect(report.metrics.requests).toBe(0);
-    expect(report.rows).toEqual([]);
+  it('fails when authorization, identifiers, or dates are invalid', async () => {
+    const mock = mockGoogle(() => ({ payload: {} }));
+    await expect(listAdsenseAccounts({ accessToken: '' })).rejects.toThrow('OAuth not connected');
+    await expect(generateAdsenseReport(SESSION, 'not-an-account', START, END)).rejects.toThrow(
+      'Invalid AdSense',
+    );
+    await expect(runGa4Report(SESSION, 'abc', START, END)).rejects.toThrow('Invalid GA4');
+    await expect(generateAdsenseReport(SESSION, ACCOUNT, '2026-02-30', END)).rejects.toThrow(
+      'Invalid report date',
+    );
+    await expect(runGa4Report(SESSION, PROPERTY, END, START)).rejects.toThrow('start date');
+    expect(mock).not.toHaveBeenCalled();
   });
 });
 
-describe('listGa4Properties', () => {
-  it('returns an empty array (GA4 has no list endpoint)', async () => {
-    stubBoobyTrappedFetch();
-    const properties = await listGa4Properties(SESSION);
-    expect(properties).toEqual([]);
-  });
-});
-
-describe('runGa4Report', () => {
-  it('generates a GA4 report with mapped metrics', async () => {
-    stubUrlFetch({
-      '/properties/123:runReport': {
-        payload: {
-          metricHeaders: [
-            { name: 'sessions' },
-            { name: 'totalUsers' },
-            { name: 'newUsers' },
-            { name: 'screenPageViews' },
-            { name: 'averageSessionDuration' },
-            { name: 'bounceRate' },
-            { name: 'conversions' },
-            { name: 'totalRevenue' },
-          ],
-          rows: [
-            {
-              dimensionValues: [{ value: '2024-01-01' }, { value: 'example.com' }],
-              metricValues: [
-                { value: '100' },
-                { value: '200' },
-                { value: '150' },
-                { value: '300' },
-                { value: '120' },
-                { value: '0.45' },
-                { value: '10' },
-                { value: '5000000' },
-              ],
-            },
-          ],
-          totals: [
-            {
-              metricValues: [
-                { value: '1000' },
-                { value: '2000' },
-                { value: '1500' },
-                { value: '3000' },
-                { value: '1200' },
-                { value: '0.45' },
-                { value: '100' },
-                { value: '50000000' },
-              ],
-            },
-          ],
-        },
-      },
+describe('AdSense v2 headers and cells', () => {
+  it('uses repeated parameters, dotted date parts, USD currency, and independent counts', async () => {
+    mockGoogle((url) => {
+      expect(url.pathname).toBe(`/v2/accounts/${ACCOUNT}/reports:generate`);
+      expect(url.searchParams.getAll('dimensions')).toEqual(['DATE', 'OWNED_SITE_DOMAIN_NAME']);
+      expect(url.searchParams.getAll('metrics')).toEqual([
+        'AD_REQUESTS',
+        'PAGE_VIEWS',
+        'IMPRESSIONS',
+        'CLICKS',
+        'ESTIMATED_EARNINGS',
+      ]);
+      expect(url.searchParams.get('startDate.year')).toBe('2026');
+      expect(url.searchParams.get('endDate.day')).toBe('30');
+      expect(url.searchParams.get('currencyCode')).toBe('USD');
+      return { payload: adFixture() };
     });
-
-    const report = await runGa4Report(SESSION, '123', '2024-01-01', '2024-01-31');
-    expect(report.propertyId).toBe('123');
-    expect(report.metrics.sessions).toBe(1000);
-    expect(report.metrics.totalRevenueUsd).toBe(50); // 50000000 / 1_000_000
-    expect(report.rows[0].metrics.conversions).toBe(10);
+    const report = await generateAdsenseReport(SESSION, ACCOUNT, START, END);
+    expect(report.metrics).toMatchObject({
+      requests: 1000,
+      pageViews: 450,
+      impressions: 800,
+      clicks: 16,
+      estimatedEarningsUsd: 12.34,
+      ctr: 2,
+    });
+    expect(report.metrics.rpcUsd).toBeCloseTo(15.425);
+    expect(report.metrics.cpcUsd).toBeCloseTo(0.77125);
+    expect(report.rows[0].metrics.impressions).toBe(800);
   });
 
-  it('returns zero metrics when no data', async () => {
-    stubUrlFetch({
-      '/properties/123:runReport': { payload: { metricHeaders: [], rows: [], totals: [] } },
+  it('resolves a selected site to its real owned-site domain filter', async () => {
+    mockGoogle((url) => {
+      if (url.pathname.endsWith('/sites')) return { payload: { sites: [site] } };
+      expect(url.searchParams.getAll('filters')).toEqual([`OWNED_SITE_DOMAIN_NAME==${DOMAIN}`]);
+      return { payload: adFixture() };
     });
-
-    const report = await runGa4Report(SESSION, '123', '2024-01-01', '2024-01-31');
-    expect(report.metrics.sessions).toBe(0);
-    expect(report.rows).toEqual([]);
-  });
-
-  it('returns zero for metric names missing from response headers', async () => {
-    stubUrlFetch({
-      '/properties/123:runReport': {
-        payload: {
-          metricHeaders: [{ name: 'sessions' }],
-          rows: [],
-          totals: [{ metricValues: [{ value: '1000' }] }],
-        },
-      },
-    });
-
-    const report = await runGa4Report(SESSION, '123', '2024-01-01', '2024-01-31');
-    expect(report.metrics.sessions).toBe(1000);
-    expect(report.metrics.totalUsers).toBe(0);
-    expect(report.metrics.totalRevenueUsd).toBe(0);
-  });
-});
-
-describe('syncDomainAdsenseGa4', () => {
-  it('syncs both AdSense and GA4 when both IDs are present', async () => {
-    stubUrlFetch({
-      '/accounts/acc-1/reports:generate': {
-        payload: {
-          totals: [
-            { value: '100' },
-            { value: '200' },
-            { value: '50' },
-            { value: '1000' },
-            { value: '0.05' },
-            { value: '0.50' },
-            { value: '5.00' },
-          ],
-          rows: [],
-        },
-      },
-      '/properties/prop-1:runReport': {
-        payload: {
-          metricHeaders: [
-            { name: 'sessions' },
-            { name: 'totalUsers' },
-            { name: 'newUsers' },
-            { name: 'screenPageViews' },
-            { name: 'averageSessionDuration' },
-            { name: 'bounceRate' },
-            { name: 'conversions' },
-            { name: 'totalRevenue' },
-          ],
-          rows: [],
-          totals: [
-            {
-              metricValues: [
-                { value: '1000' },
-                { value: '2000' },
-                { value: '1500' },
-                { value: '3000' },
-                { value: '1200' },
-                { value: '0.45' },
-                { value: '100' },
-                { value: '50000000' },
-              ],
-            },
-          ],
-        },
-      },
-    });
-
-    const result = await syncDomainAdsenseGa4(SESSION, 'example.com', {
-      adsenseAccountId: 'acc-1',
-      adsenseSiteId: 'site-1',
-      ga4PropertyId: 'prop-1',
-    });
-
-    expect(result.domain).toBe('example.com');
-    expect(result.adsense.synced).toBe(true);
-    expect(result.ga4.synced).toBe(true);
-    expect(result.adsense.metrics?.requests).toBe(100);
-    expect(result.ga4.metrics?.sessions).toBe(1000);
-  });
-
-  it('handles AdSense sync failure gracefully', async () => {
-    stubUrlFetch({
-      '/accounts/acc-1/reports:generate': {
-        ok: false,
-        status: 403,
-        payload: { error: { message: 'Quota exceeded' } },
-      },
-    });
-
-    const result = await syncDomainAdsenseGa4(SESSION, 'example.com', {
-      adsenseAccountId: 'acc-1',
-      ga4PropertyId: '',
-    } as any);
-
-    expect(result.adsense.synced).toBe(false);
-    expect(result.adsense.error).toContain('Quota exceeded');
-    expect(result.ga4.synced).toBe(false);
-  });
-
-  it('syncs only GA4 when no AdSense account ID', async () => {
-    stubUrlFetch({
-      '/properties/prop-1:runReport': {
-        payload: {
-          metricHeaders: [
-            { name: 'sessions' },
-            { name: 'totalUsers' },
-            { name: 'newUsers' },
-            { name: 'screenPageViews' },
-            { name: 'averageSessionDuration' },
-            { name: 'bounceRate' },
-            { name: 'conversions' },
-            { name: 'totalRevenue' },
-          ],
-          rows: [],
-          totals: [
-            {
-              metricValues: [
-                { value: '500' },
-                { value: '1000' },
-                { value: '750' },
-                { value: '1500' },
-                { value: '600' },
-                { value: '0.40' },
-                { value: '50' },
-                { value: '25000000' },
-              ],
-            },
-          ],
-        },
-      },
-    });
-
-    const result = await syncDomainAdsenseGa4(SESSION, 'example.com', {
-      ga4PropertyId: 'prop-1',
-    } as any);
-
-    expect(result.adsense.synced).toBe(false);
-    expect(result.ga4.synced).toBe(true);
-  });
-
-  it('handles GA4 sync failure gracefully', async () => {
-    stubUrlFetch({
-      '/properties/prop-1:runReport': {
-        ok: false,
-        status: 500,
-        payload: { error: { message: 'Quota exceeded' } },
-      },
-    });
-
-    const result = await syncDomainAdsenseGa4(SESSION, 'example.com', {
-      ga4PropertyId: 'prop-1',
-    } as any);
-
-    expect(result.ga4.synced).toBe(false);
-    expect(result.ga4.error).toContain('Quota exceeded');
-    expect(result.adsense.synced).toBe(false);
-  });
-
-  it('throws when session has no access token', async () => {
-    await expect(syncDomainAdsenseGa4({ accessToken: '' } as any, 'example.com', {})).rejects.toThrow(
-      'Google OAuth not connected',
+    expect((await generateAdsenseReport(SESSION, ACCOUNT, START, END, site.name)).rows[0].domain).toBe(
+      DOMAIN,
+    );
+    await expect(generateAdsenseReport(SESSION, ACCOUNT, START, END, 'unknown')).rejects.toThrow(
+      'not listed',
     );
   });
+
+  it('distinguishes an empty verified report from a broken or mislabeled response', async () => {
+    mockGoogle(() => ({ payload: { headers: adHeaders, rows: [], totalMatchedRows: '0' } }));
+    expect((await generateAdsenseReport(SESSION, ACCOUNT, START, END)).metrics.impressions).toBe(0);
+    mockGoogle(() => ({ payload: { rows: [] } }));
+    await expect(generateAdsenseReport(SESSION, ACCOUNT, START, END)).rejects.toThrow('metric headers');
+    mockGoogle(() => ({
+      payload: {
+        ...adFixture(),
+        headers: [...adHeaders.slice(0, -1), { name: 'ESTIMATED_EARNINGS', currencyCode: 'EUR' }],
+      },
+    }));
+    await expect(generateAdsenseReport(SESSION, ACCOUNT, START, END)).rejects.toThrow(
+      'requested USD currency',
+    );
+    mockGoogle(() => ({ payload: { ...adFixture(), totals: undefined } }));
+    await expect(generateAdsenseReport(SESSION, ACCOUNT, START, END)).rejects.toThrow(
+      'totals are unavailable',
+    );
+    mockGoogle(() => ({ payload: { ...adFixture(), totalMatchedRows: '2' } }));
+    await expect(generateAdsenseReport(SESSION, ACCOUNT, START, END)).rejects.toThrow('truncated');
+  });
 });
 
-function stubBoobyTrappedFetch() {
-  const mock = vi.fn(async () => {
-    throw new Error('UNEXPECTED NETWORK CALL');
+describe('GA4 domain and period aggregates', () => {
+  it('requests exact hostname filtering and provider totals, uses keyEvents and currency units', async () => {
+    mockGoogle((url, init) => {
+      expect(url.pathname).toBe(`/v1beta/properties/${PROPERTY}:runReport`);
+      const body = JSON.parse(String(init.body));
+      expect(body.dimensionFilter.filter).toEqual({
+        fieldName: 'hostName',
+        inListFilter: { values: [DOMAIN, 'www.' + DOMAIN], caseSensitive: false },
+      });
+      expect(body.metricAggregations).toEqual(['TOTAL']);
+      expect(body.metrics.map((metric: { name: string }) => metric.name)).toContain('keyEvents');
+      expect(body.currencyCode).toBe('USD');
+      return { payload: gaFixture() };
+    });
+    const report = await runGa4Report(SESSION, PROPERTY, START, END, DOMAIN);
+    expect(report.metrics).toMatchObject({
+      sessions: 100,
+      totalUsers: 60,
+      totalRevenueUsd: 18.5,
+      conversions: 5,
+      bounceRatePercent: 45,
+    });
+    expect(report.rows[0].date).toBe(START);
   });
-  vi.stubGlobal('fetch', mock);
-  return mock;
-}
+
+  it('never sums distinct users across hostnames/days or claims an unavailable total as zero', async () => {
+    mockGoogle(() => ({ payload: { ...gaFixture(), totals: undefined } }));
+    await expect(runGa4Report(SESSION, PROPERTY, START, END, DOMAIN)).rejects.toThrow('totals unavailable');
+    mockGoogle(() => ({ payload: gaFixture('another.example') }));
+    await expect(runGa4Report(SESSION, PROPERTY, START, END, DOMAIN)).rejects.toThrow('unexpected hostname');
+    mockGoogle(() => ({ payload: { ...gaFixture(), rows: [], totals: [], rowCount: 0 } }));
+    expect((await runGa4Report(SESSION, PROPERTY, START, END, DOMAIN)).metrics.sessions).toBe(0);
+  });
+});
+
+describe('domain sync results', () => {
+  it('filters two domains sharing an account and property, without counting estimated earnings as sales', async () => {
+    const other = 'other.example';
+    mockGoogle((url, init) => {
+      if (url.hostname === 'adsense.googleapis.com') {
+        const filter = url.searchParams.get('filters');
+        const domain = filter?.split('==')[1];
+        const result = adFixture(domain);
+        if (domain === other) result.totals = adCells(['', '', '20', '10', '15', '1', '1.10']);
+        return { payload: result };
+      }
+      const filter = JSON.parse(String(init.body)).dimensionFilter.filter.inListFilter.values[0];
+      const result = gaFixture(filter);
+      if (filter === other) result.totals = [gaCells(['22', '12', '10', '44', '80', '0.2', '1', '2.10'])];
+      return { payload: result };
+    });
+    const mappings = { adsenseAccountId: ACCOUNT, ga4PropertyId: PROPERTY };
+    const a = await syncDomainAdsenseGa4(SESSION, DOMAIN, mappings);
+    const b = await syncDomainAdsenseGa4(SESSION, other, mappings);
+    expect(a.adsense.metrics?.estimatedEarningsUsd).toBe(12.34);
+    expect(b.adsense.metrics?.estimatedEarningsUsd).toBe(1.1);
+    expect(a.ga4.metrics?.sessions).toBe(100);
+    expect(b.ga4.metrics?.sessions).toBe(22);
+    expect(a.currency).toBe('USD');
+    expect(a.endDate && a.startDate && a.checkedAt).toBeTruthy();
+  });
+
+  it('keeps provider failures distinct from unconfigured sources', async () => {
+    mockGoogle(() => ({ ok: false, status: 403, payload: { error: { message: 'Quota exceeded' } } }));
+    const a = await syncDomainAdsenseGa4(SESSION, DOMAIN, { adsenseAccountId: ACCOUNT });
+    expect(a.adsense).toEqual({ synced: false, error: 'Quota exceeded' });
+    expect(a.ga4).toEqual({ synced: false });
+    const b = await syncDomainAdsenseGa4(SESSION, DOMAIN, { ga4PropertyId: PROPERTY });
+    expect(b.ga4).toEqual({ synced: false, error: 'Quota exceeded' });
+    expect(b.adsense).toEqual({ synced: false });
+  });
+});

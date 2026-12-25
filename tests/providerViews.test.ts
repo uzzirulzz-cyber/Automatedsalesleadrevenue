@@ -19,8 +19,10 @@ it('renders both Meta forms with dispatch disabled before configuration', () => 
 
 it('shows the Google connection prompt without claiming an active account', () => {
   const html = renderToStaticMarkup(createElement(AdsenseGa4View, props));
-  expect(html).toContain('Connect Google (AdSense)');
-  expect(html).not.toContain('AdSense scope granted');
+  expect(html).toContain('Connect Google (AdSense + GA4)');
+  expect(html).not.toContain('AdSense and GA4 scopes granted');
+  expect(html).toContain('Publisher payments (account level)');
+  expect(html).toContain('Choose a publisher to see its payment records.');
 });
 
 it('keeps domain submission disabled until the domain and source are supplied', () => {
