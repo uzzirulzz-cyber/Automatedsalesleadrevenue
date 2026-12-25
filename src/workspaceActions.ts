@@ -96,12 +96,7 @@ export function createWorkspaceActions({
     try {
       const res = await api.enrichAllLeads();
       setState(res.state);
-      notify(
-        'success',
-        res.updatedCount > 0
-          ? `Waterfall enriched ${res.updatedCount} lead records.`
-          : 'All leads are already 100% enriched.',
-      );
+      notify('success', res.message);
     } catch (err: any) {
       notify('error', err.message);
     }

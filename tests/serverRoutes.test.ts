@@ -56,7 +56,15 @@ describe('Express business routes (file-backed workspace)', () => {
 
     const enriched = await request(app).post('/api/leads/enrich-all');
     expect(enriched.status).toBe(200);
-    expect(enriched.body.updatedCount).toBeGreaterThanOrEqual(1);
+    expect(enriched.body.updatedCount).toBe(0);
+    expect(enriched.body.message).toContain('No provider verification performed');
+    const beforeCheck = patched.body.leads.find((lead: any) => lead.id === leadId);
+    const afterCheck = enriched.body.state.leads.find((lead: any) => lead.id === leadId);
+    expect(afterCheck).toMatchObject({
+      enriched: beforeCheck.enriched,
+      whatsappVerified: beforeCheck.whatsappVerified,
+      score: beforeCheck.score,
+    });
 
     const deleted = await request(app).delete(`/api/leads/${leadId}`);
     expect(deleted.status).toBe(200);

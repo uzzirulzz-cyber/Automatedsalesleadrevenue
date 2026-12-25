@@ -155,12 +155,22 @@ export const DashboardKPIs: React.FC<DashboardKPIsProps> = ({
             <Target className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-slate-300">Revenue (30d)</div>
+            <div className="text-xs font-medium text-slate-300">
+              {cfConnected ? 'Settled sales (recorded)' : 'Revenue (30d)'}
+            </div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="font-mono-num text-[22px] font-bold tracking-tight text-white">
-                ${formatMoney(state.settings.baseRevenue30d)}
+                $
+                {formatMoney(
+                  cfConnected ? cfEcosystem?.wallets.settledUsdOrders || 0 : state.settings.baseRevenue30d,
+                )}
               </span>
             </div>
+            {cfConnected && (
+              <div className="font-mono-num text-[11px] text-slate-300">
+                Verified invoice transfers: {(cfEcosystem?.wallets.verifiedUsdtBalance || 0).toFixed(2)} USDT
+              </div>
+            )}
           </div>
         </div>
       </button>

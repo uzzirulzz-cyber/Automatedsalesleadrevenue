@@ -5,7 +5,12 @@ import type { RouteContext } from '../routes/context.ts';
 import { recordAudit } from '../tenant/audit.ts';
 import { requirePermission, resolvePrincipal, type RequestPrincipal } from '../tenant/context.ts';
 import type { Permission } from '../tenant/roles.ts';
-import { loadTenantState, saveTenantState } from '../tenant/store.ts';
+import {
+  loadTenantState,
+  loadTenantStateSnapshot,
+  saveTenantState,
+  saveTenantStateIfVersion,
+} from '../tenant/store.ts';
 
 interface RunResult {
   status?: number;
@@ -24,6 +29,7 @@ export function createSalesFlowRunner(ctx: RouteContext) {
     ) => RunResult | Promise<RunResult>,
     options: {
       write?: boolean;
+      optimisticWrite?: boolean;
       audit?: { action: string; targetType?: string; targetId?: string | number | null };
     } = {},
   ): Promise<unknown> => {
@@ -41,7 +47,10 @@ export function createSalesFlowRunner(ctx: RouteContext) {
       if (!guard.ok) return res.status(guard.status).json({ error: guard.error, code: guard.code });
     }
 
-    const state = await loadTenantState(database, principal.orgId);
+    const snapshot = options.optimisticWrite
+      ? await loadTenantStateSnapshot(database, principal.orgId)
+      : null;
+    const state = snapshot?.state ?? (await loadTenantState(database, principal.orgId));
     let result: RunResult;
     try {
       result = await handler(state, { db: database, principal });
@@ -60,7 +69,17 @@ export function createSalesFlowRunner(ctx: RouteContext) {
 
     const status = result.status ?? 200;
     const succeeded = status >= 200 && status < 300;
-    if (options.write && succeeded) await saveTenantState(database, principal.orgId, state);
+    if (options.write && succeeded) {
+      if (snapshot) {
+        if (!(await saveTenantStateIfVersion(database, principal.orgId, state, snapshot.version))) {
+          return res
+            .status(409)
+            .json({ error: 'Workspace changed during reconciliation. Refresh and retry.' });
+        }
+      } else {
+        await saveTenantState(database, principal.orgId, state);
+      }
+    }
     if (options.audit) {
       await recordAudit(database, {
         orgId: principal.orgId,

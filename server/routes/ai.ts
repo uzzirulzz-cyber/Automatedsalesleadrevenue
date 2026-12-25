@@ -56,7 +56,7 @@ export function registerAiRoutes(app: Express, ctx: RouteContext): void {
     const updatedLead = {
       ...targetLead,
       score: result.score ?? targetLead.score,
-      enriched: true,
+      // AI scoring is an assessment, not contact verification.
       notes: result.nextAction
         ? `${targetLead.notes ? `${targetLead.notes} | ` : ''}AI Next Action: ${result.nextAction}`
         : targetLead.notes,

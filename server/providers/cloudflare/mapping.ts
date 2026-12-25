@@ -32,3 +32,27 @@ export function stableNumericId(externalId: string): number {
   const hash = crypto.createHash('sha1').update(externalId).digest().readUInt32BE(0);
   return 100000 + (hash % 899999);
 }
+
+/** Only an explicitly verified, exact-value transfer settles an agent invoice. */
+export function isVerifiedAgentPayment(status: unknown, received: number, expected: number): boolean {
+  return (
+    ['verified', 'confirmed', 'paid'].includes(
+      String(status || '')
+        .trim()
+        .toLowerCase(),
+    ) &&
+    Number.isFinite(received) &&
+    Number.isFinite(expected) &&
+    expected > 0 &&
+    Math.abs(received - expected) < 0.000001
+  );
+}
+
+/** Exact match: UNPAID and other intermediate statuses are never settlements. */
+export function isSettledStorefrontOrder(status: unknown): boolean {
+  return (
+    String(status || '')
+      .trim()
+      .toUpperCase() === 'PAID'
+  );
+}

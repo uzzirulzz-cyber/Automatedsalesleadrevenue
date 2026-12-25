@@ -158,3 +158,27 @@ export async function updateCloudflareAgentLeadStage(externalId: string, stage: 
     return false;
   }
 }
+
+/** Persist an operator-supplied contact in the canonical agent D1 row, not a local shadow copy. */
+export async function updateCloudflareAgentLeadEmail(externalId: string, email: string): Promise<boolean> {
+  const env = getCfEnv();
+  if (!env.apiConfigured || !/^PB-L-\d+$/i.test(externalId)) return false;
+  const value = email.trim();
+  if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return false;
+  try {
+    const d1List = await cfRequest<Array<{ uuid: string; name: string }>>(
+      `/accounts/${env.accountId}/d1/database`,
+    );
+    const agent = d1List.result?.find((db) => db.name === 'playbeat-sales-agent');
+    if (!agent) return false;
+    const rows = await d1Query<{ id: string; email: string }>(
+      env.accountId,
+      agent.uuid,
+      'UPDATE leads SET email = ? WHERE id = ? RETURNING id, email',
+      [value, externalId],
+    );
+    return rows.length === 1 && rows[0].id === externalId && rows[0].email === value;
+  } catch {
+    return false;
+  }
+}

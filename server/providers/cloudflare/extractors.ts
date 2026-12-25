@@ -1,7 +1,13 @@
 import type { CloudflareEcosystemData } from '../../../src/types.ts';
 import type { getCfEnv } from './client.ts';
 import { d1Query, kvGetJson } from './d1.ts';
-import { isProbeOrDummyRecord, mapAgentStageToLeadStage, stableNumericId } from './mapping.ts';
+import {
+  isProbeOrDummyRecord,
+  isSettledStorefrontOrder,
+  isVerifiedAgentPayment,
+  mapAgentStageToLeadStage,
+  stableNumericId,
+} from './mapping.ts';
 
 type CfEnv = ReturnType<typeof getCfEnv>;
 
@@ -20,7 +26,7 @@ export async function extractSalesAgentData(
     d1Query<Record<string, any>>(
       env.accountId,
       salesAgentDb.uuid,
-      'SELECT id, business, industry, country, website, channel, email, decision_name, decision_role, primary_sku, score, stage, expected_value, observation, notes, last_contacted, next_follow_up, created_at FROM leads ORDER BY created_at DESC',
+      'SELECT id, business, industry, country, website, channel, email, decision_name, decision_role, primary_sku, score, stage, expected_value, observation, notes, last_contacted, next_follow_up, created_at, do_not_contact FROM leads ORDER BY created_at DESC',
     ),
     d1Query<Record<string, any>>(
       env.accountId,
@@ -38,6 +44,10 @@ export async function extractSalesAgentData(
       'SELECT id, quote_id, reference, txid, network, amount_expected, amount_onchain, status, detail, created_at FROM payments ORDER BY created_at DESC',
     ),
   ]);
+
+  target.crm.salesAgentSnapshotComplete = [agentLeads, agentQuotes, agentOutreach, agentPayments].every(
+    (result) => result.status === 'fulfilled',
+  );
 
   if (agentLeads.status === 'fulfilled') {
     for (const row of agentLeads.value) {
@@ -62,10 +72,10 @@ export async function extractSalesAgentData(
         stage: mapAgentStageToLeadStage(row.stage),
         score: Number(row.score || 0),
         dealValue: Number(row.expected_value || 0),
-        enriched: Boolean(row.observation_verified || row.email),
-        whatsappVerified: String(row.channel || '')
-          .toLowerCase()
-          .includes('whatsapp'),
+        // The legacy source has contact hints, but no contact-verification receipt.
+        enriched: false,
+        whatsappVerified: false,
+        optOut: Number(row.do_not_contact || 0) === 1,
         notes: notesText,
         followUp: String(row.next_follow_up || '').slice(0, 10),
         createdAt: String(row.created_at || '').slice(0, 10),
@@ -122,7 +132,9 @@ export async function extractSalesAgentData(
     let receivedUsdt = 0;
     target.wallets.payments = agentPayments.value.map((p) => {
       const onchainAmt = Number(p.amount_onchain || 0);
-      receivedUsdt += onchainAmt;
+      if (isVerifiedAgentPayment(p.status, onchainAmt, Number(p.amount_expected || 0))) {
+        receivedUsdt += onchainAmt;
+      }
       return {
         id: String(p.id),
         quoteId: String(p.quote_id || ''),
@@ -319,11 +331,7 @@ export async function extractKvData(
       const orderId = String(o.orderId || '');
       if (isProbeOrDummyRecord([email, orderId, String(o.customerMobile || '')])) continue;
       const amt = Number(o.totalUsd || 0);
-      if (
-        String(o.status || '')
-          .toUpperCase()
-          .includes('PAID')
-      ) {
+      if (isSettledStorefrontOrder(o.status) && Number.isFinite(amt) && amt > 0) {
         settledUsd += amt;
       }
       target.wallets.orders.push({

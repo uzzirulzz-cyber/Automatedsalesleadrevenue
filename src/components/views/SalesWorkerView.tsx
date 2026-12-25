@@ -6,7 +6,7 @@ import { errorMessage } from '../../lib/errorMessage';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ClipboardList, RefreshCw, ChevronDown, ChevronRight, Layers } from 'lucide-react';
 import { api } from '../../lib/api';
-import type { RepQueue, SalesRep } from '../../types';
+import type { LegacyRecoverySummary, RepQueue, SalesRep } from '../../types';
 import { AiAssist } from './salesworker/AiAssist';
 import { RowActions } from './salesworker/RowActions';
 import { OutreachPanel } from './salesworker/OutreachPanel';
@@ -36,6 +36,8 @@ const QUEUES: Array<{ key: keyof RepQueue; title: string; hint: string }> = [
 export const SalesWorkerView: React.FC<SalesWorkerViewProps> = ({ onNotify }) => {
   const [queue, setQueue] = useState<RepQueue | null>(null);
   const [reps, setReps] = useState<SalesRep[]>([]);
+  const [legacyRecovery, setLegacyRecovery] = useState<LegacyRecoverySummary | null>(null);
+  const [reconciling, setReconciling] = useState(false);
   const [repId, setRepId] = useState('');
   const [horizon, setHorizon] = useState('14');
   const [loading, setLoading] = useState(true);
@@ -52,6 +54,7 @@ export const SalesWorkerView: React.FC<SalesWorkerViewProps> = ({ onNotify }) =>
       });
       setQueue(res.queue);
       setReps(res.reps);
+      setLegacyRecovery(res.legacyRecovery || null);
     } catch (err: unknown) {
       setLoadError(errorMessage(err, 'Unable to load the rep queue.'));
     } finally {
@@ -154,6 +157,28 @@ export const SalesWorkerView: React.FC<SalesWorkerViewProps> = ({ onNotify }) =>
             Drafts awaiting approval: <span className="font-bold">{queue.counts.draftsAwaitingApproval}</span>
           </span>
         </div>
+      )}
+
+      {legacyRecovery && (
+        <LegacyRecoveryPanel
+          recovery={legacyRecovery}
+          reconciling={reconciling}
+          onReconcile={async () => {
+            setReconciling(true);
+            try {
+              const result = await api.reconcileLegacySalesLeads();
+              onNotify(
+                'success',
+                `Reconciled: ${result.imported} historical leads added, ${result.updated} updated, ${result.alreadyPresent} already present, ${result.duplicateCandidates} possible duplicates skipped.`,
+              );
+              await load();
+            } catch (err: unknown) {
+              onNotify('error', errorMessage(err, 'Legacy reconciliation failed.'));
+            } finally {
+              setReconciling(false);
+            }
+          }}
+        />
       )}
 
       <AiAssist items={allRows} onDone={onDone} onNotify={onNotify} />
@@ -275,3 +300,78 @@ const QueueRowCard: React.FC<{
     )}
   </li>
 );
+
+function LegacyRecoveryPanel({
+  recovery,
+  reconciling,
+  onReconcile,
+}: {
+  recovery: LegacyRecoverySummary;
+  reconciling: boolean;
+  onReconcile: () => Promise<void>;
+}) {
+  return (
+    <section className="space-y-3 rounded-xl border border-amber-500/30 bg-[#0b1322]/60 p-4">
+      <h2 className="font-semibold text-amber-200">Legacy sales-agent recovery queue</h2>
+      <p className="text-xs text-slate-400">
+        The legacy D1 sales-agent and tenant workflow are separate stores. Historical records below are
+        read-only; they are not assigned deals, approved outreach, or collected revenue. Review and reconcile
+        them before creating tenant work items.
+      </p>
+      {recovery.status === 'unavailable' ? (
+        <p className="text-xs text-amber-200">
+          Legacy snapshot unavailable. Do not interpret missing rows as zero activity.
+        </p>
+      ) : (
+        <>
+          <button type="button" className={btnCls} disabled={reconciling} onClick={() => void onReconcile()}>
+            {reconciling ? 'Reconciling…' : 'Reconcile historical leads into Sales Worker'}
+          </button>
+          <p className="text-xs text-slate-400">
+            Adds only unmatched historical leads to the Sales Desk. Never sends outreach, grants consent or
+            creates payments.
+          </p>
+          <p className="text-xs text-slate-300">
+            Snapshot {recovery.verifiedAt ? fmtDateTime(recovery.verifiedAt) : 'unknown'} · visible rows only:{' '}
+            {recovery.leadCount} leads · {recovery.missingContactCount} need contact verification ·{' '}
+            {recovery.duplicateCandidateCount} possible duplicates · {recovery.draftsAwaitingReview} drafts to
+            review · {recovery.openQuoteCount} open quotes
+          </p>
+          <h3 className="text-xs font-semibold uppercase text-slate-300">Oldest quotes to reconcile</h3>
+          <div className="space-y-2">
+            {recovery.quotes.map((quote) => (
+              <div
+                key={quote.id}
+                className="flex flex-wrap justify-between gap-2 rounded-lg border border-white/10 p-2 text-xs text-slate-300"
+              >
+                <span>
+                  {quote.company} · {quote.reference} · {quote.createdAt.slice(0, 10)}
+                </span>
+                <span className="font-mono-num">
+                  {quote.price.toFixed(2)} quoted · {quote.paymentState}
+                </span>
+              </div>
+            ))}
+            {!recovery.quotes.length && (
+              <p className="text-xs text-slate-500">No open quotes visible in this snapshot.</p>
+            )}
+          </div>
+          <h3 className="text-xs font-semibold uppercase text-slate-300">Lead review priorities</h3>
+          <div className="max-h-72 space-y-2 overflow-y-auto">
+            {recovery.leadsToReview.map((lead) => (
+              <div
+                key={lead.externalId}
+                className="flex flex-wrap justify-between gap-2 rounded-lg border border-white/10 p-2 text-xs text-slate-300"
+              >
+                <span>
+                  {lead.company} · {lead.externalId} · score {lead.score}
+                </span>
+                <span>{lead.nextAction}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

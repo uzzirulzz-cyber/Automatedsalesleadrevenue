@@ -95,7 +95,7 @@ export async function buildReport(env: Env, day: string) {
   const q = (sql: string, ...b: any[]) => scalar(env, sql, ...b);
   const month = day.slice(0, 7);
   const salesTarget = num(env.DAILY_SALES_TARGET, 3),
-    revTarget = num(env.DAILY_REVENUE_TARGET, 1000);
+    revTarget = num(env.DAILY_REVENUE_TARGET, 5000);
   const cap = num(env.DAILY_OUTREACH_CAP, 40),
     leadTarget = num(env.DAILY_NEW_LEADS_TARGET, 10);
 
@@ -150,8 +150,9 @@ export async function buildReport(env: Env, day: string) {
     month,
   );
   const pendingPay = await q("SELECT COUNT(*) n FROM payments WHERE status='pending'");
+  const openQuotes = await q("SELECT COUNT(*) n FROM quotes WHERE status IN ('issued','sent')");
   const invoicedOpen = await q(
-    "SELECT COALESCE(SUM(price),0) n FROM quotes WHERE status IN ('issued','sent') AND id NOT IN (SELECT quote_id FROM payments)",
+    "SELECT COALESCE(SUM(q.price),0) n FROM quotes q WHERE q.status IN ('issued','sent') AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.quote_id=q.id AND p.status IN ('pending','verified'))",
   );
   const pendingPayVal = await q(
     "SELECT COALESCE(SUM(amount_expected),0) n FROM payments WHERE status='pending'",
@@ -272,7 +273,7 @@ export async function buildReport(env: Env, day: string) {
     { name: 'Verified revenue today', target: revTarget, actual: revToday, unit: 'USDT', level: 3 },
     {
       name: 'Month-to-date revenue',
-      target: num(env.MONTHLY_REVENUE_TARGET, 30000),
+      target: num(env.MONTHLY_REVENUE_TARGET, 150000),
       actual: revMtd,
       unit: 'USDT',
       level: 3,
@@ -359,5 +360,27 @@ ${tasks.map(T).join('\n')}
 
 *Revenue truth: only explorer-verified (C3) USDT counts. Received $${revToday.toFixed(2)} · invoiced-open $${invoicedOpen.toFixed(2)} · pending $${pendingPayVal.toFixed(2)}.*
 `;
-  return { day, markdown: md, data: { day, taskScore, tasks, targets } };
+  return {
+    day,
+    markdown: md,
+    data: {
+      day,
+      taskScore,
+      tasks,
+      targets,
+      metrics: {
+        leadsTotal: totalLeads,
+        newLeads,
+        openQuotes,
+        pendingPayments: pendingPay,
+        pendingApprovals: pendingApproval,
+        providerVerifiedOutreach: sent3,
+        ownerMarkedOutreach: sent2,
+        replies,
+        delivered,
+        confirmedSalesToday: salesToday,
+        verifiedRevenueUsdt: revToday,
+      },
+    },
+  };
 }

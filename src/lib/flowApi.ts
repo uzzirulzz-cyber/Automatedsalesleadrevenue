@@ -1,6 +1,8 @@
 import type {
   Lead,
   RepQueue,
+  LegacyRecoverySummary,
+  LegacyReconcileResult,
   SalesRep,
   SalesFlowCollections,
   LeadScoreResult,
@@ -34,8 +36,16 @@ export const flowApi = {
     if (params?.repId) qs.set('repId', params.repId);
     if (params?.horizonDays) qs.set('horizonDays', String(params.horizonDays));
     const query = qs.toString();
-    return request<{ queue: RepQueue; reps: SalesRep[] }>(`/api/flow/queue${query ? `?${query}` : ''}`);
+    return request<{ queue: RepQueue; reps: SalesRep[]; legacyRecovery?: LegacyRecoverySummary }>(
+      `/api/flow/queue${query ? `?${query}` : ''}`,
+    );
   },
+
+  reconcileLegacySalesLeads: () =>
+    request<LegacyReconcileResult>('/api/flow/legacy-reconcile', {
+      method: 'POST',
+      body: JSON.stringify({ confirmation: 'RECONCILE_HISTORICAL_LEADS' }),
+    }),
 
   getFlowReps: () => request<{ reps: SalesRep[] }>('/api/flow/reps'),
 

@@ -437,8 +437,8 @@ Provider-backed features return explicit configuration or connectivity state rat
 
 ```toml
 DAILY_SALES_TARGET = "3"           # Target sales per day
-DAILY_REVENUE_TARGET = "1000"      # Target USD revenue per day
-MONTHLY_REVENUE_TARGET = "30000"   # Target USD revenue per month
+DAILY_REVENUE_TARGET = "5000"      # Target USD revenue per day
+MONTHLY_REVENUE_TARGET = "150000"   # Target USD revenue per month
 MONTHLY_TX_TARGET = "90"           # Number of monthly transactions
 DAILY_OUTREACH_CAP = "40"          # Maximum outreach per day
 DAILY_NEW_LEADS_TARGET = "10"      # New leads target per day
@@ -447,7 +447,7 @@ DAILY_NEW_LEADS_TARGET = "10"      # New leads target per day
 ### Access Credentials
 
 ```toml
-PLAYBEAT_PIN = "102201"             # 6-digit operator PIN
+PLAYBEAT_PIN = "<set via secret manager>" # 6-digit operator PIN
 ADMIN_TOKEN = "admin-token-secret-change-in-production"  # API Bearer token
 ```
 

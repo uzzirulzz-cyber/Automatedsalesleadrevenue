@@ -1,4 +1,5 @@
 import type { CloudflareEcosystemData, DeviceNode, EcosystemState, Transaction } from '../../src/types.ts';
+import { isSettledStorefrontOrder, isVerifiedAgentPayment } from '../providers/cloudflare/mapping.ts';
 
 /**
  * Pure merge of live Cloudflare ecosystem data into the local workspace state.
@@ -21,7 +22,11 @@ export function mergeCloudflareIntoState(base: EcosystemState, eco: CloudflareEc
       amount: p.amountOnchain,
       asset: 'USDT',
       note: `${p.network} · ${p.detail || p.reference} (${p.status})`,
-      status: p.status === 'rejected' ? 'failed' : 'completed',
+      status: isVerifiedAgentPayment(p.status, p.amountOnchain, p.amountExpected)
+        ? 'completed'
+        : ['rejected', 'failed', 'verified', 'confirmed', 'paid'].includes(p.status.toLowerCase())
+          ? 'failed'
+          : 'pending',
       time: p.createdAt.slice(0, 16).replace('T', ' '),
     })),
     ...eco.wallets.orders.map((o): Transaction => ({
@@ -30,7 +35,7 @@ export function mergeCloudflareIntoState(base: EcosystemState, eco: CloudflareEc
       amount: o.totalUsd,
       asset: 'USD',
       note: `${o.channel} · ${o.customerEmail} (${o.status})`,
-      status: o.status.toUpperCase().includes('PAID') ? 'completed' : 'pending',
+      status: isSettledStorefrontOrder(o.status) ? 'completed' : 'pending',
       time: o.createdAt.slice(0, 16).replace('T', ' '),
     })),
   ];
@@ -95,7 +100,8 @@ export function mergeCloudflareIntoState(base: EcosystemState, eco: CloudflareEc
       baseVerifiedCount: 0,
       baseQualifiedCount: 0,
       baseActiveCampaigns: 0,
-      baseRevenue30d: eco.wallets.settledUsdOrders + eco.wallets.verifiedUsdtBalance,
+      // Legacy compatibility value: storefront USD only. Do not add USDT to USD.
+      baseRevenue30d: eco.wallets.settledUsdOrders,
     },
   };
 }

@@ -18,6 +18,8 @@ import { autoAssign, describeAssignmentRules } from './assignment.ts';
 import { seedDemoPipeline } from './demo.ts';
 import { captureLead, importLeads, recordOptOut } from './intake.ts';
 import { findDeal, findLead } from './lookup.ts';
+import { buildLegacyRecovery, mayReadLegacyRecovery } from './legacyRecovery.ts';
+import { reconcileLegacySalesLeads } from './legacyImport.ts';
 import { dealNetCollected } from './payments.ts';
 import { revenueSummary } from './revenue.ts';
 import { scoreLeadRules, stageForScore } from './scoring.ts';
@@ -40,9 +42,13 @@ export function registerSalesFlowRoutes(app: Express, ctx: RouteContext): void {
 
   // ---- Rep queue dashboard ---------------------------------------------------
   app.get('/api/flow/queue', async (req, res) =>
-    run(req, res, 'leads.read', (state) => {
+    run(req, res, 'leads.read', async (state, { principal }) => {
       const repId = typeof req.query.repId === 'string' && req.query.repId ? req.query.repId : undefined;
       const horizon = Number(req.query.horizonDays);
+      // The global legacy source has no tenant attribution. Only the default PIN workspace owner may reconcile it.
+      const legacyRecovery = mayReadLegacyRecovery(principal)
+        ? buildLegacyRecovery(await ctx.fetchEcosystemCached().catch(() => null))
+        : undefined;
       return {
         body: {
           queue: buildRepQueue(state, {
@@ -50,9 +56,45 @@ export function registerSalesFlowRoutes(app: Express, ctx: RouteContext): void {
             horizonDays: Number.isFinite(horizon) && horizon > 0 ? Math.min(90, horizon) : undefined,
           }),
           reps: flow(state).reps,
+          legacyRecovery,
         },
       };
     }),
+  );
+
+  app.post('/api/flow/legacy-reconcile', async (req, res) =>
+    run(
+      req,
+      res,
+      'leads.import',
+      async (state, { principal }) => {
+        if (!mayReadLegacyRecovery(principal)) {
+          return {
+            status: 403,
+            body: { error: 'Legacy reconciliation is restricted to the default workspace owner.' },
+          };
+        }
+        if (bodyOf(req).confirmation !== 'RECONCILE_HISTORICAL_LEADS') {
+          return { status: 400, body: { error: 'Explicit reconciliation confirmation required.' } };
+        }
+        const result = reconcileLegacySalesLeads(
+          state,
+          await ctx.fetchEcosystemCached(true).catch(() => null),
+        );
+        if (result.status === 'unavailable') {
+          return {
+            status: 503,
+            body: { error: 'Complete source snapshot unavailable; no records changed.' },
+          };
+        }
+        return { body: result };
+      },
+      {
+        write: true,
+        optimisticWrite: true,
+        audit: { action: 'legacy.leads_reconciled', targetType: 'tenant_state' },
+      },
+    ),
   );
 
   app.get('/api/flow/reps', async (req, res) =>

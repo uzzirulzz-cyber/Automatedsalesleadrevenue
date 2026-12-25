@@ -35,11 +35,14 @@ import {
 import {
   ensureTenantState,
   loadTenantState,
+  loadTenantStateSnapshot,
   saveTenantState,
+  saveTenantStateIfVersion,
   tenantStateMeta,
 } from '../../server/tenant/store.ts';
 import { can, capabilities, ROLE_PERMISSIONS } from '../../server/tenant/roles.ts';
 import { createDefaultState } from '../../server/db.ts';
+import { ACCESS_COOKIE, createSession } from '../../server/worker/auth.ts';
 
 function tempPath(name: string): string {
   return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'playbeat-tenant-')), name);
@@ -404,6 +407,29 @@ describe('invitations', () => {
   });
 });
 
+describe('Worker tenant principal authentication', () => {
+  it('validates the exact Worker PIN session and rejects legacy PIN or missing cookies', async () => {
+    const { db, boot } = await seededFoundation();
+    const env = {
+      CLOUDFLARE_WORKER: 'true',
+      PLAYBEAT_PIN: 'worker-pin-test-fixture',
+      SITE_PIN: 'legacy-another-pin-test-fixture',
+    };
+    const valid = await createSession(env.PLAYBEAT_PIN);
+    const result = await resolvePrincipal(db, { headers: { cookie: `${ACCESS_COOKIE}=${valid}` } }, { env });
+    expect(result).toMatchObject({
+      ok: true,
+      principal: { orgId: boot.orgId, role: 'owner', via: 'workspace-session' },
+    });
+
+    const legacy = await createSession(env.SITE_PIN);
+    for (const cookie of [`${ACCESS_COOKIE}=${legacy}`, '', `${ACCESS_COOKIE}=invalid`]) {
+      const denied = await resolvePrincipal(db, { headers: { cookie } }, { env });
+      expect(denied).toMatchObject({ ok: false, status: 401, code: 'unauthorized' });
+    }
+  });
+});
+
 describe('tenant state isolation and backup/restore', () => {
   it('keeps two organization documents independent', async () => {
     const { db, boot, orgB } = await seededFoundation();
@@ -425,6 +451,17 @@ describe('tenant state isolation and backup/restore', () => {
     expect(meta!.version).toBe(2);
     expect((await tenantStateMeta(db, orgB.id))!.version).toBe(1);
     await expect(saveTenantState(db, boot.orgId, { nonsense: true } as never)).rejects.toThrow(/malformed/);
+  });
+
+  it('rejects a stale reconciliation version instead of losing a concurrent tenant update', async () => {
+    const { db, boot } = await seededFoundation();
+    const first = await loadTenantStateSnapshot(db, boot.orgId);
+    const second = await loadTenantStateSnapshot(db, boot.orgId);
+    first.state.settings.organization = 'First update';
+    second.state.settings.organization = 'Stale update';
+    expect(await saveTenantStateIfVersion(db, boot.orgId, first.state, first.version)).toBe(true);
+    expect(await saveTenantStateIfVersion(db, boot.orgId, second.state, second.version)).toBe(false);
+    expect((await loadTenantState(db, boot.orgId)).settings.organization).toBe('First update');
   });
 
   it('backs up and restores a tenant database with integrity intact', async () => {

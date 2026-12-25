@@ -129,7 +129,7 @@ export const LeadPulseView: React.FC<LeadPulseViewProps> = ({
             ) : (
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
             )}
-            <span>Run Waterfall Enrichment</span>
+            <span>Check Contact Readiness</span>
           </button>
           <button
             type="button"

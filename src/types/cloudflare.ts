@@ -143,6 +143,8 @@ export interface CloudflareEcosystemData {
     quotes: CloudflareCrmQuote[];
     outreach: CloudflareOutreachRecord[];
     skippedProbeLeadsCount: number;
+    /** True only if all four legacy agent queries succeeded. */
+    salesAgentSnapshotComplete?: boolean;
   };
   whatsapp: CloudflareWhatsAppStatus;
   wallets: {

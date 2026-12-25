@@ -57,24 +57,48 @@ export async function ensureTenantState(
   return { created: false, version: current.version };
 }
 
-export async function loadTenantState(db: RelationalDb, orgId: string): Promise<EcosystemState> {
-  const row = await db
-    .prepare('SELECT state_json FROM tenant_states WHERE org_id = ?')
+export async function loadTenantStateSnapshot(
+  db: RelationalDb,
+  orgId: string,
+): Promise<{ state: EcosystemState; version: number }> {
+  let row = await db
+    .prepare('SELECT state_json, version FROM tenant_states WHERE org_id = ?')
     .bind(orgId)
     .first<TenantStateRow>();
   if (!row) {
     await ensureTenantState(db, orgId);
-    const created = await db
-      .prepare('SELECT state_json FROM tenant_states WHERE org_id = ?')
+    row = await db
+      .prepare('SELECT state_json, version FROM tenant_states WHERE org_id = ?')
       .bind(orgId)
       .first<TenantStateRow>();
-    return JSON.parse(created!.state_json) as EcosystemState;
+    if (!row) throw new Error('Tenant state could not be loaded.');
   }
   const parsed: unknown = JSON.parse(row.state_json);
   if (!isEcosystemState(parsed)) {
     throw new Error(`Stored state for organization ${orgId} does not match the workspace structure.`);
   }
-  return parsed;
+  return { state: parsed, version: Number(row.version) };
+}
+
+export async function loadTenantState(db: RelationalDb, orgId: string): Promise<EcosystemState> {
+  return (await loadTenantStateSnapshot(db, orgId)).state;
+}
+
+/** Optimistic write for reconciliation; never overwrite a newer tenant state. */
+export async function saveTenantStateIfVersion(
+  db: RelationalDb,
+  orgId: string,
+  state: EcosystemState,
+  version: number,
+): Promise<boolean> {
+  if (!isEcosystemState(state)) throw new Error('Refusing to persist a malformed workspace state document.');
+  const result = await db
+    .prepare(
+      'UPDATE tenant_states SET state_json = ?, version = version + 1, updated_at = ? WHERE org_id = ? AND version = ?',
+    )
+    .bind(JSON.stringify(state), new Date().toISOString(), orgId, version)
+    .run();
+  return result.success && result.meta.changes === 1;
 }
 
 export async function saveTenantState(

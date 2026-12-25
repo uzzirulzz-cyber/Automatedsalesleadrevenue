@@ -78,7 +78,13 @@ export const api = {
     }),
 
   enrichAllLeads: () =>
-    request<{ state: EcosystemState; updatedCount: number }>('/api/leads/enrich-all', {
+    request<{
+      state: EcosystemState;
+      updatedCount: number;
+      missingContactCount: number;
+      unverifiedCount: number;
+      message: string;
+    }>('/api/leads/enrich-all', {
       method: 'POST',
     }),
 
