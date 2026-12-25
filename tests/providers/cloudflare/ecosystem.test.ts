@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getCloudflareEcosystemData,
   updateCloudflareAgentLeadStage,
+  updateCloudflareAgentLeadEmail,
 } from '../../../server/providers/cloudflare/ecosystem.ts';
 import { extractAdminSettings } from '../../../server/providers/cloudflare/extractors.ts';
 import {
@@ -94,8 +95,8 @@ describe('ecosystem.ts — getCloudflareEcosystemData', () => {
       stage: 'Proposal', // agent stage 'payment' maps to Proposal
       score: 88,
       dealValue: 1200,
-      enriched: true,
-      whatsappVerified: true,
+      enriched: false,
+      whatsappVerified: false,
       followUp: '2025-02-01',
       createdAt: '2025-01-02',
       website: 'https://acme.example',
@@ -303,5 +304,35 @@ describe('ecosystem.ts — updateCloudflareAgentLeadStage', () => {
       throw new Error('network down');
     });
     await expect(updateCloudflareAgentLeadStage('PB-L-42', 'Won')).resolves.toBe(false);
+  });
+});
+
+describe('canonical agent contact edits', () => {
+  it('persists a valid email to the actual legacy record and verifies the returned row', async () => {
+    stubCfEnv();
+    const { calls } = stubFetch((url, call) => {
+      if (url.pathname === `/client/v4/accounts/${ACCOUNT}/d1/database` && call.method === 'GET') {
+        return cfJson([{ uuid: SALES_UUID, name: 'playbeat-sales-agent' }]);
+      }
+      if (call.method === 'POST')
+        return cfJson([{ results: [{ id: 'PB-L-42', email: 'office@company.example' }] }]);
+      return null;
+    });
+    await expect(updateCloudflareAgentLeadEmail('PB-L-42', 'office@company.example')).resolves.toBe(true);
+    expect(JSON.parse(calls.find((call) => call.method === 'POST')!.bodyText)).toEqual({
+      sql: 'UPDATE leads SET email = ? WHERE id = ? RETURNING id, email',
+      params: ['office@company.example', 'PB-L-42'],
+    });
+  });
+
+  it('rejects invalid values and never claims a write with no matching row', async () => {
+    stubCfEnv();
+    const { calls } = stubFetch((url, call) => {
+      if (call.method === 'GET') return cfJson([{ uuid: SALES_UUID, name: 'playbeat-sales-agent' }]);
+      return cfJson([{ results: [] }]);
+    });
+    await expect(updateCloudflareAgentLeadEmail('PB-L-42', 'not-an-email')).resolves.toBe(false);
+    expect(calls).toHaveLength(0);
+    await expect(updateCloudflareAgentLeadEmail('PB-L-42', 'office@company.example')).resolves.toBe(false);
   });
 });
