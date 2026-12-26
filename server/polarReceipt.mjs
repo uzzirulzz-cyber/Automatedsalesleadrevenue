@@ -1,3 +1,5 @@
+/* global Response, URL, TextDecoder -- Web platform APIs shared by Node and Workers. */
+import { Buffer } from 'node:buffer';
 import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CUR = /^[A-Z]{3}$/;
