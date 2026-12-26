@@ -432,15 +432,13 @@ describe('10-lane opportunity workflow through tenant HTTP API', () => {
     expect((await admin.get(endpoint)).body.board.items[0].version).toBe(row.version);
     expect(
       (
-        await admin
-          .patch(endpoint + '/' + row.id + '/evidence')
-          .send({
-            version: row.version,
-            item: {
-              ...row.input,
-              sourceObservation: { ...row.input.sourceObservation, evidenceRef: 'untrusted overwrite' },
-            },
-          })
+        await admin.patch(endpoint + '/' + row.id + '/evidence').send({
+          version: row.version,
+          item: {
+            ...row.input,
+            sourceObservation: { ...row.input.sourceObservation, evidenceRef: 'untrusted overwrite' },
+          },
+        })
       ).status,
     ).toBe(409);
     const revised = {
