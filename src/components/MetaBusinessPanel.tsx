@@ -14,6 +14,7 @@ import { api } from '../lib/api';
 import type { MetaOverview } from '../types';
 
 import { MetaDispatchers } from './MetaDispatchers';
+import { MetaAdsCreator } from './MetaAdsCreator';
 export interface MetaBusinessPanelProps {
   onNotify?: (kind: 'success' | 'error', text: string) => void;
   onRefreshState?: () => Promise<void>;
@@ -411,6 +412,7 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({ onNotify, 
 
       {/* Live Dispatchers: Meta Conversions API & WhatsApp Cloud API */}
       <MetaDispatchers overview={overview} onNotify={onNotify} onRefreshState={onRefreshState} />
+      <MetaAdsCreator overview={overview} onNotify={onNotify} onRefreshState={onRefreshState} />
     </div>
   );
 };
