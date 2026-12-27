@@ -51,7 +51,11 @@ export function registerMetaRoutes(app: Express, ctx: RouteContext): void {
     try {
       const eco = await ctx.fetchEcosystemCached(false);
       const body = req.validated!.body as MetaAdResourceInput;
-      const result = await createMetaAdResource(body, eco.whatsapp);
+      const idempotencyKey = req.get('x-client-idempotent-key')?.trim();
+      if (!idempotencyKey || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+        return res.status(400).json({ error: 'A valid idempotency key is required for Meta ad creation.' });
+      }
+      const result = await createMetaAdResource(body, eco.whatsapp, idempotencyKey);
       const dbState = await loadDb();
       appendAudit(
         dbState,
