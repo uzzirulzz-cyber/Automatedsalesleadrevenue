@@ -1,5 +1,5 @@
 import { errorMessage } from '../lib/errorMessage';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, Megaphone } from 'lucide-react';
 import { api } from '../lib/api';
 import type {
@@ -64,6 +64,7 @@ export function MetaAdsCreator({
   const [description, setDescription] = useState('');
   const [adName, setAdName] = useState('Website link ad');
   const [busy, setBusy] = useState<MetaAdResourceInput['resource'] | null>(null);
+  const idempotencyKeys = useRef<Partial<Record<MetaAdResourceInput['resource'], { signature: string; key: string }>>>({});
   const [results, setResults] = useState<Partial<Record<MetaAdResourceInput['resource'], MetaAdResourceResult>>>({});
 
   useEffect(() => {
@@ -73,11 +74,16 @@ export function MetaAdsCreator({
   }, [overview?.configuredIds.pageId]);
 
   const createResource = async (payload: MetaAdResourceInput) => {
+    const signature = JSON.stringify(payload);
+    const previous = idempotencyKeys.current[payload.resource];
+    const idempotencyKey = previous?.signature === signature ? previous.key : crypto.randomUUID();
+    idempotencyKeys.current[payload.resource] = { signature, key: idempotencyKey };
     setBusy(payload.resource);
     try {
-      const result = await api.createMetaAdResource(payload);
+      const result = await api.createMetaAdResource(payload, idempotencyKey);
       setResults((current) => ({ ...current, [result.resource]: result }));
       if (result.ok) {
+        delete idempotencyKeys.current[payload.resource];
         if (result.resource === 'campaign') setCampaignId(result.id);
         if (result.resource === 'adset') setAdSetId(result.id);
         if (result.resource === 'creative') setCreativeId(result.id);
