@@ -161,9 +161,10 @@ export const providerApi = {
       method: 'POST',
     }),
 
-  createMetaAdResource: (payload: MetaAdResourceInput) =>
+  createMetaAdResource: (payload: MetaAdResourceInput, idempotencyKey: string) =>
     request<MetaAdResourceResult>('/api/meta/ads/resources', {
       method: 'POST',
+      headers: { 'X-Client-Idempotent-Key': idempotencyKey },
       body: JSON.stringify(payload),
     }),
 
