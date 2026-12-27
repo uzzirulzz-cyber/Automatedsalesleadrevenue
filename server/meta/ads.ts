@@ -21,6 +21,7 @@ async function postMetaResource(
   path: string,
   fields: Record<string, string>,
   accessToken: string,
+  idempotencyKey: string,
 ): Promise<{ id?: string; error?: MetaGraphDiagnosticError }> {
   const form = new URLSearchParams(fields);
   try {
@@ -30,6 +31,7 @@ async function postMetaResource(
         Authorization: 'Bearer ' + accessToken,
         Accept: 'application/json',
         'Content-Type': 'application/x-www-form-urlencoded',
+        'X-Client-Idempotent-Key': idempotencyKey,
       },
       body: form.toString(),
     });
@@ -74,7 +76,8 @@ async function postMetaResource(
 
 export async function createMetaAdResource(
   input: MetaAdResourceInput,
-  cfWhatsApp?: CloudflareWhatsAppStatus | null,
+  cfWhatsApp: CloudflareWhatsAppStatus | null | undefined,
+  idempotencyKey: string,
 ): Promise<MetaAdResourceResult> {
   const cfg = getMetaEnvConfig(cfWhatsApp);
   if (!cfg.accessToken) {
@@ -141,7 +144,7 @@ export async function createMetaAdResource(
     };
   }
 
-  const result = await postMetaResource(path, fields, cfg.accessToken);
+  const result = await postMetaResource(path, fields, cfg.accessToken, idempotencyKey);
   if (result.error) {
     return { ok: false, resource: input.resource, error: result.error };
   }
