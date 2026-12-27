@@ -198,7 +198,7 @@ export const MetaBusinessPanel: React.FC<MetaBusinessPanelProps> = ({ onNotify, 
         <div>
           <h3 className="text-xs font-bold text-white">Access token permissions</h3>
           <p className="mt-1 text-[10.5px] leading-relaxed text-slate-400">
-            Select these permissions when generating the Meta token. Grant access to the matching business assets, then save the token in Settings &gt; Secrets.
+            Use a Meta System User access token with these permissions. Grant the matching business assets to that system user, then store the token in Settings &gt; Secrets.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
