@@ -1,6 +1,8 @@
-import type { D1Database } from '@cloudflare/workers-types';
+interface ReadOnlyD1 {
+  prepare(sql: string): { first<T = unknown>(): Promise<T | null> };
+}
 
-type WorkerEnv = CloudflareWorkerEnvironment & { DB?: D1Database };
+type WorkerEnv = CloudflareWorkerEnvironment & { DB?: ReadOnlyD1 };
 
 export type SpecializedWorkerId =
   | 'receipt-settlement'
@@ -42,14 +44,14 @@ const WORKER_IDS: SpecializedWorkerId[] = [
   'evidence-reporting',
 ];
 
-async function count(db: D1Database, sql: string): Promise<number> {
+async function count(db: ReadOnlyD1, sql: string): Promise<number> {
   const row = await db.prepare(sql).first<{ count?: number | string }>();
   return Number(row?.count ?? 0);
 }
 
 async function runReadOnly(
   id: SpecializedWorkerId,
-  db: D1Database | undefined,
+  db: ReadOnlyD1 | undefined,
   sql: string,
   field: string,
 ): Promise<SpecializedWorkerResult> {
